@@ -10,6 +10,7 @@ const TYPES: { value: QuestionType; label: string; hint: string }[] = [
   { value: "choice", label: "Choice", hint: "Mark one or more right answers." },
   { value: "boolean", label: "True or false", hint: "Mark the right one." },
   { value: "text", label: "Typed answer", hint: "Capitals, accents and punctuation are ignored." },
+  { value: "estimate", label: "Estimate", hint: "Everyone guesses a number. The closest third scores, the closest guess scores most." },
   { value: "poll", label: "Poll", hint: "No right answer, no acorns. Good for warming up." },
 ];
 
@@ -66,8 +67,17 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
       </div>
 
       <fieldset>
-        <legend className="font-semibold">{q.type === "text" ? "Accepted answers" : "Options"}</legend>
+        <legend className="font-semibold">{q.type === "text" ? "Accepted answers" : q.type === "estimate" ? "True value" : "Options"}</legend>
         <p className="mb-3 text-mist">{type.hint}</p>
+        {q.type === "estimate" && (
+          <div className="flex gap-2">
+            <input
+              className="field" type="number" step="any" aria-label="True value" placeholder="366" defaultValue={q.target ?? ""}
+              onChange={(e) => set({ target: e.target.value === "" ? undefined : e.target.valueAsNumber })}
+            />
+            <input className="field" aria-label="Unit" placeholder="Unit, like km (optional)" maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
+          </div>
+        )}
         <div className="space-y-2">
           {q.type === "text"
             ? q.accepted.map((answer, i) => (

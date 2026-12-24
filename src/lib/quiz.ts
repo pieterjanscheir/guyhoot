@@ -6,7 +6,7 @@ export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90];
 
 export function newQuestion(type: QuestionType = "choice"): Question {
   const options =
-    type === "text"
+    type === "text" || type === "estimate"
       ? []
       : type === "boolean"
         ? ["True", "False"].map((text) => ({ id: newId(), text }))
@@ -90,7 +90,7 @@ export function parseQuizFile(json: string): Quiz {
     throw bad;
   const str = (v: unknown, max: number) =>
     typeof v === "string" ? v.slice(0, max) : "";
-  const types: QuestionType[] = ["choice", "boolean", "text", "poll"];
+  const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate"];
   const questions = raw.questions.slice(0, 100).map((q: any): Question => {
     if (!q || !types.includes(q.type)) throw bad;
     const ids = new Map<string, string>();
@@ -109,13 +109,17 @@ export function parseQuizFile(json: string): Quiz {
       image: IMAGE_SOURCE.test(image) ? image : undefined,
       seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
       double: q.double === true && q.type !== "poll",
-      options: q.type === "text" ? [] : options,
+      options: q.type === "text" || q.type === "estimate" ? [] : options,
       correct: (Array.isArray(q.correct) ? q.correct : [])
         .map((c: unknown) => ids.get(String(c)))
         .filter(Boolean),
       accepted: (Array.isArray(q.accepted) ? q.accepted : [])
         .slice(0, 10)
         .map((a: unknown) => str(a, 80)),
+      ...(q.type === "estimate" && {
+        target: Number.isFinite(q.target) ? q.target : undefined,
+        unit: str(q.unit, 20) || undefined,
+      }),
       note: str(q.note, 240) || undefined,
     };
   });

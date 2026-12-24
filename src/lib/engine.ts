@@ -23,6 +23,8 @@ export const BASE_POINTS = 100;
 export const SPEED_POINTS = 50;
 export const STREAK_STEP = 10;
 export const STREAK_CAP = 50;
+/** Estimates have no speed bonus: thinking is the point. */
+export const CLOSEST_POINTS = 150;
 export const BIG_HOOT_PENALTY = 50;
 
 export class GameError extends Error {}
@@ -177,7 +179,9 @@ export function submitAnswer(
   let choices = [...new Set(input.choices)].filter((c) => known.has(c));
   if (!isMultiple(q)) choices = choices.slice(0, 1);
   const text = input.text.trim().slice(0, 80);
-  if (q.type === "text" ? !text : choices.length === 0)
+  if (q.type === "estimate" && (!text || !Number.isFinite(Number(text))))
+    throw new GameError("Type a number first.");
+  if (q.type === "text" ? !text : q.type !== "estimate" && choices.length === 0)
     throw new GameError("Pick an answer first.");
 
   const bigHoot = input.bigHoot && player.bigHootOn === null && q.type !== "poll";
@@ -225,6 +229,7 @@ export function normalise(text: string): string {
     .trim();
 }
 
+/** Whether an answer is right on its own. Estimates depend on the others, see `judge`. */
 export function isCorrect(
   q: Question,
   given: Pick<Answer, "choices" | "text">,
@@ -248,13 +253,40 @@ export function pointsFor(
   a: Pick<Answer, "ms" | "bigHoot">,
   correct: boolean | null,
   streak: number,
+  base = BASE_POINTS + speedBonus(q, a.ms),
 ): number {
   if (correct === null) return 0;
   if (!correct) return a.bigHoot ? -BIG_HOOT_PENALTY : 0;
-  const left = 1 - Math.min(1, a.ms / (q.seconds * 1000));
   const bonus = Math.min(STREAK_CAP, Math.max(0, streak - 1) * STREAK_STEP);
-  const points = BASE_POINTS + Math.round(SPEED_POINTS * left) + bonus;
-  return points * (q.double ? 2 : 1) * (a.bigHoot ? 2 : 1);
+  return (base + bonus) * (q.double ? 2 : 1) * (a.bigHoot ? 2 : 1);
+}
+
+function speedBonus(q: Question, ms: number): number {
+  return Math.round(SPEED_POINTS * (1 - Math.min(1, ms / (q.seconds * 1000))));
+}
+
+type Verdict = { correct: boolean | null; base?: number };
+
+/**
+ * Judges all answers to a question together. For an estimate the closest third
+ * is right, and the very closest earns the most. Equal distances share a fate.
+ */
+export function judge(q: Question, given: Record<string, Answer>): Record<string, Verdict> {
+  const entries = Object.entries(given);
+  if (q.type !== "estimate")
+    return Object.fromEntries(entries.map(([id, a]) => [id, { correct: isCorrect(q, a) }]));
+  const off = (a: Answer) => Math.abs(Number(a.text) - (q.target ?? 0));
+  const sorted = entries.map(([, a]) => off(a)).sort((a, b) => a - b);
+  const limit = sorted[Math.ceil(sorted.length / 3) - 1] ?? 0;
+  return Object.fromEntries(
+    entries.map(([id, a]) => [
+      id,
+      {
+        correct: off(a) <= limit,
+        base: off(a) === sorted[0] ? CLOSEST_POINTS : BASE_POINTS,
+      },
+    ]),
+  );
 }
 
 function closeQuestion(game: Game, now: number): Game {
@@ -262,6 +294,7 @@ function closeQuestion(game: Game, now: number): Game {
   if (!q) return game;
   const ranks = new Map(ranking(game).map((r) => [r.player.id, r.rank]));
   const given = game.answers[q.id] ?? {};
+  const verdicts = judge(q, given);
   const scored: Record<string, Answer> = {};
   const players: Record<string, Player> = {};
 
@@ -269,7 +302,7 @@ function closeQuestion(game: Game, now: number): Game {
     const a = given[player.id];
     const next = { ...player, previousRank: ranks.get(player.id) ?? null };
     if (q.type !== "poll") {
-      const correct = a ? isCorrect(q, a) : false;
+      const correct = verdicts[player.id]?.correct ?? false;
       next.streak = correct ? player.streak + 1 : 0;
       next.bestStreak = Math.max(player.bestStreak, next.streak);
       if (a && correct) {
@@ -278,8 +311,8 @@ function closeQuestion(game: Game, now: number): Game {
       }
     }
     if (a) {
-      const correct = isCorrect(q, a);
-      const wanted = pointsFor(q, a, correct, next.streak);
+      const { correct, base } = verdicts[player.id]!;
+      const wanted = pointsFor(q, a, correct, next.streak, base);
       next.score = Math.max(0, player.score + wanted);
       scored[player.id] = { ...a, correct, points: next.score - player.score };
     }
@@ -308,7 +341,17 @@ export function ranking(game: Game): { player: Player; rank: number }[] {
 export function correctLabels(q: Question): string[] {
   if (q.type === "poll") return [];
   if (q.type === "text") return q.accepted.slice(0, 1);
+  if (q.type === "estimate") return [amount(q.target ?? 0, q.unit)];
   return q.options.filter((o) => q.correct.includes(o.id)).map((o) => o.text);
+}
+
+/** 12500, "km" -> "12 500 km". Spaces read the same in every language. */
+export function amount(value: number, unit?: string): string {
+  const [whole, decimals] = String(value).split(".") as [string, string?];
+  const grouped = /^-?\d{5,}$/.test(whole)
+    ? whole.replace(/\B(?=(\d{3})+$)/g, "\u202f")
+    : whole;
+  return `${grouped}${decimals ? `.${decimals}` : ""}${unit ? ` ${unit}` : ""}`;
 }
 
 export function playerView(game: Game, playerId: string): PlayerView | null {
@@ -343,6 +386,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       seconds: q.seconds,
       double: q.double,
       multiple: isMultiple(q),
+      unit: q.unit,
       options: game.phase === "ready" ? [] : q.options,
     },
     myAnswer: mine
@@ -449,6 +493,10 @@ export function quizProblems(
     if (!q.prompt.trim()) add("write the question.");
     if (q.type === "text") {
       if (!q.accepted.some((a) => a.trim())) add("add an accepted answer.");
+      return;
+    }
+    if (q.type === "estimate") {
+      if (q.target === undefined || !Number.isFinite(q.target)) add("fill in the true value.");
       return;
     }
     if (q.options.length < 2) add("needs at least two options.");

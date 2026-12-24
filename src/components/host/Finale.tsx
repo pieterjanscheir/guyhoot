@@ -24,7 +24,7 @@ export function Finale({ game }: { game: Game }) {
         ...questions.map(({ question }) => {
           const a = game.answers[question.id]?.[player.id];
           if (!a) return "";
-          return question.type === "text" ? a.text : question.options.filter((o) => a.choices.includes(o.id)).map((o) => o.text).join(" / ");
+          return question.type === "text" || question.type === "estimate" ? a.text : question.options.filter((o) => a.choices.includes(o.id)).map((o) => o.text).join(" / ");
         }),
       ]),
     ];

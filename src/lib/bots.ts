@@ -17,6 +17,10 @@ export async function addBot(game: Game) {
 function guess(q: Question): { choices: string[]; text: string } {
   const right = Math.random() < 0.6;
   if (q.type === "text") return { choices: [], text: right ? q.accepted[0]! : "Hoot?" };
+  if (q.type === "estimate") {
+    const spread = Math.abs(q.target ?? 0) * 0.5 || 10;
+    return { choices: [], text: String(Math.round((q.target ?? 0) + (Math.random() * 2 - 1) * spread)) };
+  }
   if (right && q.type !== "poll") return { choices: q.correct, text: "" };
   const any = q.options[Math.floor(Math.random() * q.options.length)]!;
   return { choices: [any.id], text: "" };

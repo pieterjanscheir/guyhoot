@@ -91,3 +91,47 @@ it("forgets games after a week", async () => {
   await t.mutation(internal.games.cleanUp, {});
   expect(await t.query(api.games.exists, { pin })).toBe(false);
 });
+
+it("handles sixty players answering at the same moment, through to the end", async () => {
+  const t = convexTest(schema, modules);
+  await t.mutation(api.quizzes.seed, { owner });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "sample-winter" });
+  const ids = Array.from({ length: 60 }, (_, i) => `player-secret-${String(i).padStart(4, "0")}`);
+  await Promise.all(ids.map((id, i) => t.mutation(api.games.join, { pin, id, name: `Owl ${i}`, look })));
+  const game = async () => (await t.query(api.games.host, { owner, pin }))!;
+  const next = async () => {
+    const { phase, index } = await game();
+    // Two clicks at once must move one step, not two.
+    const click = { owner, pin, from: { phase, index } };
+    await Promise.all([t.mutation(api.games.advance, click), t.mutation(api.games.advance, click)]);
+  };
+  const total = (await game()).quiz.questions.length;
+  for (let n = 0; n < total; n++) {
+    await next();
+    await vi.advanceTimersByTimeAsync(4010);
+    await t.finishInProgressScheduledFunctions();
+    const { phase, index, quiz } = await game();
+    expect([phase, index]).toEqual(["question", n]);
+    const q = quiz.questions[n]!;
+    await Promise.all(
+      ids.map((playerId, i) =>
+        t.mutation(api.games.answer, {
+          pin,
+          playerId,
+          questionId: q.id,
+          choices: q.correct.length ? q.correct : q.options.slice(0, 1).map((o) => o.id),
+          text: q.type === "estimate" ? String(q.target! + i) : (q.accepted[0] ?? ""),
+          bigHoot: false,
+        }),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    await t.finishInProgressScheduledFunctions();
+    expect((await game()).phase).toBe("reveal");
+    await next();
+  }
+  const done = await game();
+  expect(done.phase).toBe("finished");
+  expect(Object.values(done.answers).every((a) => Object.keys(a).length === 60)).toBe(true);
+  expect(done.players[ids[0]!]!.correctCount).toBe(total - 1);
+});

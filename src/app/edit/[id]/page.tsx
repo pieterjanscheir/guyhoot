@@ -18,7 +18,7 @@ export default function EditPage() {
   return <Editor key={id} initial={quiz} />;
 }
 
-const LABELS = { choice: "Choice", boolean: "True or false", text: "Typed", poll: "Poll" };
+const LABELS = { choice: "Choice", boolean: "True or false", text: "Typed", poll: "Poll", estimate: "Estimate" };
 
 function Editor({ initial }: { initial: Quiz }) {
   const router = useRouter();

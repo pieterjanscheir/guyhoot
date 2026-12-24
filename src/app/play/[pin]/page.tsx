@@ -125,6 +125,7 @@ function AnswerForm({ view, question, playerId }: { view: PlayerView; question: 
   const [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [bigHoot, setBigHoot] = useState(false);
+  const typed = question.type === "text" || question.type === "estimate";
   const seconds = useSecondsLeft(view.phaseEndsAt);
   const { run, error, busy } = useAction();
   const send = (choices: string[]) => {
@@ -139,7 +140,12 @@ function AnswerForm({ view, question, playerId }: { view: PlayerView; question: 
       </div>
       {question.multiple && <p className="text-mist">Pick every right answer, then send.</p>}
 
-      {question.type === "text" ? (
+      {question.type === "estimate" ? (
+        <label className="flex items-center gap-3 text-2xl font-bold">
+          <input className="field text-3xl font-extrabold" type="number" step="any" aria-label="Your estimate" placeholder="Your guess" autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+          {question.unit}
+        </label>
+      ) : question.type === "text" ? (
         <input className="field text-2xl font-bold" aria-label="Your answer" placeholder="Type your answer" autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} value={text} onChange={(e) => setText(e.target.value)} />
       ) : (
         <div className="flex flex-1 flex-col gap-3">
@@ -159,8 +165,8 @@ function AnswerForm({ view, question, playerId }: { view: PlayerView; question: 
           })}
         </div>
       )}
-      {(question.multiple || question.type === "text") && (
-        <button className="btn btn-main min-h-14 text-xl" disabled={busy || (question.type === "text" ? !text.trim() : picked.length === 0)}>Send</button>
+      {(question.multiple || typed) && (
+        <button className="btn btn-main min-h-14 text-xl" disabled={busy || (typed ? !text.trim() : picked.length === 0)}>Send</button>
       )}
       <ErrorText>{error}</ErrorText>
       {question.type !== "poll" && view.me.bigHootAvailable && (
@@ -183,9 +189,9 @@ function Result({ view, result }: { view: PlayerView; result: NonNullable<Player
       <div className="mx-auto grid size-24 animate-pop place-items-center rounded-full text-5xl font-extrabold text-bark" style={{ background: poll ? "var(--color-mist)" : result.correct ? "var(--color-good)" : "var(--color-bad)" }} aria-hidden>
         {poll ? "~" : result.correct ? "✓" : "✕"}
       </div>
-      <h1 className="mt-5 text-4xl font-extrabold">{poll ? "Thanks for voting" : result.correct ? "Spot on" : view.myAnswer ? "Not this time" : "Time flew by"}</h1>
+      <h1 className="mt-5 text-4xl font-extrabold">{poll ? "Thanks for voting" : result.correct && view.question?.type === "estimate" ? "Close enough" : result.correct ? "Spot on" : view.myAnswer ? "Not this time" : "Time flew by"}</h1>
       {!poll && <p className="mt-2 text-2xl font-bold text-amber">{result.points > 0 ? "+" : ""}{result.points} acorns</p>}
-      {!poll && !result.correct && result.answers.length > 0 && <p className="mt-4 text-lg break-words">Right answer: <strong>{result.answers.join(", ")}</strong></p>}
+      {!poll && (!result.correct || view.question?.type === "estimate") && result.answers.length > 0 && <p className="mt-4 text-lg break-words">Right answer: <strong>{result.answers.join(", ")}</strong></p>}
       {result.note && <p className="mx-auto mt-4 max-w-sm text-mist">{result.note}</p>}
       <p className="mt-6 text-lg">You are <strong>{ordinal(view.me.rank)}</strong> of {view.playerCount}</p>
     </Centre>

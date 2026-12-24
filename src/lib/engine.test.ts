@@ -92,6 +92,27 @@ describe("Big Hoot", () => {
   });
 });
 
+describe("estimates", () => {
+  const guess: Quiz = { ...quiz, questions: [{ ...base, id: "n", type: "estimate", prompt: "p", target: 100, unit: "km" }] };
+  const play = (...values: string[]) => {
+    let g = values.reduce((g, _, i) => e.join(g, { id: `p${i}`, name: `p${i}`, look }, i), e.createGame(guess, "1", 0));
+    g = open(g);
+    values.forEach((text, i) => { g = e.answer(g, `p${i}`, { questionId: "n", choices: [], text, bigHoot: false }, 12000); });
+    return Object.values(g.players).map((p) => p.score);
+  };
+  it("rewards the closest third, the closest most, and shares ties", () => {
+    expect(play("90", "300", "99", "0", "500", "1000")).toEqual([100, 0, 150, 0, 0, 0]);
+    expect(play("101", "99", "50")).toEqual([150, 150, 0]);
+    expect(play("-5")).toEqual([150]);
+  });
+  it("refuses text and formats amounts", () => {
+    expect(() => play("lots")).toThrow(/number/);
+    expect(e.amount(384400, "km")).toBe("384\u202f400 km");
+    expect(e.amount(1830)).toBe("1830");
+    expect(e.amount(-12.5)).toBe("-12.5");
+  });
+});
+
 it("gives tied players the same rank", () => {
   expect(e.ranking(start("Ann", "Bo")).map((r) => r.rank)).toEqual([1, 1]);
 });

@@ -12,6 +12,8 @@ const bool = (id: string, prompt: string, answer: boolean, extra: Extra = {}): Q
   ({ ...base, id, type: "boolean", prompt, options: opts(["True", "False"]), correct: [answer ? "a" : "b"], ...extra });
 const text = (id: string, prompt: string, accepted: string[], extra: Extra = {}): Question =>
   ({ ...base, id, type: "text", prompt, accepted, seconds: 30, ...extra });
+const estimate = (id: string, prompt: string, target: number, unit: string, extra: Extra = {}): Question =>
+  ({ ...base, id, type: "estimate", prompt, target, unit, seconds: 30, ...extra });
 const poll = (id: string, prompt: string, texts: string[], extra: Extra = {}): Question =>
   ({ ...base, id, type: "poll", prompt, options: opts(texts), ...extra });
 
@@ -28,6 +30,7 @@ export const sampleQuizzes: Quiz[] = [
       bool("w2", "In the northern hemisphere, Earth is closest to the Sun in January.", true, { note: "Seasons come from the tilt of the axis, not the distance." }),
       choice("w3", "Which of these countries lie entirely in the southern hemisphere?", ["New Zealand", "Uruguay", "Egypt", "Lesotho"], "abd", { seconds: 30, note: "Several answers were right this time." }),
       text("w4", "Which spice, sold in sticks, comes from the bark of a tree?", ["Cinnamon", "Kaneel"]),
+      estimate("w6", "How far is the Moon from Earth, on average?", 384400, "km", { note: "Thirty Earths would fit in between." }),
       choice("w5", "Which bird can turn its head about 270 degrees?", ["Robin", "Owl", "Swan", "Penguin"], "b", { double: true, note: "Fourteen neck vertebrae help. You have seven." }),
     ],
   },
@@ -43,6 +46,7 @@ export const sampleQuizzes: Quiz[] = [
       bool("b3", "The saxophone was invented by a Belgian.", true, { note: "Adolphe Sax was born in Dinant." }),
       text("b4", "In which city would you find the Atomium?", ["Brussels", "Brussel", "Bruxelles"]),
       choice("b5", "In what year did Belgium declare independence?", ["1789", "1815", "1830", "1848"], "c", { double: true }),
+      estimate("b7", "How many steps lead to the top of the Belfry of Bruges?", 366, "steps"),
       choice("b6", "What is the highest point in Belgium?", ["Kemmelberg", "Signal de Botrange", "Baraque de Fraiture", "Koppenberg"], "b", { note: "694 metres above sea level." }),
     ],
   },

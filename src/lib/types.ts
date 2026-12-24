@@ -1,4 +1,4 @@
-export type QuestionType = "choice" | "boolean" | "text" | "poll";
+export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate";
 
 export type Option = { id: string; text: string };
 
@@ -15,6 +15,9 @@ export type Question = {
   correct: string[];
   /** Accepted spellings (text). */
   accepted: string[];
+  /** The true value and its unit (estimate). */
+  target?: number;
+  unit?: string;
   /** Shown after the answer is revealed. */
   note?: string;
 };
@@ -114,6 +117,7 @@ export type PlayerView = {
     seconds: number;
     double: boolean;
     multiple: boolean;
+    unit?: string;
     options: Option[];
   } | null;
   myAnswer: { choices: string[]; text: string; bigHoot: boolean } | null;

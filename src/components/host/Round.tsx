@@ -1,7 +1,8 @@
 "use client";
 import { MoonTimer } from "@/components/MoonTimer";
 import { Token, TOKENS } from "@/components/Token";
-import { currentQuestion, isMultiple, normalise } from "@/lib/engine";
+import { Owl } from "@/components/Owl";
+import { amount, currentQuestion, isMultiple, normalise } from "@/lib/engine";
 import type { Answer, Game, Question } from "@/lib/types";
 
 export function Round({ game }: { game: Game }) {
@@ -16,7 +17,7 @@ export function Round({ game }: { game: Game }) {
         <div className="animate-rise">
           {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">Double acorns</p>}
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
-          <p className="mt-6 text-2xl text-mist">{q.type === "text" ? "Get ready to type" : isMultiple(q) ? "More than one answer is right" : q.type === "poll" ? "Just a poll, vote as you like" : "One answer is right"}</p>
+          <p className="mt-6 text-2xl text-mist">{q.type === "text" ? "Get ready to type" : q.type === "estimate" ? "The closest guess wins" : isMultiple(q) ? "More than one answer is right" : q.type === "poll" ? "Just a poll, vote as you like" : "One answer is right"}</p>
         </div>
       </main>
     );
@@ -34,7 +35,9 @@ export function Round({ game }: { game: Game }) {
       </div>
       <div className={`grid flex-1 items-center gap-6 ${q.image ? "lg:grid-cols-2" : ""}`}>
         {q.image && <img src={q.image} alt="" className="mx-auto max-h-[52vh] rounded-3xl object-contain" />}
-        {q.type === "text"
+        {q.type === "estimate"
+          ? <Estimates q={q} game={game} reveal={phase === "reveal"} />
+          : q.type === "text"
           ? <TypedAnswers q={q} answers={answers} reveal={phase === "reveal"} />
           : <Options q={q} answers={answers} reveal={phase === "reveal"} />}
       </div>
@@ -87,6 +90,41 @@ function TypedAnswers({ q, answers, reveal }: { q: Question; answers: Answer[]; 
           {others.map((o) => <li key={o.text} className="max-w-full rounded-full bg-moss px-4 py-1.5 break-words">{o.text}{o.count > 1 && ` ×${o.count}`}</li>)}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Every owl lands on a number line; the lantern marks the true value. */
+function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boolean }) {
+  if (!reveal) return <p className="text-center text-3xl text-mist">Type your best guess{q.unit ? ` in ${q.unit}` : ""}</p>;
+  const target = q.target ?? 0;
+  const guesses = Object.entries(game.answers[q.id] ?? {})
+    .map(([id, a]) => ({ player: game.players[id], answer: a, value: Number(a.text), off: Math.abs(Number(a.text) - target) }))
+    .filter((g) => g.player)
+    .sort((a, b) => a.off - b.off);
+  // One wild guess must not squash everyone else: scale to the middle of the pack.
+  const typical = guesses[Math.floor(guesses.length * 0.75)]?.off ?? 0;
+  const reach = Math.max(typical * 1.25, Math.abs(target) * 0.02, 1);
+  const place = (value: number) => 50 + Math.max(-46, Math.min(46, ((value - target) / reach) * 46));
+  const shown = guesses.slice(0, 8);
+  return (
+    <div>
+      <p className="mx-auto w-fit animate-pop rounded-3xl bg-good px-10 py-4 text-4xl font-extrabold text-bark sm:text-5xl">{amount(target, q.unit)}</p>
+      <div className="relative mt-3 h-56" aria-hidden>
+        <span className="absolute left-1/2 h-44 w-1 -translate-x-1/2 bg-good" />
+        <span className="absolute inset-x-0 top-44 h-3 rounded-full bg-[#6b4a30]" />
+        {shown.toReversed().map(({ player, answer, value }, i) => (
+          <div key={player!.id} className="absolute w-24 -translate-x-1/2 text-center" style={{ left: `${place(value)}%`, top: 176 - 68 - ((shown.length - 1 - i) % 2) * 52 }}>
+            <Owl look={player!.look} className={`mx-auto size-16 animate-pop ${answer.correct ? "" : "opacity-55"}`} />
+          </div>
+        ))}
+      </div>
+      <ol className="flex flex-wrap justify-center gap-2 text-xl">
+        {shown.map(({ player, answer, value }) => (
+          <li key={player!.id} className={`rounded-full px-4 py-1.5 ${answer.correct ? "bg-good font-bold text-bark" : "bg-moss"}`}>{player!.name}: {amount(value)}</li>
+        ))}
+      </ol>
+      {guesses.length > shown.length && <p className="mt-2 text-center text-mist">and {guesses.length - shown.length} more</p>}
     </div>
   );
 }
