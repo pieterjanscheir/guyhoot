@@ -26,6 +26,8 @@ function Editor({ initial }: { initial: Quiz }) {
   const [quiz, setQuiz] = useState(initial);
   const [activeId, setActiveId] = useState(initial.questions[0]?.id ?? null);
   const [saved, setSaved] = useState(true);
+  /** Goes up when another device's version is taken over, so every field starts afresh. */
+  const [takeovers, setTakeovers] = useState(0);
   const { run, error, busy, setError } = useAction();
   const latest = useRef(initial);
   const dirty = useRef(false);
@@ -56,12 +58,13 @@ function Editor({ initial }: { initial: Quiz }) {
   // Another device saved this quiz: follow it, unless there is an unsaved edit here.
   // In that case the save is refused and says so.
   useEffect(() => {
-    if (dirty.current || initial.updatedAt <= version.current) return;
+    if (!saved || dirty.current || initial.updatedAt <= version.current) return;
     version.current = initial.updatedAt;
     latest.current = initial;
     setQuiz(initial);
+    setTakeovers((n) => n + 1);
     setActiveId((id) => (initial.questions.some((q) => q.id === id) ? id : (initial.questions[0]?.id ?? null)));
-  }, [initial]);
+  }, [initial, saved]);
 
   /** Takes a function, so slow edits such as pictures build on what is there by then. */
   const update = (edit: (quiz: Quiz) => Quiz) => {
@@ -160,7 +163,7 @@ function Editor({ initial }: { initial: Quiz }) {
         <main className="min-w-0">
           {active ? (
             <QuestionEditor
-              key={active.id}
+              key={`${active.id}:${takeovers}`}
               question={active}
               onChange={(edit) =>
                 update((now) => ({ ...now, questions: now.questions.map((q) => (q.id === active.id ? edit(q) : q)) }))

@@ -48,24 +48,24 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
               {Array.from({ length: game.teams }, (_, team) => (
                 <section key={team} className="rounded-2xl bg-pine p-4">
                   <h2 className="mb-3 flex items-center gap-3 text-2xl font-bold"><Token index={team} />Team {TOKENS[team]!.name}</h2>
-                  <Branch players={players.filter((p) => p.team === team)} onRemove={remove} />
+                  <Branch players={players.filter((p) => p.team === team)} crowded={players.length > 12} onRemove={remove} />
                 </section>
               ))}
             </div>
-          : <Branch players={players} onRemove={remove} />}
+          : <Branch players={players} crowded={players.length > 20} onRemove={remove} />}
     </main>
   );
 }
 
-function Branch({ players, onRemove }: { players: Player[]; onRemove: (id: string) => void }) {
+function Branch({ players, crowded, onRemove }: { players: Player[]; crowded: boolean; onRemove: (id: string) => void }) {
   return (
-    <ul className="flex flex-wrap justify-center gap-x-3 gap-y-6">
+    <ul className={`flex flex-wrap justify-center ${crowded ? "gap-x-1 gap-y-2" : "gap-x-3 gap-y-6"}`}>
       {players.map((p) => (
         <li key={p.id} className="animate-pop">
-          <button className="group w-28 rounded-xl p-1 text-center" title={`Remove ${p.name}`} aria-label={`Remove ${p.name}`} onClick={() => onRemove(p.id)}>
-            <Owl look={p.look} className="mx-auto size-20" />
+          <button className={`group rounded-xl p-1 text-center ${crowded ? "w-20" : "w-28"}`} title={`Remove ${p.name}`} aria-label={`Remove ${p.name}`} onClick={() => onRemove(p.id)}>
+            <Owl look={p.look} className={`mx-auto ${crowded ? "size-12" : "size-20"}`} />
             <span className="block h-2 rounded-full bg-[#6b4a30]" />
-            <span className="mt-1 block truncate text-lg font-bold group-hover:text-bad group-hover:line-through">{p.name}</span>
+            <span className={`mt-1 block truncate font-bold ${crowded ? "text-sm" : "text-lg"} group-hover:text-bad group-hover:line-through`}>{p.name}</span>
           </button>
         </li>
       ))}
