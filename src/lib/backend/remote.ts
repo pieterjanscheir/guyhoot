@@ -19,9 +19,9 @@ async function mutate<M extends FunctionReference<"mutation">>(
   try {
     return await client!.mutation(fn, args);
   } catch (e) {
-    if (e instanceof ConvexError) throw new Error(String(e.data));
+    if (e instanceof ConvexError) throw new Error(String(e.data), { cause: e });
     console.error(e);
-    throw new ServerTrouble("The server did not respond as expected. Try again.");
+    throw new ServerTrouble("The server did not respond as expected. Try again.", { cause: e });
   }
 }
 

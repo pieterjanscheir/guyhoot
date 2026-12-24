@@ -9,7 +9,16 @@
     "eslint/no-debugger": "error",
     "eslint/no-console": ["error", { "allow": ["warn", "error"] }],
     "eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "ignoreRestSiblings": true }],
+    "eslint/no-shadow": "error",
+    "eslint/preserve-caught-error": "error",
+    "eslint/no-var": "error",
+    "eslint/prefer-const": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": "error",
+    "import/no-cycle": "error",
+    "unicorn/prefer-set-has": "error",
     "vitest/no-focused-tests": "error",
+    "vitest/no-disabled-tests": "error",
 
     // Browser storage can only be read after hydration, so an effect has to set it.
     "react/set-state-in-effect": "off",
@@ -26,6 +35,6 @@
     "vitest/no-conditional-expect": "off",
     "vitest/require-to-throw-message": "off"
   },
-  "overrides": [{ "files": ["scripts/**", "e2e/**"], "rules": { "eslint/no-console": "off" } }],
+  "overrides": [{ "files": ["src/lib/quiz.ts"], "rules": { "typescript/no-explicit-any": "off" } }, { "files": ["scripts/**", "e2e/**"], "rules": { "eslint/no-console": "off" } }],
   "ignorePatterns": ["convex/_generated", ".next", "playwright-report", "test-results", "coverage"]
 }

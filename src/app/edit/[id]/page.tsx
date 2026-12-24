@@ -39,7 +39,7 @@ function Editor({ initial }: { initial: Quiz }) {
 
   /** Saves run one after another, always with the newest version. */
   const flush = useCallback(() => {
-    const run = saving.current
+    const latestSave = saving.current
       .catch(() => {})
       .then(async () => {
         while (dirty.current) {
@@ -53,8 +53,8 @@ function Editor({ initial }: { initial: Quiz }) {
         }
         setSaved(true);
       });
-    saving.current = run;
-    return run;
+    saving.current = latestSave;
+    return latestSave;
   }, []);
 
   // Another device saved this quiz: follow it, unless there is an unsaved edit here.

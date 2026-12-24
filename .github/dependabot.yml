@@ -3,11 +3,15 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: monthly }
+    # A bad release is usually found within a week.
+    cooldown: { default-days: 7 }
     # One pull request for everything small, so there is little to keep up with.
     groups:
       small: { update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    # A bad release is usually found within a week.
+    cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }

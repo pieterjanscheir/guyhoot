@@ -10,7 +10,7 @@ export default defineConfig({
       include: ["src/lib/**/*.ts", "convex/*.ts"],
       exclude: ["convex/_generated/**", "src/lib/backend/{client,index,remote}.ts", "src/lib/{bots,copy,download,owl-picture,sound,wake-lock}.ts"],
       reporter: ["text", "html"],
-      thresholds: { statements: 90, branches: 85, functions: 85, lines: 90 },
+      thresholds: { statements: 92, branches: 91, functions: 88, lines: 93 },
     },
   },
 });

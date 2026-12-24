@@ -1,8 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3210;
+const PORT = 3300;
 /** Set to test a site that is already running: `LIVE_URL=https://... npm run e2e -- --project=live`. */
 const live = process.env.LIVE_URL;
+/** Set to the address of a local Convex server to play on that instead of on browser storage. */
+const convex = process.env.E2E_CONVEX_URL;
+
+const ONLY_ELSEWHERE = ["live.spec.ts", "convex.spec.ts"];
+
+if (convex && !/^http:\/\/(127\.0\.0\.1|localhost):/.test(convex)) throw new Error("E2E_CONVEX_URL must be a server on this machine.");
 
 export default defineConfig({
   testDir: "e2e",
@@ -22,18 +28,20 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   projects: live
     ? [{ name: "live", testMatch: "live.spec.ts", use: devices["Desktop Chrome"] }]
+    : convex
+    ? [{ name: "convex", testMatch: ["convex.spec.ts", "game.spec.ts", "kinds.spec.ts"], use: devices["Desktop Chrome"] }]
     : [
-        { name: "chromium", testIgnore: "live.spec.ts", use: devices["Desktop Chrome"] },
-        { name: "firefox", testIgnore: "live.spec.ts", use: devices["Desktop Firefox"] },
-        { name: "webkit", testIgnore: "live.spec.ts", use: devices["Desktop Safari"] },
+        { name: "chromium", testIgnore: ONLY_ELSEWHERE, use: devices["Desktop Chrome"] },
+        { name: "firefox", testIgnore: ONLY_ELSEWHERE, use: devices["Desktop Firefox"] },
+        { name: "webkit", testIgnore: ONLY_ELSEWHERE, use: devices["Desktop Safari"] },
       ],
   webServer: live
     ? undefined
     : {
         command: `npm run build && npx next start -p ${PORT}`,
         url: `http://localhost:${PORT}`,
-        // Always browser storage, so tests never touch a Convex project. An empty value also wins from .env.local.
-        env: { NEXT_PUBLIC_CONVEX_URL: "" },
+        // Never a Convex project in the cloud. An empty value means browser storage, and also wins from .env.local.
+        env: { NEXT_PUBLIC_CONVEX_URL: convex ?? "" },
         timeout: 180_000,
       },
 });

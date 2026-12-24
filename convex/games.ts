@@ -48,12 +48,12 @@ const loadAnswers = (ctx: QueryCtx, game: Doc<"games">) => {
 function toGame(doc: Doc<"games">, players: Doc<"players">[], answers: Doc<"answers">[]): Game {
   const { _id, _creationTime, owner, ...game } = doc;
   const byQuestion: Game["answers"] = {};
-  for (const { _id, _creationTime, game: _game, question, player, ...answer } of answers)
+  for (const { _id: _row, _creationTime: _made, game: _game, question, player, ...answer } of answers)
     (byQuestion[question] ??= {})[player] = answer satisfies Answer;
   return {
     ...game,
     players: Object.fromEntries(
-      players.map(({ _id, _creationTime, game: _game, ...p }) => [p.id, p satisfies Player]),
+      players.map(({ _id: _row, _creationTime: _made, game: _game, ...p }) => [p.id, p satisfies Player]),
     ),
     answers: byQuestion,
   };

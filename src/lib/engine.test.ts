@@ -100,7 +100,7 @@ describe("Big Hoot", () => {
 describe("estimates", () => {
   const guess: Quiz = { ...quiz, questions: [{ ...base, id: "n", type: "estimate", prompt: "p", target: 100, unit: "km" }] };
   const play = (...values: string[]) => {
-    let g = values.reduce((g, _, i) => e.join(g, { id: `p${i}`, name: `p${i}`, look }, i), e.createGame(guess, "1", 0));
+    let g = values.reduce((room, _, i) => e.join(room, { id: `p${i}`, name: `p${i}`, look }, i), e.createGame(guess, "1", 0));
     g = open(g);
     values.forEach((text, i) => { g = e.answer(g, `p${i}`, { questionId: "n", choices: [], text, bigHoot: false }, 12000); });
     return Object.values(g.players).map((p) => p.score);

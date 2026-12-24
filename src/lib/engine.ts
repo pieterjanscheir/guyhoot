@@ -252,7 +252,7 @@ export function teamRanking(game: Game): TeamStanding[] {
 function pause(game: Game, phase: Phase): number | undefined {
   if (!game.auto) return undefined;
   if (phase === "reveal") return AUTO_REVEAL_MS + (currentQuestion(game)?.note ? AUTO_NOTE_MS : 0);
-  if (phase === "standings") return AUTO_STANDINGS_MS;
+  return phase === "standings" ? AUTO_STANDINGS_MS : undefined;
 }
 
 export function setAuto(game: Game, auto: boolean, now: number): Game {

@@ -60,7 +60,8 @@ export async function write(h: Page, title: string, questions: string) {
   await h.getByRole("button", { name: /Paste questions/ }).click();
   await h.getByLabel("Questions as text").fill(questions);
   await h.getByRole("dialog").getByRole("button", { name: /^Add/ }).click();
-  await expect.poll(() => h.evaluate(() => localStorage.getItem("guyhoot:quizzes") ?? "")).toContain(questions.split("\n")[0]);
+  await expect(h.getByRole("dialog")).toHaveCount(0);
+  await expect(h.getByText("Saved", { exact: true })).toBeVisible();
 }
 
 export const start = (h: Page) => h.getByRole("button", { name: "Start", exact: true }).click();

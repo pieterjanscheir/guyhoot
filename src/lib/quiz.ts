@@ -33,14 +33,14 @@ export const isBlank = (q: Question): boolean =>
   ![q.prompt, q.note ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
 
 /** Types with options of your own. */
-const LISTS: QuestionType[] = ["choice", "poll", "order"];
+const LISTS = new Set<QuestionType>(["choice", "poll", "order"]);
 
 /** Switch type while keeping whatever still makes sense. */
 export function changeType(q: Question, type: QuestionType): Question {
   if (q.type === type) return q;
   const fresh = newQuestion(type);
   const swapsOptions =
-    LISTS.includes(q.type) && LISTS.includes(type);
+    LISTS.has(q.type) && LISTS.has(type);
   return {
     ...fresh,
     id: q.id,
@@ -114,9 +114,9 @@ export function parseQuizFile(json: string): Quiz {
     throw bad;
   const str = (v: unknown, max: number) =>
     typeof v === "string" ? v.slice(0, max) : "";
-  const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate", "order", "cloud"];
+  const types = new Set<QuestionType>(["choice", "boolean", "text", "poll", "estimate", "order", "cloud"]);
   const questions = raw.questions.slice(0, MAX_QUESTIONS).map((q: any): Question => {
-    if (!q || !types.includes(q.type)) throw bad;
+    if (!q || !types.has(q.type)) throw bad;
     const ids = new Map<string, string>();
     const options = (Array.isArray(q.options) ? q.options : [])
       .slice(0, MAX_OPTIONS)

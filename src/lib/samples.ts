@@ -16,7 +16,7 @@ const estimate = (id: string, prompt: string, target: number, unit: string, extr
   ({ ...base, id, type: "estimate", prompt, target, unit, seconds: 30, ...extra });
 /** Texts in the right order. The ids give nothing away. */
 const order = (id: string, prompt: string, texts: string[], extra: Extra = {}): Question =>
-  ({ ...base, id, type: "order", prompt, options: texts.map((text, i) => ({ id: "dbface"[i]!, text })), seconds: 45, ...extra });
+  ({ ...base, id, type: "order", prompt, options: texts.map((label, i) => ({ id: "dbface"[i]!, text: label })), seconds: 45, ...extra });
 const cloud = (id: string, prompt: string, extra: Extra = {}): Question =>
   ({ ...base, id, type: "cloud", prompt, seconds: 30, ...extra });
 const poll = (id: string, prompt: string, texts: string[], extra: Extra = {}): Question =>

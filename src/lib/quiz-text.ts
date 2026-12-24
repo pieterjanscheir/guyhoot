@@ -128,9 +128,9 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
       if (estimate) return "has two numbers.";
       const parsed = parseAmount(text!);
       if (!parsed) return `"${text}" is not one plain number with a unit, like 102 m.`;
-      const { unsure, ...rest } = parsed;
-      estimate = rest;
-      if (unsure) remark(`"${text}" is read as ${amount(rest.target, rest.unit)}.`);
+      const { unsure, ...value } = parsed;
+      estimate = value;
+      if (unsure) remark(`"${text}" is read as ${amount(value.target, value.unit)}.`);
     } else if (mark === "!") {
       double = /\bdouble\b/i.test(text!);
       const wanted = /\d+/.exec(text!)?.[0];
