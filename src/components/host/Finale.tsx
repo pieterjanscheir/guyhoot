@@ -88,11 +88,11 @@ export function Finale({ game }: { game: Game }) {
         <section className="card">
           <h2 className="mb-3 text-2xl font-bold">Question by question</h2>
           <ol className="space-y-3">
-            {questions.map(({ question, answered, correct, averageMs }) => (
+            {questions.map(({ question, present, answered, correct, averageMs }) => (
               <li key={question.id}>
                 <p className="font-semibold break-words">{question.prompt}</p>
                 <p className="text-mist">
-                  {question.type === "poll" ? `${answered} votes` : `${correct} of ${ranked.length} right`}
+                  {question.type === "poll" ? `${answered} votes` : `${correct} of ${present} right`}
                   {averageMs !== null && `, ${(averageMs / 1000).toFixed(1)} s on average`}
                 </p>
               </li>

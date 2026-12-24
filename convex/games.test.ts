@@ -232,3 +232,12 @@ it("reports a question nobody answered", async () => {
   await t.mutation(api.games.end, { owner, pin });
   expect(hardQuestions(await game()).map((q) => q.id)).toEqual(["b1"]);
 });
+
+it("reports a last question nobody answered, but not one that never opened", async () => {
+  const { t, pin, game, next, wait } = await setup();
+  await next();
+  await wait(4000);
+  expect((await game()).phase).toBe("question");
+  await t.mutation(api.games.end, { owner, pin });
+  expect(hardQuestions(await game()).map((q) => q.id)).toEqual(["b1"]);
+});

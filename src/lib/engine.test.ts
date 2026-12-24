@@ -126,6 +126,11 @@ describe("hard questions", () => {
     expect(e.hardQuestions(right(2))).toEqual([]);
     expect(e.hardQuestions(right(1))).toHaveLength(1);
     expect(e.hardQuestions(close(["Ann"]))).toHaveLength(1);
+    // Late joiners did not get it wrong.
+    let late = right(4);
+    for (const id of ["1", "2", "3", "4", "5"]) late = { ...late, players: { ...late.players, [id]: { ...late.players.Ann!, id, joinedAt: 99999 } } };
+    expect(e.report(late)[0]).toMatchObject({ present: 4, correct: 4 });
+    expect(e.hardQuestions(late)).toEqual([]);
   });
 });
 

@@ -76,8 +76,8 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
   const after = rule(() => step(before));
   if (after === before) return;
 
-  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin } = after;
-  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin });
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin, closedAt } = after;
+  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin, closedAt });
   for (const row of players) {
     const next = after.players[row.id];
     if (next && next !== before.players[row.id]) await ctx.db.patch(row._id, next);

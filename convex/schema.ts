@@ -54,6 +54,7 @@ export default defineSchema({
     auto: v.optional(v.boolean()),
     shuffled: v.optional(v.boolean()),
     nextPin: v.optional(v.string()),
+    closedAt: v.optional(v.array(v.number())),
     createdAt: v.number(),
   })
     .index("by_pin", ["pin"])

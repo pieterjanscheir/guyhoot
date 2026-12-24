@@ -83,6 +83,8 @@ export type Game = {
   auto?: boolean;
   /** Questions and options were put in a random order. */
   shuffled?: boolean;
+  /** When each question closed, in order: tells who was there for it. Absent in older games. */
+  closedAt?: number[];
   /** The game this host started afterwards, so phones can move along. */
   nextPin?: string;
   /** Number of teams; absent when everyone plays for themselves. */

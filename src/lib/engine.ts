@@ -434,8 +434,11 @@ function closeQuestion(game: Game, now: number): Game {
     }
     players[player.id] = next;
   }
+  // A game that was already under way before this was recorded stays without.
+  const closed = game.closedAt ?? [];
+  const closedAt = closed.length === game.index ? [...closed, now] : game.closedAt;
   return enter(
-    { ...game, players, answers: { ...game.answers, [q.id]: scored } },
+    { ...game, players, closedAt, answers: { ...game.answers, [q.id]: scored } },
     "reveal",
     now,
   );
@@ -539,19 +542,24 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
 
 export type QuestionReport = {
   question: Question;
+  /** Players who were in the game when it closed. */
+  present: number;
   answered: number;
   correct: number;
   averageMs: number | null;
 };
 
 export function report(game: Game): QuestionReport[] {
+  const players = Object.values(game.players);
   return game.quiz.questions
+    .map((question, i) => ({ question, closed: game.closedAt?.[i], i }))
     // Nobody may have answered a question that was asked.
-    .filter((q, i) => i < game.index || game.answers[q.id])
-    .map((question) => {
+    .filter(({ question, closed, i }) => closed !== undefined || i < game.index || game.answers[question.id])
+    .map(({ question, closed }) => {
       const all = Object.values(game.answers[question.id] ?? {});
       return {
         question,
+        present: closed === undefined ? players.length : players.filter((p) => p.joinedAt <= closed).length,
         answered: all.length,
         correct: all.filter((a) => a.correct).length,
         averageMs: all.length
@@ -563,9 +571,8 @@ export function report(game: Game): QuestionReport[] {
 
 /** Questions most of the room got wrong. An estimate is always lost by most, so it says nothing. */
 export function hardQuestions(game: Game): Question[] {
-  const players = Object.keys(game.players).length;
   return report(game)
-    .filter(({ question, correct }) => question.type !== "poll" && question.type !== "estimate" && correct * 2 < players)
+    .filter(({ question, correct, present }) => question.type !== "poll" && question.type !== "estimate" && correct * 2 < present)
     .map((r) => r.question);
 }
 
