@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { OfferedLibrary, OtherDevice } from "@/components/OtherDevice";
 import { RecentGames, RunningGame } from "@/components/RecentGames";
+import { ShareQuiz } from "@/components/ShareQuiz";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes } from "@/lib/backend";
@@ -56,7 +57,7 @@ export default function Library() {
           <p className="mt-1 text-mist">Start with one question. You can add the rest later.</p>
         </div>
       )}
-      {quizzes && quizzes.length > 6 && (
+      {quizzes && (quizzes.length > 6 || search) && (
         <input className="field mb-4" type="search" aria-label="Search your quizzes" placeholder="Search your quizzes" value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
       {quizzes && quizzes.length > 0 && found?.length === 0 && <p className="text-mist" role="status">No quiz with “{search}”.</p>}
@@ -84,6 +85,7 @@ export default function Library() {
                 <Link className="btn" href={`/edit/${quiz.id}`}>Edit</Link>
                 {ready && <Link className="btn btn-quiet" href={`/practice/${quiz.id}`}>Practise</Link>}
                 <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz)))}>Copy</button>
+                {ready && <ShareQuiz quiz={quiz} />}
                 <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>Export</button>
                 <ConfirmButton className="btn-quiet" disabled={busy} confirm="Really delete?" onConfirm={() => run(() => deleteQuiz(quiz.id))}>Delete</ConfirmButton>
               </div>

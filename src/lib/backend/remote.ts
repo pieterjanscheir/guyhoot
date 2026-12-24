@@ -193,6 +193,24 @@ export async function deleteQuiz(id: string): Promise<void> {
   await mutate(api.quizzes.remove, { owner: ownerKey(), id });
 }
 
+/* ---------- sharing ---------- */
+
+/** The code in a link that lets anyone copy this quiz. */
+export const shareQuiz = (id: string): Promise<string> =>
+  mutate(api.quizzes.share, { owner: ownerKey(), id, proposal: newId() });
+
+export async function unshareQuiz(id: string): Promise<void> {
+  await mutate(api.quizzes.unshare, { owner: ownerKey(), id });
+}
+
+export const useSharedQuiz = (share: string): Quiz | null | undefined => useQuery(api.quizzes.shared, { share });
+
+/** Adds a quiz for someone who may never have opened their library. */
+export async function adoptQuiz(quiz: Quiz): Promise<void> {
+  await mutate(api.quizzes.seed, { owner: ownerKey() });
+  await saveQuiz(quiz);
+}
+
 /* ---------- hosting ---------- */
 
 export function useHostGame(pin: string): Game | null | undefined {

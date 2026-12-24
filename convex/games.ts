@@ -8,7 +8,7 @@ import type { Answer, Game, Player } from "../src/lib/types";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { findQuiz } from "./quizzes";
+import { findQuiz, toQuiz } from "./quizzes";
 import { look } from "./schema";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -162,7 +162,7 @@ export const create = mutation({
   handler: async (ctx, { owner, quizId }) => {
     const found = await findQuiz(ctx, owner, quizId);
     if (!found) throw new ConvexError("That quiz no longer exists.");
-    const { _id, _creationTime, owner: _owner, ...quiz } = found;
+    const quiz = toQuiz(found);
     let pin: string;
     do pin = String(100000 + Math.floor(Math.random() * 900000));
     while (await findGame(ctx, pin));

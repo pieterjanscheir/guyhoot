@@ -31,7 +31,14 @@ export default defineSchema({
   /** One row per browser that has been here. The key is a secret, see src/lib/backend/remote.ts. */
   owners: defineTable({ key: v.string() }).index("by_key", ["key"]),
 
-  quizzes: defineTable({ owner: v.string(), ...quizFields }).index("by_owner", ["owner", "id"]),
+  quizzes: defineTable({
+    owner: v.string(),
+    /** Part of the link that lets others copy this quiz. Absent when it is not shared. */
+    share: v.optional(v.string()),
+    ...quizFields,
+  })
+    .index("by_owner", ["owner", "id"])
+    .index("by_share", ["share"]),
 
   games: defineTable({
     owner: v.string(),

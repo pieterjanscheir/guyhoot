@@ -36,6 +36,7 @@ describe("a stranger", () => {
       setLocked: () => t.mutation(api.games.setLocked, { ...as, locked: true }),
       setTeams: () => t.mutation(api.games.setTeams, { ...as, teams: 2 }),
       shuffle: () => t.mutation(api.games.shuffle, as),
+      extend: () => t.mutation(api.games.extend, as),
       setAuto: () => t.mutation(api.games.setAuto, { ...as, auto: true }),
     };
     const before = await t.query(api.games.host, { owner, pin });
@@ -170,4 +171,38 @@ it("deletes everything of an old game, and nothing of a recent one", async () =>
   expect(await t.query(api.games.exists, { pin })).toBe(false);
   expect(await t.query(api.games.exists, { pin: recent })).toBe(true);
   expect(await t.run((ctx) => ctx.db.query("players").collect())).toEqual([]);
+});
+
+describe("a shared quiz", () => {
+  const code = "c".repeat(24);
+  it("can be read with the link, until the owner stops sharing", async () => {
+    const { t, quiz } = await setup();
+    const share = (proposal: string, by = owner) => t.mutation(api.quizzes.share, { owner: by, id: quiz.id, proposal });
+    expect(await t.query(api.quizzes.shared, { share: code })).toBeNull();
+    await expect(share("short")).rejects.toThrow(/again/);
+    await expect(share(code, stranger)).rejects.toThrow(/no longer exists/);
+    expect(await share(code)).toBe(code);
+    // Asking again gives the same link, so one already sent keeps working.
+    expect(await share("d".repeat(24))).toBe(code);
+    expect(await t.query(api.quizzes.shared, { share: code })).toEqual(quiz);
+    expect(JSON.stringify(await t.query(api.quizzes.shared, { share: code }))).not.toContain(owner);
+
+    // Editing keeps the link; hosting and reading are not disturbed by it.
+    await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Better" } });
+    expect((await t.query(api.quizzes.shared, { share: code }))!.title).toBe("Better");
+    await t.mutation(api.games.create, { owner, quizId: quiz.id });
+    expect(await t.query(api.quizzes.get, { owner, id: quiz.id })).not.toHaveProperty("share");
+
+    await t.mutation(api.quizzes.unshare, { owner: stranger, id: quiz.id });
+    expect(await t.query(api.quizzes.shared, { share: code })).not.toBeNull();
+    await t.mutation(api.quizzes.unshare, { owner, id: quiz.id });
+    expect(await t.query(api.quizzes.shared, { share: code })).toBeNull();
+  });
+
+  it("cannot be given a link that is already someone else's", async () => {
+    const { t, quiz } = await setup();
+    await t.mutation(api.quizzes.share, { owner, id: quiz.id, proposal: code });
+    await t.mutation(api.quizzes.seed, { owner: stranger });
+    await expect(t.mutation(api.quizzes.share, { owner: stranger, id: quiz.id, proposal: code })).rejects.toThrow(/again/);
+  });
 });

@@ -59,6 +59,7 @@ test("a host who refreshes carries on, and can use a clicker", async ({ room }) 
   const pin = await room.host(h, BELGIUM);
   const ann = await room.join(pin, "Ann");
   await start(h);
+  await expect(h.getByRole("button", { name: "Skip ahead" })).toBeVisible();
   await h.reload();
   await expect(h.getByRole("button", { name: "Skip ahead" })).toBeVisible();
   await h.keyboard.press("PageDown");

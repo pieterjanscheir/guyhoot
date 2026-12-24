@@ -75,11 +75,11 @@ export function duplicateQuestion(q: Question): Question {
   };
 }
 
-export function duplicateQuiz(quiz: Quiz): Quiz {
+export function duplicateQuiz(quiz: Quiz, title = `${quiz.title} (copy)`): Quiz {
   return {
     ...quiz,
     id: newId(),
-    title: `${quiz.title} (copy)`,
+    title,
     questions: quiz.questions.map(duplicateQuestion),
     updatedAt: Date.now(),
   };

@@ -1,4 +1,4 @@
-import { expect, test } from "./room";
+import { accessible, expect, test } from "./room";
 
 test("writing a quiz and hosting it", async ({ room }) => {
   const h = await room.open();
@@ -76,4 +76,26 @@ test("searching a long library", async ({ room }) => {
   await expect(h.getByRole("heading", { name: "Things developers argue about", exact: true })).toHaveCount(0);
   await h.getByLabel("Search your quizzes").fill("zebra");
   await expect(h.getByText("No quiz with “zebra”.")).toBeVisible();
+});
+
+test("sharing a quiz by link", async ({ room, browserName }) => {
+  const h = await room.phone();
+  await h.goto("/library");
+  const share = h.getByRole("listitem").filter({ hasText: "Belgium" }).getByRole("button", { name: "Share" });
+  await share.click();
+  const link = await h.getByRole("dialog").getByLabel("Link to this quiz").inputValue();
+  if (browserName === "chromium") await accessible(h, "sharing");
+  await h.getByRole("button", { name: "Done" }).click();
+  const friend = await room.phone();
+  await friend.goto(link);
+  if (browserName === "chromium") await accessible(friend, "shared quiz");
+  await friend.getByRole("button", { name: "Practise alone" }).click();
+  await expect(friend.getByText("Question 1 of 7")).toBeVisible();
+  await friend.goto(link);
+  await friend.getByRole("button", { name: "Add to my quizzes" }).click();
+  await expect(friend.getByRole("heading", { name: "Belgium, more or less" })).toHaveCount(2);
+  await share.last().click();
+  await h.getByRole("button", { name: "Stop sharing" }).click();
+  await friend.goto(link);
+  await expect(friend.getByText("This quiz is not shared any more")).toBeVisible();
 });

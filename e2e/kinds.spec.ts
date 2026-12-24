@@ -15,9 +15,11 @@ test("putting things in order, then a word cloud", async ({ room, browserName })
   await h.getByRole("button", { name: "Skip ahead" }).click();
 
   // Everyone sees the same mixed list, and never the answer.
+  await expect(h.getByRole("main").getByRole("listitem")).toHaveCount(3);
   const shown = await h.getByRole("main").getByRole("listitem").allInnerTexts();
   expect(shown.map((t) => t.trim())).not.toEqual(["Ant", "Owl", "Whale"]);
   const options = ann.locator("form").getByRole("button", { name: /Ant|Owl|Whale/ });
+  await expect(options).toHaveCount(3);
   expect((await options.allInnerTexts()).map((t) => t.trim())).toEqual(shown.map((t) => t.trim()));
 
   const send = ann.getByRole("button", { name: "Send" });

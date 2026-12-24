@@ -119,6 +119,38 @@ export function deleteQuiz(id: string): Promise<void> {
   );
 }
 
+/* ---------- sharing ---------- */
+
+const SHARES = "guyhoot:shares";
+type Shares = Record<string, string>;
+
+export function shareQuiz(id: string): Promise<string> {
+  return exclusive(SHARES, () => {
+    const shares = read<Shares>(SHARES) ?? {};
+    const known = Object.keys(shares).find((share) => shares[share] === id);
+    if (known) return known;
+    const share = newId();
+    write(SHARES, { ...shares, [share]: id });
+    return share;
+  });
+}
+
+export function unshareQuiz(id: string): Promise<void> {
+  return exclusive(SHARES, () =>
+    write(SHARES, Object.fromEntries(Object.entries(read<Shares>(SHARES) ?? {}).filter(([, quiz]) => quiz !== id))),
+  );
+}
+
+export function useSharedQuiz(share: string): Quiz | null | undefined {
+  const shares = useStored<Shares>(SHARES);
+  const quiz = useQuiz(shares?.[share] ?? "");
+  return shares === undefined ? undefined : quiz;
+}
+
+export async function adoptQuiz(quiz: Quiz): Promise<void> {
+  await saveQuiz(quiz);
+}
+
 /* ---------- hosting ---------- */
 
 export function useHostGame(pin: string): Game | null | undefined {

@@ -122,10 +122,10 @@ function Cloud({ answers, reveal }: { answers: Answer[]; reveal: boolean }) {
   );
 }
 
-/** Same answer, other spelling: one group, most given first. */
+/** Same answer, other spelling: one group, spelled like the first who sent it. Most given first. */
 function grouped(answers: Answer[]): { text: string; count: number }[] {
   const groups = new Map<string, { text: string; count: number }>();
-  for (const { text } of answers) {
+  for (const { text } of answers.toSorted((a, b) => a.ms - b.ms)) {
     const key = normalise(text) || text;
     const known = groups.get(key);
     if (known) known.count++;
