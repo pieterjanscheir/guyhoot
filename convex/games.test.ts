@@ -202,3 +202,22 @@ it("shuffles this game only, before it starts, for its host", async () => {
   await next();
   await expect(t.mutation(api.games.shuffle, { owner, pin })).rejects.toThrow(/fixed/);
 });
+
+it("takes the room along to the next game", async () => {
+  const { t, pin, next } = await setup();
+  const view = () => t.query(api.games.play, { pin, playerId: ann });
+  const create = () => t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  // A game that is still going is left alone.
+  await create();
+  await next();
+  await t.mutation(api.games.end, { owner, pin });
+  expect((await view())!.nextPin).toBeUndefined();
+  await t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  const abandoned = (await view())!.nextPin;
+  const second = await create();
+  expect(abandoned).toBeDefined();
+  expect((await view())!.nextPin).toBe(second);
+  vi.advanceTimersByTime(61 * 60 * 1000);
+  await create();
+  expect((await view())!.nextPin).toBe(second);
+});

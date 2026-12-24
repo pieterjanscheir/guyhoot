@@ -83,6 +83,8 @@ export type Game = {
   auto?: boolean;
   /** Questions and options were put in a random order. */
   shuffled?: boolean;
+  /** The game this host started afterwards, so phones can move along. */
+  nextPin?: string;
   /** Number of teams; absent when everyone plays for themselves. */
   teams?: number;
   players: Record<string, Player>;
@@ -156,4 +158,6 @@ export type PlayerView = {
   /** In the lobby, the standings and at the end, when playing in teams. */
   teams: TeamStanding[];
   teamCount: number;
+  /** Once the game is over and the host has opened another one. */
+  nextPin?: string;
 };

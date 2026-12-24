@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BODIES, EYES, HATS, Owl, randomLook } from "@/components/Owl";
 import { useSecondsLeft } from "@/components/MoonTimer";
@@ -127,10 +127,30 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <h1 className="text-6xl font-extrabold text-amber">{ordinal(me.rank)}</h1>
             <p className="mt-3 text-lg">{me.score} acorns and {me.correctCount} right {me.correctCount === 1 ? "answer" : "answers"}, among {view.playerCount} {view.playerCount === 1 ? "owl" : "owls"}.</p>
             <TeamLine view={view} />
-            <Link className="btn btn-main mt-8" href="/">Done</Link>
+            {view.nextPin
+              ? <NextGame key={view.nextPin} pin={view.nextPin} me={me} />
+              : <p className="mt-6 text-mist">Stay here for another round: the next game shows up by itself.</p>}
+            <Link className="btn btn-quiet mt-4" href="/">Done</Link>
           </Centre>
         )}
       </main>
+    </div>
+  );
+}
+
+/** One tap instead of a new PIN, with the same name and owl. */
+function NextGame({ pin, me }: { pin: string; me: PlayerView["me"] }) {
+  const router = useRouter();
+  const { run, error, busy } = useAction();
+  const go = () => run(async () => {
+    if (!seatInTab(pin)) takeSeat(pin, await joinGame(pin, { name: me.name, look: me.look }));
+    router.push(`/play/${pin}`);
+  });
+  return (
+    <div className="mt-8 animate-pop">
+      <button className="btn btn-main min-h-14 w-full text-xl" disabled={busy} onClick={() => { play("hoot"); go(); }}>Join the next game</button>
+      <ErrorText>{error}</ErrorText>
+      {error && <Link className="btn mt-2" href={`/play/${pin}`}>Join with another name</Link>}
     </div>
   );
 }

@@ -131,14 +131,18 @@ export async function createGame(quizId: string): Promise<string> {
   const quiz = loadQuizzes().find((q) => q.id === quizId);
   if (!quiz) throw new Error("That quiz no longer exists.");
   const now = Date.now();
+  const earlier: Game[] = [];
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(gameKey(""))) continue;
     const old = read<Game>(key);
     if (!old || now - old.createdAt > DAY) localStorage.removeItem(key);
+    else earlier.push(old);
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
   write(gameKey(pin), engine.createGame(quiz, pin, now));
+  const previous = engine.justPlayed(earlier.sort((a, b) => b.createdAt - a.createdAt), now);
+  if (previous) await mutateGame(previous.pin, (g) => ({ ...g, nextPin: pin }));
   return pin;
 }
 

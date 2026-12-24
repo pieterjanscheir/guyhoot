@@ -143,6 +143,13 @@ export const create = mutation({
     do pin = String(100000 + Math.floor(Math.random() * 900000));
     while (await findGame(ctx, pin));
     const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
+    const latest = await ctx.db
+      .query("games")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .order("desc")
+      .take(engine.RECENT_GAMES);
+    const previous = engine.justPlayed(latest, Date.now());
+    if (previous) await ctx.db.patch(previous._id, { nextPin: pin });
     await ctx.db.insert("games", { owner, ...game });
     return pin;
   },

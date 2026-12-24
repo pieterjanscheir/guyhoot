@@ -15,6 +15,7 @@ npm test        # game rules
 - **Big Hoot:** once per game, before answering. Right doubles the acorns, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
 - **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.
+- **Next game:** when the host opens another game within an hour, everyone still on the final screen can join it with one tap, same name and owl.
 - **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
 - **Clicker:** space, right arrow or page down moves the host screen on.
 

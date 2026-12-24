@@ -58,6 +58,13 @@ export function createGame(quiz: Quiz, pin: string, now: number): Game {
   };
 }
 
+const SAME_EVENING_MS = 60 * 60 * 1000;
+
+/** The game whose players are probably still in the room when its host opens a new one. */
+export function justPlayed<G extends Pick<Game, "phase" | "index" | "phaseStartedAt">>(newestFirst: G[], now: number): G | undefined {
+  return newestFirst.find((g) => g.phase === "finished" && g.index >= 0 && now - g.phaseStartedAt < SAME_EVENING_MS);
+}
+
 export function currentQuestion(game: Game): Question | null {
   return game.quiz.questions[game.index] ?? null;
 }
@@ -522,6 +529,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
         ? teamRanking(game)
         : [],
     teamCount: game.teams ?? 0,
+    nextPin: game.phase === "finished" ? game.nextPin : undefined,
   };
 }
 
