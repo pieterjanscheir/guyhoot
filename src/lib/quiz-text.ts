@@ -74,7 +74,7 @@ export function parseQuizText(source: string): ParsedText {
   const numbers = listed.map((m) => (m ? Number(m[1]) : NaN));
   blocks.forEach((lines, i) => {
     const n = numbers[i]!;
-    if (n === 1 || numbers[i - 1] === n - 1 || numbers[i + 1] === n + 1) lines[0] = lines[0]!.slice(listed[i]![0].length);
+    if (n === 1 || numbers.indexOf(n - 1) !== -1 && numbers.indexOf(n - 1) < i || numbers.lastIndexOf(n + 1) > i) lines[0] = lines[0]!.slice(listed[i]![0].length);
     const name = `Question ${i + 1} (${lines[0]!.slice(0, 40)})`;
     const result = parseBlock(lines, (note) => notes.push(`${name}: ${note}`));
     if (typeof result === "string") problems.push(`${name}: ${result}`);

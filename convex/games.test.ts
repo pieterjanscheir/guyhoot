@@ -208,19 +208,30 @@ it("takes the room along to the next game", async () => {
   const { t, pin, next } = await setup();
   const view = () => t.query(api.games.play, { pin, playerId: ann });
   const create = () => t.mutation(api.games.create, { owner, quizId: "sample-web" });
-  // Instead of starting this one, and after it.
+  const join = (to: string, id: string) => t.mutation(api.games.join, { pin: to, id, name: id.slice(0, 5), look });
+  const nextOf = async (from: string, id: string) => (await t.query(api.games.play, { pin: from, playerId: id }))!.nextPin;
+  const cy = "c".repeat(24);
+  // Rounds prepared before anyone joined do not pull people away.
+  const prepared = await create();
+  await create();
+  expect((await t.query(api.games.host, { owner, pin: prepared }))!.nextPin).toBeUndefined();
+  // Another lobby instead of this one, and then back to this one after all.
   const other = await create();
   expect((await view())!.nextPin).toBe(other);
+  await join(other, cy);
   await next();
-  await t.mutation(api.games.end, { owner, pin });
   expect((await view())!.nextPin).toBeUndefined();
-  await create();
+  expect(await nextOf(other, cy)).toBe(pin);
+  // A game that is over is never offered.
+  await t.mutation(api.games.end, { owner, pin });
+  expect(await nextOf(other, cy)).toBeUndefined();
   const last = await create();
   expect((await view())!.nextPin).toBe(last);
-  expect((await t.query(api.games.host, { owner, pin: other }))!.nextPin).toBe(last);
+  expect(await nextOf(other, cy)).toBe(last);
   vi.advanceTimersByTime(61 * 60 * 1000);
-  await create();
+  const later = await create();
   expect((await view())!.nextPin).toBe(last);
+  expect(await nextOf(other, cy)).toBe(later);
 });
 
 it("reports a question nobody answered", async () => {

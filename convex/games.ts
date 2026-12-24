@@ -106,6 +106,20 @@ async function needHosted(ctx: QueryCtx, pin: string, owner: string) {
   return game;
 }
 
+/** Points everyone who is waiting elsewhere with this host to this game. */
+async function bringAlong(ctx: MutationCtx, owner: string, pin: string) {
+  const latest = await ctx.db
+    .query("games")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .order("desc")
+    .take(engine.RECENT_GAMES);
+  for (const game of engine.leftBehind(latest, Date.now())) {
+    if (game.pin === pin) continue;
+    const anyone = await ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game._id)).first();
+    if (anyone) await ctx.db.patch(game._id, { nextPin: pin });
+  }
+}
+
 /* ---------- host ---------- */
 
 export const host = query({
@@ -143,12 +157,7 @@ export const create = mutation({
     do pin = String(100000 + Math.floor(Math.random() * 900000));
     while (await findGame(ctx, pin));
     const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
-    const latest = await ctx.db
-      .query("games")
-      .withIndex("by_owner", (q) => q.eq("owner", owner))
-      .order("desc")
-      .take(engine.RECENT_GAMES);
-    for (const previous of engine.leftBehind(latest, Date.now())) await ctx.db.patch(previous._id, { nextPin: pin });
+    await bringAlong(ctx, owner, pin);
     await ctx.db.insert("games", { owner, ...game });
     return pin;
   },
@@ -165,6 +174,7 @@ export const advance = mutation({
     // A double click, or a click that raced the timer, must not skip a phase.
     if (game.phase !== from.phase || game.index !== from.index) return;
     await change(ctx, game, (g) => engine.advance(g, Date.now()));
+    if (from.phase === "lobby") await bringAlong(ctx, owner, pin);
   },
 });
 
@@ -225,7 +235,10 @@ export const play = query({
       (game.phase === "lobby" && game.teams !== undefined);
     const me = needsEveryone ? null : await findPlayer(ctx, game._id, playerId);
     const players = needsEveryone ? await loadPlayers(ctx, game._id) : me ? [me] : [];
-    return engine.playerView(toGame(game, players, mine ? [mine] : []), playerId);
+    const view = engine.playerView(toGame(game, players, mine ? [mine] : []), playerId);
+    if (!view?.nextPin) return view;
+    const target = await findGame(ctx, view.nextPin);
+    return engine.canJoin(target) ? view : { ...view, nextPin: undefined };
   },
 });
 

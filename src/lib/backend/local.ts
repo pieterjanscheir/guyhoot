@@ -131,27 +131,37 @@ export async function createGame(quizId: string): Promise<string> {
   const quiz = loadQuizzes().find((q) => q.id === quizId);
   if (!quiz) throw new Error("That quiz no longer exists.");
   const now = Date.now();
-  const earlier: Game[] = [];
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(gameKey(""))) continue;
     const old = read<Game>(key);
     if (!old || now - old.createdAt > DAY) localStorage.removeItem(key);
-    else earlier.push(old);
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
   write(gameKey(pin), engine.createGame(quiz, pin, now));
-  for (const previous of engine.leftBehind(earlier, now)) await mutateGame(previous.pin, (g) => ({ ...g, nextPin: pin }));
+  await bringAlong(pin);
   return pin;
 }
 
-export const advanceGame = (pin: string, from: { phase: string; index: number }) =>
-  mutateGame(pin, (g) =>
+/** Points everyone who is waiting elsewhere to this game. */
+async function bringAlong(pin: string) {
+  const games = Object.keys(localStorage)
+    .filter((key) => key.startsWith(gameKey("")) && key !== gameKey(pin))
+    .map((key) => read<Game>(key)!)
+    .filter((g) => Object.keys(g.players).length > 0);
+  for (const game of engine.leftBehind(games, Date.now()))
+    await mutateGame(game.pin, (g) => ({ ...g, nextPin: pin }));
+}
+
+export async function advanceGame(pin: string, from: { phase: string; index: number }) {
+  await mutateGame(pin, (g) =>
     // A double click, or a click that raced the timer, must not skip a phase.
     g.phase === from.phase && g.index === from.index
       ? engine.advance(g, Date.now())
       : g,
   );
+  if (from.phase === "lobby") await bringAlong(pin);
+}
 export const tickGame = (pin: string) =>
   mutateGame(pin, (g) => engine.tick(g, Date.now()));
 export const endGame = (pin: string) =>
@@ -176,10 +186,11 @@ export function usePlayerGame(
   playerId: string | null,
 ): PlayerView | null | undefined {
   const game = useStored<Game>(gameKey(pin));
-  return useMemo(
-    () => game && (playerId ? engine.playerView(game, playerId) : null),
-    [game, playerId],
-  );
+  const target = useStored<Game>(gameKey(game?.nextPin ?? ""));
+  return useMemo(() => {
+    const view = game && (playerId ? engine.playerView(game, playerId) : null);
+    return view?.nextPin && !engine.canJoin(target) ? { ...view, nextPin: undefined } : view;
+  }, [game, target, playerId]);
 }
 
 /** Lets the join form check a PIN before asking for a name. */

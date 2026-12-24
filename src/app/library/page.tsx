@@ -90,7 +90,7 @@ export default function Library() {
               <li key={quiz.id} className="flex items-center gap-4 rounded-xl bg-pine px-4 py-3">
                 <span className="text-2xl" aria-hidden>{quiz.emoji}</span>
                 <span className="min-w-0 flex-1"><span className="block font-bold">{quiz.title}</span><span className="text-mist">{quiz.questions.length} questions. {quiz.description}</span></span>
-                <button className="btn shrink-0" aria-label={`Add ${quiz.title}`} disabled={busy} onClick={() => run(() => saveQuiz(quiz))}>Add</button>
+                <button className="btn shrink-0" aria-label={`Add ${quiz.title}`} disabled={busy} onClick={() => run(() => saveQuiz(quiz, quiz.updatedAt))}>Add</button>
               </li>
             ))}
           </ul>

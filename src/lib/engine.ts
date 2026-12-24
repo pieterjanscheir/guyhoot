@@ -58,15 +58,21 @@ export function createGame(quiz: Quiz, pin: string, now: number): Game {
   };
 }
 
-const SAME_EVENING_MS = 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
 
 /**
- * Games whose players are probably still in the room when their host opens a new
- * one: those that ended, and lobbies the host turned away from.
+ * Games whose players are probably still in the room when their host opens or
+ * starts another: those that ended, and lobbies the host turned away from. Skip
+ * lobbies without players: those may be rounds prepared in advance.
  */
 export function leftBehind<G extends Pick<Game, "phase" | "index" | "phaseStartedAt">>(games: G[], now: number): G[] {
-  return games.filter((g) => (g.phase === "lobby" || (g.phase === "finished" && g.index >= 0)) && now - g.phaseStartedAt < SAME_EVENING_MS);
+  return games.filter((g) => g.phase === "lobby"
+    ? now - g.phaseStartedAt < 6 * HOUR
+    : g.phase === "finished" && g.index >= 0 && now - g.phaseStartedAt < HOUR);
 }
+
+/** Whether pointing a phone to this game still makes sense. */
+export const canJoin = (game: Pick<Game, "phase"> | null | undefined): boolean => !!game && game.phase !== "finished";
 
 export function currentQuestion(game: Game): Question | null {
   return game.quiz.questions[game.index] ?? null;
