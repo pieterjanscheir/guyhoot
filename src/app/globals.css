@@ -1,0 +1,48 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+
+@theme {
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-night: #0d2329;
+  --color-pine: #153239;
+  --color-moss: #21464c;
+  --color-mist: #a9c4c0;
+  --color-paper: #fbf2de;
+  --color-bark: #2a2119;
+  --color-amber: #ffb955;
+  --color-good: #8fd694;
+  --color-bad: #ff9b85;
+  --animate-pop: pop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  --animate-rise: rise 0.45s ease-out both;
+  --animate-bob: bob 3.2s ease-in-out infinite;
+  --animate-blink: blink 5s infinite;
+  --animate-fall: fall 4s linear both;
+  @keyframes pop { from { transform: scale(0.7); opacity: 0; } }
+  @keyframes rise { from { transform: translateY(18px); opacity: 0; } }
+  @keyframes bob { 50% { transform: translateY(-6px); } }
+  @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+  @keyframes fall {
+    from { transform: translate(0, -10vh) rotate(0); }
+    to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); }
+  }
+}
+
+@layer base {
+  html { color-scheme: dark; background: var(--color-night); }
+  body { @apply min-h-dvh text-paper antialiased; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-amber); outline-offset: 3px; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-moss px-4 py-2 font-semibold transition hover:brightness-125 active:translate-y-px disabled:pointer-events-none disabled:opacity-45; }
+  .btn-main { @apply bg-amber text-bark hover:brightness-105; }
+  .btn-quiet { @apply bg-transparent text-mist hover:bg-moss hover:text-paper; }
+  .card { @apply rounded-2xl bg-pine p-5; }
+  .field { @apply w-full rounded-xl border-2 border-moss bg-night px-3 py-2.5 text-paper placeholder:text-mist/60 focus:border-amber focus:outline-none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

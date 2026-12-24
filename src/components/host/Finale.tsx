@@ -1,0 +1,132 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Owl } from "@/components/Owl";
+import { TOKENS } from "@/components/Token";
+import { ErrorText, useAction } from "@/components/ui";
+import { createGame } from "@/lib/backend";
+import { csv, download } from "@/lib/download";
+import { awards, ranking, report } from "@/lib/engine";
+import type { Game } from "@/lib/types";
+
+export function Finale({ game }: { game: Game }) {
+  const router = useRouter();
+  const { run, error, busy } = useAction();
+  const ranked = ranking(game);
+  const questions = report(game);
+  const prizes = awards(game);
+
+  const save = () => {
+    const rows: (string | number)[][] = [
+      ["Rank", "Name", "Acorns", "Right answers", "Best streak", ...questions.map((r) => r.question.prompt)],
+      ...ranked.map(({ player, rank }) => [
+        rank, player.name, player.score, player.correctCount, player.bestStreak,
+        ...questions.map(({ question }) => {
+          const a = game.answers[question.id]?.[player.id];
+          if (!a) return "";
+          return question.type === "text" ? a.text : question.options.filter((o) => a.choices.includes(o.id)).map((o) => o.text).join(" / ");
+        }),
+      ]),
+    ];
+    download(`${game.quiz.title} results.csv`, `\ufeff${csv(rows)}`, "text/csv;charset=utf-8");
+  };
+
+  return (
+    <main className="flex-1 py-6">
+      <Leaves />
+      <h1 className="text-center text-4xl font-extrabold sm:text-5xl">{ranked[0] ? <>{ranked.filter((r) => r.rank === 1).map((r) => r.player.name).join(" & ")} <span className="text-amber">{ranked[1]?.rank === 1 ? "share" : "rules"} the roost</span></> : "Nobody stayed for the end"}</h1>
+      <Tree ranked={ranked.slice(0, 3)} />
+
+      {prizes.length > 0 && (
+        <ul className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
+          {prizes.map((p) => (
+            <li key={p.title} className="card flex items-center gap-3">
+              <Owl look={p.player.look} className="size-14 shrink-0" />
+              <div className="min-w-0"><p className="font-bold text-amber">{p.title}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{p.detail}</p></div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <button className="btn btn-main" disabled={busy} onClick={() => run(async () => router.push(`/host/${await createGame(game.quiz.id)}`))}>Play again</button>
+        <button className="btn" onClick={save}>Download results</button>
+        <Link className="btn" href="/library">Your quizzes</Link>
+      </div>
+      <ErrorText>{error}</ErrorText>
+
+      <div className="mx-auto mt-10 grid max-w-5xl items-start gap-5 lg:grid-cols-2">
+        <section className="card">
+          <h2 className="mb-3 text-2xl font-bold">Everyone</h2>
+          <ol className="space-y-1.5">
+            {ranked.map(({ player, rank }) => (
+              <li key={player.id} className="flex gap-3 text-lg"><span className="w-7 text-right text-mist tabular-nums">{rank}</span><span className="flex-1 truncate">{player.name}</span><span className="font-bold tabular-nums">{player.score}</span></li>
+            ))}
+          </ol>
+        </section>
+        <section className="card">
+          <h2 className="mb-3 text-2xl font-bold">Question by question</h2>
+          <ol className="space-y-3">
+            {questions.map(({ question, answered, correct, averageMs }) => (
+              <li key={question.id}>
+                <p className="font-semibold break-words">{question.prompt}</p>
+                <p className="text-mist">
+                  {question.type === "poll" ? `${answered} votes` : `${correct} of ${ranked.length} right`}
+                  {averageMs !== null && `, ${(averageMs / 1000).toFixed(1)} s on average`}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+/** The best three sit on branches of one tree; higher branch, higher rank. */
+function Tree({ ranked }: { ranked: ReturnType<typeof ranking> }) {
+  const spots = [
+    { side: "left-1/2 -translate-x-1/2", top: 0, size: "size-28 sm:size-32", delay: 1.4 },
+    { side: "right-[62%]", top: 130, size: "size-22 sm:size-26", delay: 0.8 },
+    { side: "left-[62%]", top: 190, size: "size-20 sm:size-22", delay: 0.2 },
+  ];
+  return (
+    <div className="relative mx-auto mt-6 h-[23rem] max-w-2xl">
+      <svg viewBox="0 0 600 368" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden>
+        <path d="M282 368Q292 240 290 122h20q-2 126 10 246z" fill="#6b4a30" />
+        <path d="M205 118q95 14 190 0" stroke="#6b4a30" strokeWidth="11" strokeLinecap="round" fill="none" />
+        <path d="M296 262Q220 232 70 234" stroke="#6b4a30" strokeWidth="10" strokeLinecap="round" fill="none" />
+        <path d="M304 304Q390 280 530 278" stroke="#6b4a30" strokeWidth="9" strokeLinecap="round" fill="none" />
+      </svg>
+      {ranked.map(({ player, rank }, i) => {
+        const spot = spots[i]!;
+        return (
+          <div key={player.id} className={`absolute w-36 text-center ${spot.side}`} style={{ top: spot.top }}>
+            <div className="animate-pop" style={{ animationDelay: `${spot.delay}s` }}>
+              <Owl look={player.look} className={`mx-auto ${spot.size}`} />
+              <p className="mx-auto mt-3 truncate rounded-full bg-paper px-3 py-1 font-bold text-bark">{rank}. {player.name}</p>
+              <p className="mt-0.5 font-semibold">{player.score} acorns</p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Leaves() {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-10 overflow-hidden motion-reduce:hidden">
+      {Array.from({ length: 36 }, (_, i) => (
+        <span
+          key={i} className="absolute top-0 h-5 w-3 animate-fall rounded-[100%_0]"
+          style={{
+            left: `${(i * 37) % 100}%`, background: TOKENS[i % TOKENS.length]!.color,
+            animationDelay: `${1.4 + (i % 12) * 0.22}s`, animationDuration: `${3.4 + (i % 5) * 0.6}s`,
+            "--drift": `${((i * 53) % 160) - 80}px`, "--spin": `${360 + ((i * 71) % 500)}deg`,
+          } as React.CSSProperties}
+        />
+      ))}
+    </div>
+  );
+}

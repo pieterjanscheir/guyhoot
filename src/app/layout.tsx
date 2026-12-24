@@ -1,0 +1,16 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "Guyhoot", template: "%s | Guyhoot" },
+  description: "Live quizzes for a room full of night owls.",
+};
+export const viewport: Viewport = { themeColor: "#0d2329" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}

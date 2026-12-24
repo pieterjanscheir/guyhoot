@@ -1,0 +1,111 @@
+"use client";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useRef } from "react";
+import { Finale } from "@/components/host/Finale";
+import { Lobby } from "@/components/host/Lobby";
+import { Round } from "@/components/host/Round";
+import { Standings } from "@/components/host/Standings";
+import { Scene } from "@/components/Scene";
+import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
+import { advanceGame, endGame, tickGame, useHostGame } from "@/lib/backend";
+import { useBots } from "@/lib/bots";
+import { GRACE_MS } from "@/lib/engine";
+import { play, useMuted } from "@/lib/sound";
+import type { Game } from "@/lib/types";
+
+export default function HostPage() {
+  const { pin } = useParams<{ pin: string }>();
+  const game = useHostGame(pin);
+  if (game === undefined) return null;
+  if (game === null)
+    return <Notice title="This game is gone"><Link className="btn btn-main" href="/library">Back to your quizzes</Link></Notice>;
+  return <Host game={game} />;
+}
+
+const NEXT: Record<Game["phase"], string | null> = {
+  lobby: null,
+  ready: "Skip ahead",
+  question: "Close question",
+  reveal: "Standings",
+  standings: "Next question",
+  finished: null,
+};
+
+function Host({ game }: { game: Game }) {
+  const { pin, phase, index, phaseEndsAt } = game;
+  const { run, error, busy } = useAction();
+  const [muted, toggleMuted] = useMuted();
+  useBots(game);
+
+  const next = useCallback(() => run(() => advanceGame(pin, { phase, index })), [run, pin, phase, index]);
+
+  // The host screen keeps time. With Convex this becomes a scheduled function.
+  useEffect(() => {
+    if (phaseEndsAt === null) return;
+    const wait = phaseEndsAt - Date.now() + (phase === "question" ? GRACE_MS : 0);
+    let timer = setTimeout(function fire() {
+      void tickGame(pin).catch(() => {});
+      timer = setTimeout(fire, 250);
+    }, Math.max(0, wait));
+    return () => clearTimeout(timer);
+  }, [pin, phase, phaseEndsAt]);
+
+  useEffect(() => {
+    if (phase === "ready") play("hoot");
+    if (phase === "reveal") play("right");
+    if (phase === "finished") play("finale");
+    if (phase !== "question" || phaseEndsAt === null) return;
+    const ticks = [5, 4, 3, 2, 1].map((s) => {
+      const wait = phaseEndsAt - s * 1000 - Date.now();
+      return wait > 0 ? setTimeout(() => play("tick"), wait) : undefined;
+    });
+    return () => ticks.forEach(clearTimeout);
+  }, [phase, index, phaseEndsAt]);
+
+  const count = Object.keys(game.players).length;
+  const known = useRef(count);
+  useEffect(() => {
+    if (phase === "lobby" && count > known.current) play("join");
+    known.current = count;
+  }, [count, phase]);
+
+  // Space or the right arrow moves on, so a presentation clicker works too.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || phase === "finished") return;
+      const target = e.target as HTMLElement;
+      if (target.closest("button, a, input, select, textarea, summary") && e.key === " ") return;
+      if (![" ", "ArrowRight", "PageDown"].includes(e.key)) return;
+      e.preventDefault();
+      next();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [next, phase]);
+
+  const last = index >= game.quiz.questions.length - 1;
+  const label = phase === "reveal" && last ? "Final results" : NEXT[phase];
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4">
+      <Scene />
+      <header className="flex flex-wrap items-center gap-2">
+        <Logo />
+        <span className="mx-auto truncate text-mist">
+          {phase !== "lobby" && phase !== "finished" && <>Question {index + 1} of {game.quiz.questions.length}, PIN <strong className="tracking-wider text-paper">{pin}</strong></>}
+        </span>
+        <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? "Sound off" : "Sound on"}</button>
+        {phase !== "finished" && phase !== "lobby" && (
+          <ConfirmButton className="btn-quiet" confirm="End it now?" onConfirm={() => run(() => endGame(pin))}>End game</ConfirmButton>
+        )}
+        {label && <button className="btn btn-main" onClick={next} disabled={busy}>{label}</button>}
+      </header>
+      <ErrorText>{error}</ErrorText>
+      {phase === "lobby" && <Lobby game={game} onStart={next} busy={busy} />}
+      {(phase === "ready" || phase === "question" || phase === "reveal") && <Round key={index} game={game} />}
+      {phase === "standings" && <Standings game={game} />}
+      {phase === "finished" && <Finale game={game} />}
+    </div>
+  );
+}

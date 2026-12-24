@@ -1,0 +1,166 @@
+"use client";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { QuestionEditor } from "@/components/QuestionEditor";
+import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
+import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
+import { quizProblems } from "@/lib/engine";
+import { duplicateQuestion, newQuestion } from "@/lib/quiz";
+import type { Question, Quiz } from "@/lib/types";
+
+export default function EditPage() {
+  const { id } = useParams<{ id: string }>();
+  const quiz = useQuiz(id);
+  if (quiz === undefined) return null;
+  if (quiz === null)
+    return <Notice title="This quiz flew away"><Link className="btn btn-main" href="/library">Back to your quizzes</Link></Notice>;
+  return <Editor key={id} initial={quiz} />;
+}
+
+const LABELS = { choice: "Choice", boolean: "True or false", text: "Typed", poll: "Poll" };
+
+function Editor({ initial }: { initial: Quiz }) {
+  const router = useRouter();
+  const [quiz, setQuiz] = useState(initial);
+  const [activeId, setActiveId] = useState(initial.questions[0]?.id ?? null);
+  const [saved, setSaved] = useState(true);
+  const { run, error, busy, setError } = useAction();
+  const unsaved = useRef<Quiz | null>(null);
+
+  const flush = async () => {
+    const pending = unsaved.current;
+    if (!pending) return;
+    unsaved.current = null;
+    try {
+      await saveQuiz(pending);
+      if (!unsaved.current) setSaved(true);
+    } catch (e) {
+      unsaved.current ??= pending;
+      throw e;
+    }
+  };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+
+  const change = (next: Quiz) => {
+    unsaved.current = next;
+    setSaved(false);
+    setQuiz(next);
+  };
+
+  useEffect(() => {
+    if (!unsaved.current) return;
+    const timer = setTimeout(
+      () => flushRef.current().then(() => setError(null), (e: Error) => setError(e.message)),
+      500,
+    );
+    return () => clearTimeout(timer);
+  }, [quiz, setError]);
+
+  useEffect(() => {
+    const save = () => void flushRef.current().catch(() => {});
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, []);
+
+  const problems = quizProblems(quiz);
+  const at = quiz.questions.findIndex((q) => q.id === activeId);
+  const active = quiz.questions[at];
+
+  const setQuestions = (questions: Question[]) => change({ ...quiz, questions });
+  const insert = (q: Question, position: number) => {
+    setQuestions(quiz.questions.toSpliced(position, 0, q));
+    setActiveId(q.id);
+  };
+  const move = (by: number) => {
+    const list = [...quiz.questions];
+    const [q] = list.splice(at, 1);
+    list.splice(at + by, 0, q!);
+    setQuestions(list);
+  };
+  const remove = () => {
+    const rest = quiz.questions.filter((q) => q.id !== activeId);
+    setQuestions(rest);
+    setActiveId(rest[Math.min(at, rest.length - 1)]?.id ?? null);
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-5">
+      <header className="flex flex-wrap items-center gap-3">
+        <Logo href="/library" />
+        <span className="mr-auto text-sm text-mist" aria-live="polite">{saved ? "Saved" : "Saving…"}</span>
+        <button
+          className="btn btn-main" disabled={problems.length > 0 || busy}
+          onClick={() => run(async () => { await flush(); router.push(`/host/${await createGame(quiz.id)}`); })}
+        >Host this quiz</button>
+      </header>
+      <ErrorText>{error}</ErrorText>
+
+      <section className="mt-6 grid gap-3 sm:grid-cols-[5rem_1fr_1fr]" aria-label="Quiz details">
+        <input className="field text-center text-2xl" aria-label="Quiz emoji" maxLength={8} value={quiz.emoji} onChange={(e) => change({ ...quiz, emoji: e.target.value })} />
+        <input className="field text-xl font-bold" aria-label="Quiz title" placeholder="Quiz title" maxLength={80} value={quiz.title} onChange={(e) => change({ ...quiz, title: e.target.value })} />
+        <input className="field" aria-label="Description" placeholder="Short description (optional)" maxLength={200} value={quiz.description} onChange={(e) => change({ ...quiz, description: e.target.value })} />
+      </section>
+
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[17rem_1fr]">
+        <nav aria-label="Questions" className="min-w-0">
+          <ol className="flex gap-2 overflow-x-auto p-1 lg:max-h-[65vh] lg:flex-col">
+            {quiz.questions.map((q, i) => (
+              <li key={q.id} className="w-44 shrink-0 lg:w-auto">
+                <button
+                  onClick={() => setActiveId(q.id)} aria-current={q.id === activeId}
+                  className={`w-full rounded-xl p-3 text-left ${q.id === activeId ? "bg-amber text-bark" : "bg-pine hover:bg-moss"}`}
+                >
+                  <span className="flex justify-between text-sm opacity-80">
+                    <span>{i + 1}. {LABELS[q.type]}</span>
+                    {problems.some((p) => p.questionId === q.id) && <span className="font-bold">to do</span>}
+                  </span>
+                  <span className="block truncate font-semibold">{q.prompt || "Empty question"}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <button className="btn mt-3 w-full" onClick={() => insert(newQuestion(), at + 1)}>Add question</button>
+        </nav>
+
+        <main className="min-w-0">
+          {active ? (
+            <QuestionEditor
+              key={active.id}
+              question={active}
+              onChange={(q) => setQuestions(quiz.questions.map((x) => (x.id === q.id ? q : x)))}
+              toolbar={
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn btn-quiet" disabled={at === 0} onClick={() => move(-1)}>Move up</button>
+                  <button className="btn btn-quiet" disabled={at === quiz.questions.length - 1} onClick={() => move(1)}>Move down</button>
+                  <button className="btn btn-quiet" onClick={() => insert(duplicateQuestion(active), at + 1)}>Copy</button>
+                  <button className="btn btn-quiet" onClick={remove}>Delete</button>
+                </div>
+              }
+            />
+          ) : (
+            <p className="card py-14 text-center text-mist">Add a question to get going.</p>
+          )}
+          {problems.length > 0 && (
+            <div className="mt-4 text-mist">
+              <p className="font-semibold text-paper">Before you can host</p>
+              <ul className="mt-1 list-disc pl-5">
+                {problems.map((p, i) => (
+                  <li key={i}>
+                    {p.questionId
+                      ? <button className="py-0.5 text-left underline underline-offset-4" onClick={() => setActiveId(p.questionId)}>{p.message}</button>
+                      : p.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import * as e from "./engine";
+import { duplicateQuiz, parseQuizFile } from "./quiz";
+import { sampleQuizzes } from "./samples";
+import type { Game, Quiz } from "./types";
+
+const look = { body: 0, eyes: 0, hat: 0 };
+const base = { double: false, accepted: [], correct: [], options: [], seconds: 10 };
+const ab = [{ id: "a", text: "A" }, { id: "b", text: "B" }, { id: "c", text: "C" }];
+const quiz: Quiz = {
+  id: "q", title: "T", description: "", emoji: "x", updatedAt: 0,
+  questions: [
+    { ...base, id: "1", type: "choice", prompt: "p", options: ab, correct: ["a"] },
+    { ...base, id: "2", type: "choice", prompt: "p", options: ab, correct: ["a", "b"] },
+    { ...base, id: "3", type: "text", prompt: "p", accepted: ["Café au lait"] },
+    { ...base, id: "4", type: "poll", prompt: "p", options: ab },
+  ],
+};
+const start = (...names: string[]) =>
+  names.reduce((g, n, i) => e.join(g, { id: n, name: n, look }, i), e.createGame(quiz, "123456", 0));
+const say = (g: Game, id: string, now: number, choices: string[], bigHoot = false, text = "") =>
+  e.answer(g, id, { questionId: quiz.questions[g.index]!.id, choices, text, bigHoot }, now);
+/** Lobby -> open question at t=10000. */
+const open = (g: Game) => e.tick(e.advance(g, 6000), 10000);
+
+describe("joining", () => {
+  it("rejects duplicate names, locked and full-text blanks", () => {
+    const g = start("Ann");
+    expect(() => e.join(g, { id: "x", name: " ann ", look }, 0)).toThrow(/already/);
+    expect(() => e.join(g, { id: "x", name: "  ", look }, 0)).toThrow(/name/);
+    expect(() => e.join({ ...g, locked: true }, { id: "x", name: "Bo", look }, 0)).toThrow(/door/);
+  });
+  it("needs a player to start", () => {
+    expect(() => e.advance(start(), 0)).toThrow(/player/);
+  });
+});
+
+describe("a round", () => {
+  it("scores speed, closes when everyone answered, and keeps results hidden until then", () => {
+    let g = open(start("Ann", "Bo"));
+    expect(g.phase).toBe("question");
+    g = say(g, "Ann", 10000, ["a"]);
+    expect(e.playerView(g, "Ann")!.result).toBeNull();
+    expect(e.playerView(g, "Ann")!.me.score).toBe(0);
+    expect(JSON.stringify(e.playerView(g, "Ann"))).not.toContain("correct\":[");
+    g = say(g, "Bo", 15000, ["b"]);
+    expect(g.phase).toBe("reveal");
+    expect(g.players.Ann!.score).toBe(150);
+    expect(g.players.Bo!.score).toBe(0);
+    expect(e.playerView(g, "Bo")!.result).toMatchObject({ correct: false, answers: ["A"] });
+  });
+  it("ignores second answers and refuses late ones", () => {
+    let g = open(start("Ann", "Bo"));
+    g = say(g, "Ann", 10000, ["b"]);
+    expect(say(g, "Ann", 10001, ["a"])).toBe(g);
+    expect(() => say(g, "Bo", 20000 + e.GRACE_MS + 1, ["a"])).toThrow(/late/);
+    expect(e.tick(g, 20000).phase).toBe("question");
+    expect(e.tick(g, 20000 + e.GRACE_MS).phase).toBe("reveal");
+  });
+  it("closes when the last unanswered player leaves", () => {
+    const g = say(open(start("Ann", "Bo")), "Ann", 10000, ["a"]);
+    expect(e.removePlayer(g, "Bo", 11000).phase).toBe("reveal");
+  });
+  it("plays through all types to the end, with streaks", () => {
+    let g = say(open(start("Ann")), "Ann", 20000, ["a"]);
+    expect(g.players.Ann!.score).toBe(100);
+    const next = (t: number) => e.tick(e.advance(e.advance(g, t), t), t + e.READY_MS);
+    g = say(next(30000), "Ann", 44000, ["b", "a"]);
+    expect(g.players.Ann!.score).toBe(210);
+    g = say(next(50000), "Ann", 64000, [], false, "  cafe AU-lait ");
+    expect(g.players.Ann!.score).toBe(330);
+    g = say(next(70000), "Ann", 74000, ["c"], true);
+    expect(g.players.Ann).toMatchObject({ score: 330, streak: 3, bigHootOn: null });
+    g = e.advance(g, 80000);
+    expect(g.phase).toBe("finished");
+    expect(e.awards(g).map((a) => a.title)).toEqual(["On a roll", "Quickest wings"]);
+  });
+});
+
+describe("Big Hoot", () => {
+  it("doubles a right answer and can be used once", () => {
+    let g = say(open(start("Ann")), "Ann", 10000, ["a"], true);
+    expect(g.players.Ann!.score).toBe(300);
+    g = e.tick(e.advance(e.advance(g, 0), 0), e.READY_MS);
+    g = say(g, "Ann", e.READY_MS, ["a", "b"], true);
+    expect(g.answers["2"]!.Ann!.bigHoot).toBe(false);
+  });
+  it("costs acorns when wrong but never below zero", () => {
+    const g = say(open(start("Ann")), "Ann", 10000, ["b"], true);
+    expect(g.players.Ann!.score).toBe(0);
+    expect(g.answers["1"]!.Ann!.points).toBe(0);
+  });
+});
+
+it("gives tied players the same rank", () => {
+  expect(e.ranking(start("Ann", "Bo")).map((r) => r.rank)).toEqual([1, 1]);
+});
+
+describe("quiz files", () => {
+  it("ships valid samples that survive copy and export", () => {
+    for (const s of sampleQuizzes) {
+      expect(e.quizProblems(s)).toEqual([]);
+      expect(e.quizProblems(duplicateQuiz(s))).toEqual([]);
+      const back = parseQuizFile(JSON.stringify(s));
+      expect(e.quizProblems(back)).toEqual([]);
+      expect(back.questions.map(e.correctLabels)).toEqual(s.questions.map(e.correctLabels));
+    }
+  });
+  it("rejects junk", () => {
+    expect(() => parseQuizFile("nope")).toThrow();
+    expect(() => parseQuizFile('{"title":"x","questions":[{"type":"evil"}]}')).toThrow();
+  });
+});

@@ -1,0 +1,127 @@
+export type QuestionType = "choice" | "boolean" | "text" | "poll";
+
+export type Option = { id: string; text: string };
+
+export type Question = {
+  id: string;
+  type: QuestionType;
+  prompt: string;
+  /** Compressed data URL for now; a Convex storage id later. */
+  image?: string;
+  seconds: number;
+  double: boolean;
+  options: Option[];
+  /** Ids of the right options (choice / boolean). */
+  correct: string[];
+  /** Accepted spellings (text). */
+  accepted: string[];
+  /** Shown after the answer is revealed. */
+  note?: string;
+};
+
+export type Quiz = {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  questions: Question[];
+  updatedAt: number;
+};
+
+export type Look = { body: number; eyes: number; hat: number };
+
+export type Phase =
+  | "lobby"
+  | "ready"
+  | "question"
+  | "reveal"
+  | "standings"
+  | "finished";
+
+export type Player = {
+  id: string;
+  name: string;
+  look: Look;
+  bot: boolean;
+  score: number;
+  streak: number;
+  bestStreak: number;
+  correctCount: number;
+  /** Total response time over correct answers, for the "quickest" award. */
+  correctMs: number;
+  /** Question on which the one-per-game Big Hoot was played. */
+  bigHootOn: string | null;
+  /** Rank before the latest question was scored. */
+  previousRank: number | null;
+  joinedAt: number;
+};
+
+export type Answer = {
+  choices: string[];
+  text: string;
+  bigHoot: boolean;
+  ms: number;
+  /** Both stay null until the question closes, so nothing leaks early. */
+  correct: boolean | null;
+  points: number | null;
+};
+
+export type Game = {
+  pin: string;
+  quiz: Quiz;
+  phase: Phase;
+  index: number;
+  phaseStartedAt: number;
+  phaseEndsAt: number | null;
+  locked: boolean;
+  players: Record<string, Player>;
+  /** questionId -> playerId -> answer */
+  answers: Record<string, Record<string, Answer>>;
+  createdAt: number;
+};
+
+export type Standing = {
+  name: string;
+  look: Look;
+  score: number;
+  rank: number;
+  me: boolean;
+};
+
+/** What a phone is allowed to know. Never contains answers before the reveal. */
+export type PlayerView = {
+  pin: string;
+  title: string;
+  phase: Phase;
+  index: number;
+  total: number;
+  phaseStartedAt: number;
+  phaseEndsAt: number | null;
+  playerCount: number;
+  me: {
+    name: string;
+    look: Look;
+    score: number;
+    rank: number;
+    streak: number;
+    correctCount: number;
+    bigHootAvailable: boolean;
+  };
+  question: {
+    id: string;
+    type: QuestionType;
+    prompt: string;
+    seconds: number;
+    double: boolean;
+    multiple: boolean;
+    options: Option[];
+  } | null;
+  myAnswer: { choices: string[]; text: string; bigHoot: boolean } | null;
+  result: {
+    correct: boolean | null;
+    points: number;
+    answers: string[];
+    note?: string;
+  } | null;
+  top: Standing[];
+};

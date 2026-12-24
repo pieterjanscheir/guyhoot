@@ -1,0 +1,127 @@
+import { newId } from "./ids";
+import type { Question, QuestionType, Quiz } from "./types";
+
+export const MAX_OPTIONS = 6;
+export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90];
+
+export function newQuestion(type: QuestionType = "choice"): Question {
+  const options =
+    type === "text"
+      ? []
+      : type === "boolean"
+        ? ["True", "False"].map((text) => ({ id: newId(), text }))
+        : ["", "", "", ""].map((text) => ({ id: newId(), text }));
+  return {
+    id: newId(),
+    type,
+    prompt: "",
+    seconds: 20,
+    double: false,
+    options,
+    correct: type === "boolean" ? [options[0]!.id] : [],
+    accepted: type === "text" ? [""] : [],
+  };
+}
+
+/** Switch type while keeping whatever still makes sense. */
+export function changeType(q: Question, type: QuestionType): Question {
+  if (q.type === type) return q;
+  const fresh = newQuestion(type);
+  const swapsOptions =
+    (q.type === "choice" || q.type === "poll") &&
+    (type === "choice" || type === "poll");
+  return {
+    ...fresh,
+    id: q.id,
+    prompt: q.prompt,
+    image: q.image,
+    seconds: q.seconds,
+    double: type === "poll" ? false : q.double,
+    note: q.note,
+    options: swapsOptions ? q.options : fresh.options,
+  };
+}
+
+export function newQuiz(): Quiz {
+  return {
+    id: newId(),
+    title: "",
+    description: "",
+    emoji: "🌰",
+    questions: [newQuestion()],
+    updatedAt: Date.now(),
+  };
+}
+
+export function duplicateQuestion(q: Question): Question {
+  const ids = new Map(q.options.map((o) => [o.id, newId()]));
+  return {
+    ...q,
+    id: newId(),
+    options: q.options.map((o) => ({ ...o, id: ids.get(o.id)! })),
+    correct: q.correct.map((c) => ids.get(c)!),
+    accepted: [...q.accepted],
+  };
+}
+
+export function duplicateQuiz(quiz: Quiz): Quiz {
+  return {
+    ...quiz,
+    id: newId(),
+    title: `${quiz.title} (copy)`,
+    questions: quiz.questions.map(duplicateQuestion),
+    updatedAt: Date.now(),
+  };
+}
+
+/** Rebuild a quiz from an untrusted JSON file, dropping anything unexpected. */
+export function parseQuizFile(json: string): Quiz {
+  const bad = new Error("That file is not a Guyhoot quiz.");
+  let raw: any;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    throw bad;
+  }
+  if (!raw || typeof raw.title !== "string" || !Array.isArray(raw.questions))
+    throw bad;
+  const str = (v: unknown, max: number) =>
+    typeof v === "string" ? v.slice(0, max) : "";
+  const types: QuestionType[] = ["choice", "boolean", "text", "poll"];
+  const questions = raw.questions.slice(0, 100).map((q: any): Question => {
+    if (!q || !types.includes(q.type)) throw bad;
+    const ids = new Map<string, string>();
+    const options = (Array.isArray(q.options) ? q.options : [])
+      .slice(0, MAX_OPTIONS)
+      .map((o: any) => {
+        const id = newId();
+        ids.set(String(o?.id), id);
+        return { id, text: str(o?.text, 120) };
+      });
+    const image = str(q.image, 600_000);
+    return {
+      id: newId(),
+      type: q.type,
+      prompt: str(q.prompt, 240),
+      image: /^data:image\/(jpeg|png|webp);base64,/.test(image) ? image : undefined,
+      seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
+      double: q.double === true && q.type !== "poll",
+      options: q.type === "text" ? [] : options,
+      correct: (Array.isArray(q.correct) ? q.correct : [])
+        .map((c: unknown) => ids.get(String(c)))
+        .filter(Boolean),
+      accepted: (Array.isArray(q.accepted) ? q.accepted : [])
+        .slice(0, 10)
+        .map((a: unknown) => str(a, 80)),
+      note: str(q.note, 240) || undefined,
+    };
+  });
+  return {
+    id: newId(),
+    title: str(raw.title, 80),
+    description: str(raw.description, 200),
+    emoji: str(raw.emoji, 8) || "🌰",
+    questions,
+    updatedAt: Date.now(),
+  };
+}

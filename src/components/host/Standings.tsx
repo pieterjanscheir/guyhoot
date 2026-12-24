@@ -1,0 +1,51 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Owl } from "@/components/Owl";
+import { Counter } from "@/components/ui";
+import { currentQuestion, ranking } from "@/lib/engine";
+import type { Game } from "@/lib/types";
+
+const SHOWN = 7;
+const ROW = 68;
+
+export function Standings({ game }: { game: Game }) {
+  const q = currentQuestion(game)!;
+  const now = ranking(game).slice(0, SHOWN);
+  const before = [...now].sort((a, b) => (a.player.previousRank ?? 999) - (b.player.previousRank ?? 999));
+  // Start in the old order, then let everyone hop to their new branch.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 700);
+    return () => clearTimeout(timer);
+  }, []);
+  const top = Math.max(1, now[0]?.player.score ?? 1);
+  return (
+    <main className="mx-auto w-full max-w-4xl flex-1 py-8">
+      <h1 className="mb-6 text-5xl font-extrabold">Pecking order</h1>
+      <ol className="relative" style={{ height: now.length * ROW }}>
+        {now.map((row, i) => {
+          const { player, rank } = row;
+          const gain = game.answers[q.id]?.[player.id]?.points ?? 0;
+          const place = settled ? i : before.indexOf(row);
+          const climbed = player.previousRank === null ? 0 : player.previousRank - rank;
+          return (
+            <li key={player.id} className="absolute inset-x-0 flex items-center gap-4 transition-transform duration-700 ease-in-out" style={{ height: ROW, transform: `translateY(${place * ROW}px)` }}>
+              <span className="w-8 text-right text-2xl font-extrabold text-amber tabular-nums">{rank}</span>
+              <Owl look={player.look} className="size-14 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="flex items-baseline gap-3">
+                  <span className="truncate text-2xl font-bold">{player.name}</span>
+                  {settled && climbed > 0 && game.index > 0 && <span className="shrink-0 animate-pop text-good">up {climbed}</span>}
+                  {player.streak >= 3 && <span className="shrink-0 text-mist">{player.streak} in a row</span>}
+                </p>
+                <div className="mt-1 h-2.5 rounded-full bg-[#6b4a30] transition-[width] duration-700" style={{ width: `${8 + (player.score / top) * 92}%` }} />
+              </div>
+              {gain !== 0 && <span className={`text-lg font-semibold ${gain > 0 ? "text-good" : "text-bad"}`}>{gain > 0 ? "+" : ""}{gain}</span>}
+              <span className="w-20 text-right text-2xl font-extrabold"><Counter from={player.score - gain} value={player.score} /></span>
+            </li>
+          );
+        })}
+      </ol>
+    </main>
+  );
+}
