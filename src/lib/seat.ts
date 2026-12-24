@@ -4,6 +4,8 @@
  * nothing and two tabs can be two players. The browser remembers the last one
  * too, so a closed tab can be picked up again.
  */
+import type { Look } from "./types";
+
 const key = (pin: string) => `guyhoot:seat:${pin}`;
 const LAST = "guyhoot:last-seat";
 
@@ -23,4 +25,15 @@ export function leaveSeat(pin: string) {
   const id = seatInTab(pin);
   sessionStorage.removeItem(key(pin));
   if (id && lastSeat(pin) === id) localStorage.removeItem(LAST);
+}
+
+const ME = "guyhoot:me";
+type Me = { name: string; look: Look };
+
+/** Name and owl for next time. They stay on this device. */
+export const rememberMe = (me: Me) => localStorage.setItem(ME, JSON.stringify(me));
+
+export function rememberedMe(): Me | null {
+  const raw = localStorage.getItem(ME);
+  return raw ? (JSON.parse(raw) as Me) : null;
 }

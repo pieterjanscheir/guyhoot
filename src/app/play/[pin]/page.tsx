@@ -8,7 +8,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
 import { answerQuestion, joinGame, pickTeam, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
-import { lastSeat, leaveSeat, seatInTab, takeSeat } from "@/lib/seat";
+import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, takeSeat } from "@/lib/seat";
 import { play } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
@@ -41,7 +41,11 @@ function JoinForm({ pin, onJoined }: { pin: string; onJoined: (id: string) => vo
   const [name, setName] = useState("");
   const [look, setLook] = useState<Look>({ body: 0, eyes: 0, hat: 0 });
   const { run, error, busy } = useAction();
-  useEffect(() => setLook(randomLook()), []);
+  useEffect(() => {
+    const me = rememberedMe();
+    setLook(me?.look ?? randomLook());
+    if (me) setName(me.name);
+  }, []);
   const [earlier, setEarlier] = useState<string | null>(null);
   useEffect(() => setEarlier(lastSeat(pin)), [pin]);
   const before = usePlayerGame(pin, earlier);
@@ -64,7 +68,7 @@ function JoinForm({ pin, onJoined }: { pin: string; onJoined: (id: string) => vo
         <button className="btn flex-col gap-0" onClick={() => cycle("eyes", EYES.length)}><span>Eyes</span><span className="text-xs font-normal text-mist">{EYES[look.eyes]}</span></button>
         <button className="btn flex-col gap-0" onClick={() => cycle("hat", HATS.length)}><span>Extra</span><span className="text-xs font-normal text-mist">{HATS[look.hat]}</span></button>
       </div>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); play("hoot"); run(async () => onJoined(await joinGame(pin, { name, look }))); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); play("hoot"); run(async () => { const id = await joinGame(pin, { name, look }); rememberMe({ name: name.trim(), look }); onJoined(id); }); }}>
         <input className="field text-center text-2xl font-bold" aria-label="Your name" placeholder="Your name" autoComplete="nickname" maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} />
         <ErrorText>{error}</ErrorText>
         <button className="btn btn-main w-full text-xl" disabled={!name.trim() || busy}>Take a seat</button>
