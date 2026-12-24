@@ -46,7 +46,7 @@ export default function Home() {
             onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
           />
           <button className="btn btn-main w-full text-lg" disabled={pin.length !== 6}>Join the game</button>
-          <p className="text-center text-mist">or <Link href="/library" className="font-semibold text-paper underline underline-offset-4">host one yourself</Link></p>
+          <p className="text-center text-mist">or <Link href="/library" className="inline-block py-2 font-semibold text-paper underline underline-offset-4">host one yourself</Link></p>
         </form>
       </div>
     </main>
