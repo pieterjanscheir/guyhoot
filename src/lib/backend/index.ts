@@ -27,4 +27,7 @@ export const {
   joinGame,
   answerQuestion,
   serverNow,
+  libraryLink,
+  offeredLibrary,
+  openLibrary,
 } = backend;

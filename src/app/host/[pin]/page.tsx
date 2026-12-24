@@ -12,6 +12,8 @@ import { advanceGame, endGame, serverNow, tickGame, useHostGame } from "@/lib/ba
 import { useBots } from "@/lib/bots";
 import { GRACE_MS } from "@/lib/engine";
 import { play, useMuted } from "@/lib/sound";
+import { useWakeLock } from "@/lib/wake-lock";
+import { Connection } from "@/components/Connection";
 import type { Game } from "@/lib/types";
 
 export default function HostPage() {
@@ -37,6 +39,7 @@ function Host({ game }: { game: Game }) {
   const { run, error, busy } = useAction();
   const [muted, toggleMuted] = useMuted();
   useBots(game);
+  useWakeLock(phase !== "finished");
 
   const next = useCallback(() => run(() => advanceGame(pin, { phase, index })), [run, pin, phase, index]);
 
@@ -90,6 +93,7 @@ function Host({ game }: { game: Game }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4">
       <Scene />
+      <Connection />
       <header className="flex flex-wrap items-center gap-2">
         <Logo />
         <span className="mx-auto truncate text-mist">

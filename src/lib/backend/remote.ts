@@ -39,6 +39,20 @@ function ownerKey(): string {
   return key;
 }
 
+/** A private link that opens this library elsewhere. The key sits after the #, so it never reaches a server log. */
+export const libraryLink = (): string | null => `${location.origin}/library#key=${ownerKey()}`;
+
+/** The key in the address bar, if it belongs to another library than the one in this browser. */
+export function offeredLibrary(): string | null {
+  const key = /^#key=([0-9a-f]{48})$/.exec(location.hash)?.[1];
+  return key && key !== localStorage.getItem(OWNER) ? key : null;
+}
+
+export function openLibrary(key: string) {
+  localStorage.setItem(OWNER, key);
+  location.replace("/library");
+}
+
 function useOwner(): string | null {
   const [owner, setOwner] = useState<string | null>(null);
   useEffect(() => setOwner(ownerKey()), []);

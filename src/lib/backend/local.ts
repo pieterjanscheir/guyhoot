@@ -170,3 +170,10 @@ export const answerQuestion = (
 ) => mutateGame(pin, (g) => engine.answer(g, playerId, input, Date.now()));
 
 export const serverNow = () => Date.now();
+
+/* ---------- other devices ---------- */
+
+/** Browser storage cannot be shared, so there is no link to give. */
+export const libraryLink = (): string | null => null;
+export const offeredLibrary = (): string | null => null;
+export function openLibrary(_key: string) {}

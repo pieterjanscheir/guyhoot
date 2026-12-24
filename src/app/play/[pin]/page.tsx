@@ -9,6 +9,8 @@ import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
 import { answerQuestion, joinGame, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
 import { play } from "@/lib/sound";
+import { useWakeLock } from "@/lib/wake-lock";
+import { Connection } from "@/components/Connection";
 import type { Look, PlayerView } from "@/lib/types";
 
 /** Per tab, so several players can test from one browser and a refresh keeps your seat. */
@@ -63,6 +65,7 @@ function JoinForm({ pin, onJoined }: { pin: string; onJoined: (id: string) => vo
 
 function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string; onLeave: () => void }) {
   const { phase, me, question, result } = view;
+  useWakeLock(phase !== "finished");
   const heard = useRef("");
   useEffect(() => {
     const key = `${phase}:${view.index}`;
@@ -73,6 +76,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+      <Connection />
       <header className="flex items-center gap-3 px-4 py-3">
         <Owl look={me.look} className="size-11" />
         <span className="min-w-0 flex-1 truncate text-lg font-bold">{me.name}</span>
