@@ -65,3 +65,27 @@ export const sampleQuizzes: Quiz[] = [
     ],
   },
 ];
+
+/** Ready to add from the library. New libraries start with the three above. */
+export const readyMadeQuizzes: Quiz[] = [
+  {
+    id: "ready-christmas",
+    title: "Christmas Eve quiz",
+    description: "Carols, films and reindeer. Best played near a tree.",
+    emoji: "🎄",
+    updatedAt: 1,
+    questions: [
+      poll("c0", "Warm-up: when do you open the presents?", ["Christmas Eve", "Christmas morning", "Whenever nobody is looking"]),
+      choice("c1", "In which country was \u201cSilent Night\u201d first sung?", ["Germany", "Austria", "Norway", "England"], "b", { note: "In Oberndorf, near Salzburg, on Christmas Eve 1818." }),
+      bool("c2", "The words of \u201cJingle Bells\u201d never mention Christmas.", true, { note: "It came out in 1857 as \u201cOne Horse Open Sleigh\u201d." }),
+      choice("c3", "In \u201cHome Alone\u201d, where does the family fly without Kevin?", ["London", "Rome", "Paris", "Miami"], "c"),
+      choice("c4", "Which of these are Santa\u2019s reindeer?", ["Comet", "Cupid", "Bandit", "Vixen"], "abd", { seconds: 30, note: "Several answers were right this time." }),
+      text("c5", "What is the first name of Scrooge in \u201cA Christmas Carol\u201d?", ["Ebenezer", "Ebeneezer", "Ebenezer Scrooge"]),
+      bool("c6", "Rudolph the red-nosed reindeer was invented for a department store.", true, { note: "Montgomery Ward gave the story away as a booklet in 1939." }),
+      choice("c7", "Which country sends London its Christmas tree for Trafalgar Square every year?", ["Sweden", "Canada", "Scotland", "Norway"], "d", { note: "A thank-you for British support in the Second World War, every year since 1947." }),
+      estimate("c8", "Add up every gift in \u201cThe Twelve Days of Christmas\u201d. How many are there?", 364, "gifts", { note: "Almost one for each day of the year." }),
+      choice("c9", "Where does the poinsettia, the red Christmas plant, come from?", ["Mexico", "Finland", "China", "South Africa"], "a", { double: true }),
+    ],
+  },
+  ...sampleQuizzes,
+];

@@ -9,6 +9,7 @@ import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes } from "@/lib/backend";
 import { download } from "@/lib/download";
 import { quizProblems } from "@/lib/engine";
+import { readyMadeQuizzes } from "@/lib/samples";
 import { duplicateQuiz, newQuiz, parseQuizFile } from "@/lib/quiz";
 
 export default function Library() {
@@ -16,6 +17,8 @@ export default function Library() {
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
   const { run, error, busy } = useAction();
+
+  const missing = quizzes ? readyMadeQuizzes.filter((r) => !quizzes.some((q) => q.id === r.id)) : [];
 
   const create = () => run(async () => {
     const quiz = newQuiz();
@@ -79,6 +82,20 @@ export default function Library() {
           );
         })}
       </ul>
+      {missing.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-3 text-2xl font-bold">Ready-made quizzes</h2>
+          <ul className="space-y-2">
+            {missing.map((quiz) => (
+              <li key={quiz.id} className="flex items-center gap-4 rounded-xl bg-pine px-4 py-3">
+                <span className="text-2xl" aria-hidden>{quiz.emoji}</span>
+                <span className="min-w-0 flex-1"><span className="block font-bold">{quiz.title}</span><span className="text-mist">{quiz.questions.length} questions. {quiz.description}</span></span>
+                <button className="btn shrink-0" aria-label={`Add ${quiz.title}`} disabled={busy} onClick={() => run(() => saveQuiz(quiz))}>Add</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <RecentGames />
       <OtherDevice />
     </main>

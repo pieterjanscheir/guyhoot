@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as e from "./engine";
 import { duplicateQuiz, parseQuizFile } from "./quiz";
-import { sampleQuizzes } from "./samples";
+import { readyMadeQuizzes } from "./samples";
 import type { Game, Quiz } from "./types";
 
 const look = { body: 0, eyes: 0, hat: 0 };
@@ -138,7 +138,7 @@ describe("shuffling", () => {
   it("keeps every question answerable, warm-up polls first, and true above false", () => {
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (const sample of sampleQuizzes) {
+    for (const sample of readyMadeQuizzes) {
       const before = e.createGame(sample, "1", 0);
       const after = e.shuffle(before, random);
       expect(after.quiz.questions.map((q) => q.id)).not.toEqual(sample.questions.map((q) => q.id));
@@ -217,7 +217,7 @@ it("gives tied players the same rank", () => {
 
 describe("quiz files", () => {
   it("ships valid samples that survive copy and export", () => {
-    for (const s of sampleQuizzes) {
+    for (const s of readyMadeQuizzes) {
       expect(e.quizProblems(s)).toEqual([]);
       expect(e.quizProblems(duplicateQuiz(s))).toEqual([]);
       const back = parseQuizFile(JSON.stringify(s));
