@@ -138,3 +138,18 @@ test("joining from the front page, and a PIN that does not exist", async ({ room
   await p.goto("/play/000000");
   await expect(p.getByText("No game with that PIN")).toBeVisible();
 });
+
+test("a PIN typed before the page has finished loading", async ({ room }) => {
+  const p = await room.phone();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await p.route("**/*.js*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await p.goto("/", { waitUntil: "commit" });
+  await p.getByLabel("Got a PIN?").fill("123456");
+  release();
+  await expect(p.getByRole("button", { name: "Join the game" })).toBeEnabled();
+  await expect(p.getByLabel("Got a PIN?")).toHaveValue("123456");
+});

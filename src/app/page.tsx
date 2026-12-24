@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Owl } from "@/components/Owl";
 import { Scene } from "@/components/Scene";
 import { Logo } from "@/components/ui";
@@ -16,6 +16,10 @@ const flock = [
 export default function Home() {
   const router = useRouter();
   const [pin, setPin] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const type = (text: string) => setPin(text.replace(/\D/g, "").slice(0, 6));
+  // On a slow connection people type before React is there to hear it.
+  useEffect(() => type(input.current!.value), []);
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 py-6">
       <Scene />
@@ -41,9 +45,9 @@ export default function Home() {
         >
           <label htmlFor="pin" className="block text-xl font-bold">Got a PIN?</label>
           <input
-            id="pin" className="field text-center text-4xl font-extrabold tracking-[0.2em] tabular-nums"
+            ref={input} id="pin" className="field text-center text-4xl font-extrabold tracking-[0.2em] tabular-nums"
             inputMode="numeric" autoComplete="off" placeholder="000000" value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            onChange={(e) => type(e.target.value)}
           />
           <button className="btn btn-main w-full text-lg" disabled={pin.length !== 6}>Join the game</button>
           <p className="text-center text-mist">or <Link href="/library" className="inline-block py-2 font-semibold text-paper underline underline-offset-4">host one yourself</Link></p>
