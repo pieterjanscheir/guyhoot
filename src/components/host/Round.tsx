@@ -44,8 +44,10 @@ export function Round({ game }: { game: Game }) {
 }
 
 function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
+  // Five or six options still have to fit on a 720p projector without scrolling.
+  const tight = q.options.length > 4;
   return (
-    <ul className="space-y-3">
+    <ul className={tight ? "space-y-2" : "space-y-3"}>
       {q.options.map((option, i) => {
         const votes = answers.filter((a) => a.choices.includes(option.id)).length;
         const right = q.correct.includes(option.id);
@@ -55,8 +57,8 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
             {reveal && (
               <span className="absolute inset-y-0 left-0 opacity-45 transition-[width] duration-700" style={{ width: `${answers.length ? (votes / answers.length) * 100 : 0}%`, background: TOKENS[i]!.color }} />
             )}
-            <div className={`relative flex min-h-18 items-center gap-4 px-4 py-2 text-2xl font-bold sm:text-3xl ${faded ? "opacity-60" : ""}`}>
-              <Token index={i} className="size-13" />
+            <div className={`relative flex items-center gap-4 px-4 font-bold ${tight ? "min-h-14 py-1 text-xl sm:text-2xl" : "min-h-18 py-2 text-2xl sm:text-3xl"} ${faded ? "opacity-60" : ""}`}>
+              <Token index={i} className={tight ? "size-10" : "size-13"} />
               <span className="min-w-0 flex-1 break-words">{option.text}</span>
               {reveal && right && <span className="rounded-full bg-[#2f6b45] px-4 py-1 text-lg text-white">✓ Right</span>}
               {reveal && <span className="tabular-nums" aria-label={`${votes} votes`}>{votes}</span>}
