@@ -21,6 +21,8 @@ export const {
   tickGame,
   endGame,
   setLocked,
+  setTeams,
+  pickTeam,
   removePlayer,
   usePlayerGame,
   useGameExists,

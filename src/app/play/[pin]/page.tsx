@@ -4,9 +4,9 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BODIES, EYES, HATS, Owl, randomLook } from "@/components/Owl";
 import { useSecondsLeft } from "@/components/MoonTimer";
-import { Token } from "@/components/Token";
+import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
-import { answerQuestion, joinGame, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
+import { answerQuestion, joinGame, pickTeam, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
 import { lastSeat, leaveSeat, seatInTab, takeSeat } from "@/lib/seat";
 import { play } from "@/lib/sound";
@@ -90,6 +90,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
       <header className="flex items-center gap-3 px-4 py-3">
         <Owl look={me.look} className="size-11" />
         <span className="min-w-0 flex-1 truncate text-lg font-bold">{me.name}</span>
+        {me.team !== undefined && <Token index={me.team} className="size-8" />}
         {me.streak >= 2 && <span className="rounded-full bg-moss px-3 py-1 text-sm font-semibold">{me.streak} in a row</span>}
         <span className="rounded-full bg-paper px-3 py-1 font-bold text-bark"><Counter value={me.score} /> 🌰</span>
       </header>
@@ -99,6 +100,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <Owl look={me.look} className="mx-auto size-44 animate-bob" />
             <h1 className="mt-5 text-3xl font-bold">You&rsquo;re in, {me.name}</h1>
             <p className="mt-2 text-lg text-mist">Look for your owl on the big screen. {view.title} starts soon.</p>
+            {view.teamCount > 0 && <TeamPicker view={view} playerId={playerId} />}
             <button className="btn btn-quiet mt-8" onClick={onLeave}>Leave the game</button>
           </Centre>
         )}
@@ -124,12 +126,40 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <p className="mt-4 text-xl text-mist">You finished</p>
             <h1 className="text-6xl font-extrabold text-amber">{ordinal(me.rank)}</h1>
             <p className="mt-3 text-lg">{me.score} acorns and {me.correctCount} right {me.correctCount === 1 ? "answer" : "answers"}, among {view.playerCount} {view.playerCount === 1 ? "owl" : "owls"}.</p>
+            <TeamLine view={view} />
             <Link className="btn btn-main mt-8" href="/">Done</Link>
           </Centre>
         )}
       </main>
     </div>
   );
+}
+
+function TeamPicker({ view, playerId }: { view: PlayerView; playerId: string }) {
+  const { run, error, busy } = useAction();
+  return (
+    <fieldset className="mt-6" disabled={busy}>
+      <legend className="mx-auto mb-2 text-lg font-bold">Your team</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {Array.from({ length: view.teamCount }, (_, team) => (
+          <button
+            key={team} aria-pressed={view.me.team === team} onClick={() => run(() => pickTeam(view.pin, playerId, team))}
+            className={`flex items-center gap-3 rounded-2xl p-3 text-left font-bold ${view.me.team === team ? "bg-paper text-bark" : "bg-moss"}`}
+          >
+            <Token index={team} />
+            <span>{TOKENS[team]!.name}<span className="block text-sm font-normal opacity-75">{view.teams.find((t) => t.team === team)?.players ?? 0} in</span></span>
+          </button>
+        ))}
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </fieldset>
+  );
+}
+
+function TeamLine({ view }: { view: PlayerView }) {
+  const mine = view.teams.find((t) => t.team === view.me.team);
+  if (!mine) return null;
+  return <p className="mt-2 text-lg">Team {TOKENS[mine.team]!.name} is <strong>{ordinal(mine.rank)}</strong> of {view.teams.length} with {mine.score}</p>;
 }
 
 function Centre({ children }: { children: React.ReactNode }) {
@@ -209,6 +239,7 @@ function Result({ view, result }: { view: PlayerView; result: NonNullable<Player
       {!poll && (!result.correct || view.question?.type === "estimate") && result.answers.length > 0 && <p className="mt-4 text-lg break-words">Right answer: <strong>{result.answers.join(", ")}</strong></p>}
       {result.note && <p className="mx-auto mt-4 max-w-sm text-mist">{result.note}</p>}
       <p className="mt-6 text-lg">You are <strong>{ordinal(view.me.rank)}</strong> of {view.playerCount}</p>
+      <TeamLine view={view} />
     </Centre>
   );
 }

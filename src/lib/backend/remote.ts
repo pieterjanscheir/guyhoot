@@ -177,6 +177,12 @@ export async function endGame(pin: string): Promise<void> {
 export async function setLocked(pin: string, locked: boolean): Promise<void> {
   await mutate(api.games.setLocked, { owner: ownerKey(), pin, locked });
 }
+export async function setTeams(pin: string, teams: number): Promise<void> {
+  await mutate(api.games.setTeams, { owner: ownerKey(), pin, teams });
+}
+export async function pickTeam(pin: string, playerId: string, team: number): Promise<void> {
+  await mutate(api.games.pickTeam, { pin, playerId, team });
+}
 export async function removePlayer(pin: string, playerId: string): Promise<void> {
   await mutate(api.games.leave, { pin, playerId });
 }

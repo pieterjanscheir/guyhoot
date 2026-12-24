@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Owl } from "@/components/Owl";
-import { TOKENS } from "@/components/Token";
+import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { awards, ranking, report } from "@/lib/engine";
+import { awards, ranking, report, teamRanking } from "@/lib/engine";
+import { Teams } from "./Teams";
 import type { Game } from "@/lib/types";
 
 export function Finale({ game }: { game: Game }) {
@@ -15,12 +16,18 @@ export function Finale({ game }: { game: Game }) {
   const ranked = ranking(game);
   const questions = report(game);
   const prizes = awards(game);
+  const teams = teamRanking(game);
+  const headline = winningLine(
+    teams.length > 0
+      ? teams.filter((t) => t.rank === 1).map((t) => `Team ${TOKENS[t.team]!.name}`)
+      : ranked.filter((r) => r.rank === 1).map((r) => r.player.name),
+  );
 
   const save = () => {
     const rows: (string | number)[][] = [
-      ["Rank", "Name", "Acorns", "Right answers", "Best streak", ...questions.map((r) => r.question.prompt)],
+      ["Rank", "Name", ...(game.teams ? ["Team"] : []), "Acorns", "Right answers", "Best streak", ...questions.map((r) => r.question.prompt)],
       ...ranked.map(({ player, rank }) => [
-        rank, player.name, player.score, player.correctCount, player.bestStreak,
+        rank, player.name, ...(game.teams ? [TOKENS[player.team ?? 0]!.name] : []), player.score, player.correctCount, player.bestStreak,
         ...questions.map(({ question }) => {
           const a = game.answers[question.id]?.[player.id];
           if (!a) return "";
@@ -34,7 +41,12 @@ export function Finale({ game }: { game: Game }) {
   return (
     <main className="flex-1 py-6">
       <Leaves />
-      <h1 className="text-center text-4xl font-extrabold sm:text-5xl">{ranked[0] ? <>{ranked.filter((r) => r.rank === 1).map((r) => r.player.name).join(" & ")} <span className="text-amber">{ranked[1]?.rank === 1 ? "share" : "rules"} the roost</span></> : "Nobody stayed for the end"}</h1>
+      <h1 className="text-center text-4xl font-extrabold sm:text-5xl">{headline.who} <span className="text-amber">{headline.does}</span></h1>
+      {teams.length > 0 && (
+        <div className="mx-auto mt-8 max-w-4xl">
+          <Teams game={game} />
+        </div>
+      )}
       <Tree ranked={ranked.slice(0, 3)} />
 
       {prizes.length > 0 && (
@@ -60,7 +72,7 @@ export function Finale({ game }: { game: Game }) {
           <h2 className="mb-3 text-2xl font-bold">Everyone</h2>
           <ol className="space-y-1.5">
             {ranked.map(({ player, rank }) => (
-              <li key={player.id} className="flex gap-3 text-lg"><span className="w-7 text-right text-mist tabular-nums">{rank}</span><span className="flex-1 truncate">{player.name}</span><span className="font-bold tabular-nums">{player.score}</span></li>
+              <li key={player.id} className="flex gap-3 text-lg"><span className="w-7 text-right text-mist tabular-nums">{rank}</span><span className="flex flex-1 items-center gap-2 truncate">{player.name}{player.team !== undefined && <Token index={player.team} className="size-6" />}</span><span className="font-bold tabular-nums">{player.score}</span></li>
             ))}
           </ol>
         </section>
@@ -81,6 +93,11 @@ export function Finale({ game }: { game: Game }) {
       </div>
     </main>
   );
+}
+
+function winningLine(winners: string[]): { who: string; does: string } {
+  if (winners.length === 0) return { who: "Nobody stayed for the end", does: "" };
+  return { who: winners.join(" & "), does: winners.length > 1 ? "share the roost" : "rules the roost" };
 }
 
 /** The best three sit on branches of one tree; higher branch, higher rank. */

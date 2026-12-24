@@ -11,6 +11,7 @@ import type {
   PlayerView,
   Question,
   Quiz,
+  TeamStanding,
 } from "./types";
 
 export const READY_MS = 4000;
@@ -18,6 +19,7 @@ export const READY_MS = 4000;
 export const GRACE_MS = 400;
 export const MAX_PLAYERS = 100;
 export const MAX_NAME = 16;
+export const TEAM_CHOICES = [2, 3, 4];
 
 export const BASE_POINTS = 100;
 export const SPEED_POINTS = 50;
@@ -88,6 +90,7 @@ export function join(
     bigHootOn: null,
     previousRank: null,
     joinedAt: now,
+    ...(game.teams && { team: smallestTeam(game.teams, Object.values(game.players)) }),
   };
   return { ...game, players: { ...game.players, [input.id]: player } };
 }
@@ -104,6 +107,50 @@ export function removePlayer(game: Game, playerId: string, now: number): Game {
     }),
   );
   return closeIfEveryoneAnswered({ ...game, players, answers }, now);
+}
+
+/* ---------- teams ---------- */
+
+function smallestTeam(teams: number, players: Player[]): number {
+  const sizes = Array.from({ length: teams }, (_, t) => players.filter((p) => p.team === t).length);
+  return sizes.indexOf(Math.min(...sizes));
+}
+
+/** Deals everyone over the teams in the order they came in. 0 goes back to playing alone. */
+export function setTeams(game: Game, teams: number): Game {
+  if (game.phase !== "lobby") throw new GameError("Teams are fixed once the game has started.");
+  if (teams !== 0 && !TEAM_CHOICES.includes(teams)) throw new GameError("Pick 2, 3 or 4 teams.");
+  const seated = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
+  return {
+    ...game,
+    teams: teams || undefined,
+    players: Object.fromEntries(
+      seated.map((p, i) => [p.id, { ...p, team: teams ? i % teams : undefined }]),
+    ),
+  };
+}
+
+export function pickTeam(game: Game, playerId: string, team: number): Game {
+  const player = game.players[playerId];
+  if (!player) throw new GameError("You are not in this game.");
+  if (game.phase !== "lobby") throw new GameError("Teams are fixed once the game has started.");
+  if (!game.teams || !Number.isInteger(team) || team < 0 || team >= game.teams)
+    throw new GameError("That team is not playing.");
+  if (player.team === team) return game;
+  return { ...game, players: { ...game.players, [playerId]: { ...player, team } } };
+}
+
+/** A team scores the average of its members, so uneven teams still have an even chance. */
+export function teamRanking(game: Game): TeamStanding[] {
+  if (!game.teams) return [];
+  const teams = Array.from({ length: game.teams }, (_, team) => {
+    const members = Object.values(game.players).filter((p) => p.team === team);
+    const sum = members.reduce((total, p) => total + p.score, 0);
+    return { team, players: members.length, score: members.length ? Math.round(sum / members.length) : 0 };
+  })
+    .filter((t) => t.players > 0)
+    .sort((a, b) => b.score - a.score || a.team - b.team);
+  return teams.map((t) => ({ ...t, rank: 1 + teams.filter((other) => other.score > t.score).length }));
 }
 
 /* ---------- phases ---------- */
@@ -382,6 +429,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       streak: me.streak,
       correctCount: me.correctCount,
       bigHootAvailable: me.bigHootOn === null,
+      team: me.team,
     },
     question: q && {
       id: q.id,
@@ -415,6 +463,11 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
             me: player.id === playerId,
           }))
         : [],
+    teams:
+      game.phase === "lobby" || game.phase === "standings" || game.phase === "finished"
+        ? teamRanking(game)
+        : [],
+    teamCount: game.teams ?? 0,
   };
 }
 

@@ -142,3 +142,17 @@ it("handles sixty players answering at the same moment, through to the end", asy
   expect(Object.values(done.answers).every((a) => Object.keys(a).length === 60)).toBe(true);
   expect(done.players[ids[0]!]!.correctCount).toBe(total - 1);
 });
+
+it("stores teams, and forgets them when switched off", async () => {
+  const { t, pin, game } = await setup();
+  const teams = async () => Object.values((await game()).players).map((p) => p.team);
+  await t.mutation(api.games.setTeams, { owner, pin, teams: 2 });
+  expect(await teams()).toEqual([0, 1]);
+  await t.mutation(api.games.pickTeam, { pin, playerId: bo, team: 0 });
+  expect(await teams()).toEqual([0, 0]);
+  expect(await t.query(api.games.play, { pin, playerId: bo })).toMatchObject({ teamCount: 2, me: { team: 0 } });
+  await t.mutation(api.games.setTeams, { owner, pin, teams: 0 });
+  expect(await teams()).toEqual([undefined, undefined]);
+  expect((await game()).teams).toBeUndefined();
+  await expect(t.mutation(api.games.setTeams, { owner: "x".repeat(48), pin, teams: 2 })).rejects.toThrow(/Only the host/);
+});

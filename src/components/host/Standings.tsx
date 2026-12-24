@@ -1,16 +1,20 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Owl } from "@/components/Owl";
+import { Token } from "@/components/Token";
+import { Teams } from "./Teams";
 import { Counter } from "@/components/ui";
 import { currentQuestion, ranking } from "@/lib/engine";
 import type { Game } from "@/lib/types";
 
 const SHOWN = 7;
+/** Leaves room for the teams above it on a 720p screen. */
+const SHOWN_WITH_TEAMS = 4;
 const ROW = 68;
 
 export function Standings({ game }: { game: Game }) {
   const q = currentQuestion(game)!;
-  const now = ranking(game).slice(0, SHOWN);
+  const now = ranking(game).slice(0, game.teams ? SHOWN_WITH_TEAMS : SHOWN);
   const before = [...now].sort((a, b) => (a.player.previousRank ?? 999) - (b.player.previousRank ?? 999));
   // Start in the old order, then let everyone hop to their new branch.
   const [settled, setSettled] = useState(false);
@@ -22,6 +26,7 @@ export function Standings({ game }: { game: Game }) {
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 py-8">
       <h1 className="mb-6 text-5xl font-extrabold">Pecking order</h1>
+      <Teams game={game} />
       <ol className="relative" style={{ height: now.length * ROW }}>
         {now.map((row, i) => {
           const { player, rank } = row;
@@ -35,6 +40,7 @@ export function Standings({ game }: { game: Game }) {
               <div className="min-w-0 flex-1">
                 <p className="flex items-baseline gap-3">
                   <span className="truncate text-2xl font-bold">{player.name}</span>
+                  {player.team !== undefined && <Token index={player.team} className="size-6 self-center" />}
                   {settled && climbed > 0 && game.index > 0 && <span className="shrink-0 animate-pop text-good">up {climbed}</span>}
                   {player.streak >= 3 && <span className="shrink-0 text-mist">{player.streak} in a row</span>}
                 </p>

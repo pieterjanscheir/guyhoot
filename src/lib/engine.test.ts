@@ -118,6 +118,32 @@ describe("estimates", () => {
   });
 });
 
+describe("teams", () => {
+  it("deals players evenly, lets them switch, and averages scores", () => {
+    let g = e.setTeams(start("Ann", "Bo", "Cy"), 2);
+    expect(Object.values(g.players).map((p) => p.team)).toEqual([0, 1, 0]);
+    g = e.join(g, { id: "Di", name: "Di", look }, 9);
+    expect(g.players.Di!.team).toBe(1);
+    g = e.pickTeam(g, "Cy", 1);
+    expect(() => e.pickTeam(g, "Cy", 2)).toThrow(/not playing/);
+    g = open(g);
+    expect(() => e.pickTeam(g, "Cy", 0)).toThrow(/fixed/);
+    for (const id of ["Ann", "Bo", "Cy", "Di"]) g = say(g, id, 10000, [id === "Cy" ? "b" : "a"]);
+    expect(e.teamRanking(g)).toEqual([
+      { team: 0, players: 1, score: 150, rank: 1 },
+      { team: 1, players: 3, score: 100, rank: 2 },
+    ]);
+  });
+  it("can be switched off and ignores empty teams", () => {
+    const g = e.setTeams(start("Ann"), 4);
+    expect(e.teamRanking(g)).toHaveLength(1);
+    const alone = e.setTeams(g, 0);
+    expect(e.teamRanking(alone)).toEqual([]);
+    expect(alone.players.Ann!.team).toBeUndefined();
+    expect(() => e.setTeams(g, 7)).toThrow();
+  });
+});
+
 it("gives tied players the same rank", () => {
   expect(e.ranking(start("Ann", "Bo")).map((r) => r.rank)).toEqual([1, 1]);
 });

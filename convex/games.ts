@@ -76,8 +76,8 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
   const after = rule(() => step(before));
   if (after === before) return;
 
-  const { phase, index, phaseStartedAt, phaseEndsAt, locked } = after;
-  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked });
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams } = after;
+  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams });
   for (const row of players) {
     const next = after.players[row.id];
     if (next && next !== before.players[row.id]) await ctx.db.patch(row._id, next);
@@ -158,6 +158,12 @@ export const setLocked = mutation({
     ctx.db.patch((await needHosted(ctx, pin, owner))._id, { locked }),
 });
 
+export const setTeams = mutation({
+  args: { owner: v.string(), pin: v.string(), teams: v.number() },
+  handler: async (ctx, { owner, pin, teams }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setTeams(g, teams)),
+});
+
 /* ---------- player ---------- */
 
 export const exists = query({
@@ -191,6 +197,12 @@ export const join = mutation({
     const next = rule(() => engine.join(game, input, Date.now()));
     await ctx.db.insert("players", { game: doc._id, ...next.players[input.id]! });
   },
+});
+
+export const pickTeam = mutation({
+  args: { pin: v.string(), playerId: v.string(), team: v.number() },
+  handler: async (ctx, { pin, playerId, team }) =>
+    change(ctx, await need(ctx, pin), (g) => engine.pickTeam(g, playerId, team)),
 });
 
 /** Used by a player leaving and by the host removing someone; both know the secret id. */

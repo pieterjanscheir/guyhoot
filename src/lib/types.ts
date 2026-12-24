@@ -46,6 +46,8 @@ export type Player = {
   name: string;
   look: Look;
   bot: boolean;
+  /** Index into TOKENS while playing in teams. */
+  team?: number;
   score: number;
   streak: number;
   bestStreak: number;
@@ -77,6 +79,8 @@ export type Game = {
   phaseStartedAt: number;
   phaseEndsAt: number | null;
   locked: boolean;
+  /** Number of teams; absent when everyone plays for themselves. */
+  teams?: number;
   players: Record<string, Player>;
   /** questionId -> playerId -> answer */
   answers: Record<string, Record<string, Answer>>;
@@ -90,6 +94,8 @@ export type Standing = {
   rank: number;
   me: boolean;
 };
+
+export type TeamStanding = { team: number; score: number; players: number; rank: number };
 
 /** What a phone is allowed to know. Never contains answers before the reveal. */
 export type PlayerView = {
@@ -109,6 +115,7 @@ export type PlayerView = {
     streak: number;
     correctCount: number;
     bigHootAvailable: boolean;
+    team?: number;
   };
   question: {
     id: string;
@@ -128,4 +135,7 @@ export type PlayerView = {
     note?: string;
   } | null;
   top: Standing[];
+  /** In the lobby, the standings and at the end, when playing in teams. */
+  teams: TeamStanding[];
+  teamCount: number;
 };

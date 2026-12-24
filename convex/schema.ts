@@ -50,6 +50,7 @@ export default defineSchema({
     phaseStartedAt: v.number(),
     phaseEndsAt: v.union(v.number(), v.null()),
     locked: v.boolean(),
+    teams: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_pin", ["pin"])
@@ -62,6 +63,7 @@ export default defineSchema({
     name: v.string(),
     look,
     bot: v.boolean(),
+    team: v.optional(v.number()),
     score: v.number(),
     streak: v.number(),
     bestStreak: v.number(),

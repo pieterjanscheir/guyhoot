@@ -132,6 +132,10 @@ export const endGame = (pin: string) =>
   mutateGame(pin, (g) => engine.endGame(g, Date.now()));
 export const setLocked = (pin: string, locked: boolean) =>
   mutateGame(pin, (g) => ({ ...g, locked }));
+export const setTeams = (pin: string, teams: number) =>
+  mutateGame(pin, (g) => engine.setTeams(g, teams));
+export const pickTeam = (pin: string, playerId: string, team: number) =>
+  mutateGame(pin, (g) => engine.pickTeam(g, playerId, team));
 export const removePlayer = (pin: string, playerId: string) =>
   mutateGame(pin, (g) => engine.removePlayer(g, playerId, Date.now()));
 
