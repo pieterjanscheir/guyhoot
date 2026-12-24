@@ -5,7 +5,8 @@ A live quiz for a room full of night owls. The host puts the quiz on a big scree
 ```sh
 npm install
 npm run dev     # http://localhost:3000
-npm test        # game rules
+npm test        # game rules and server functions
+npm run check   # linters, types and tests with coverage: everything but the browser
 npm run e2e     # plays through it in a browser; first time: npx playwright install chromium
 ```
 
@@ -64,3 +65,12 @@ npx convex dev  # signs in, creates the project, writes .env.local
 There are no accounts. A secret key in the browser owns its quizzes. *Use these quizzes on another device* in the library shows a private link with that key: it opens the same library elsewhere, and it is the only way back after clearing site data. Anyone with the link can change the quizzes.
 
 On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dashboard) for the Production environment. The build then publishes the Convex functions and connects the site to them; see `scripts/vercel-build.mjs`. Without the key, the site runs on browser storage only.
+
+## Checks
+
+- **On every push** GitHub Actions runs `npm run check` on two Node versions, `npm run e2e` in Chromium, Firefox and WebKit (Safari's engine), an audit of the packages that ship, and CodeQL. A failed browser test keeps its report for a week.
+- **Before every deployment** `scripts/vercel-build.mjs` runs `npm run check`. If it fails, neither the site nor the Convex functions change.
+- **After every production deployment** a browser opens the real site and asks Convex for a PIN that cannot exist. It stores nothing.
+- `src/lib/engine.property.test.ts` plays hundreds of random games. If one fails, it prints the shortest series of steps that goes wrong.
+- Browser tests run on browser storage, so they never touch a Convex project.
+- Dependabot, the weekly CodeQL run and starting a workflow by hand only work once these files are on the default branch.

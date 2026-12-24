@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "jsx-a11y", "nextjs", "import", "unicorn", "oxc", "vitest"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "eslint/eqeqeq": "error",
+    "eslint/no-debugger": "error",
+    "eslint/no-console": ["error", { "allow": ["warn", "error"] }],
+    "eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "ignoreRestSiblings": true }],
+    "vitest/no-focused-tests": "error",
+
+    // Browser storage can only be read after hydration, so an effect has to set it.
+    "react/set-state-in-effect": "off",
+    "react/purity": "off",
+    // Pictures come from the host or are drawn at build time; next/image adds nothing.
+    "nextjs/no-img-element": "off",
+    // Deliberate: the answer box is the only thing on that screen.
+    "jsx-a11y/no-autofocus": "off",
+    // Does not know "nickname", which is a valid value.
+    "jsx-a11y/autocomplete-valid": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Vitest takes a message as second argument, and loops over samples need conditions.
+    "vitest/valid-expect": "off",
+    "vitest/no-conditional-expect": "off",
+    "vitest/require-to-throw-message": "off"
+  },
+  "overrides": [{ "files": ["scripts/**", "e2e/**"], "rules": { "eslint/no-console": "off" } }],
+  "ignorePatterns": ["convex/_generated", ".next", "playwright-report", "test-results", "coverage"]
+}

@@ -1,0 +1,173 @@
+/// <reference types="vite/client" />
+// @vitest-environment edge-runtime
+/** What strangers and broken clients can and cannot do. */
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import schema from "./schema";
+
+const modules = import.meta.glob(["./**/*.ts", "./**/*.js", "!./**/*.test.ts", "!./**/*.d.ts"]);
+const owner = "o".repeat(48);
+const stranger = "x".repeat(48);
+const look = { body: 0, eyes: 0, hat: 0 };
+const ann = "a".repeat(24);
+const from = { phase: "lobby", index: -1 };
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+async function setup() {
+  const t = convexTest(schema, modules);
+  await t.mutation(api.quizzes.seed, { owner });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "sample-belgium" });
+  await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look });
+  const quiz = (await t.query(api.quizzes.get, { owner, id: "sample-belgium" }))!;
+  return { t, pin, quiz };
+}
+
+describe("a stranger", () => {
+  it("cannot use any of the host's controls", async () => {
+    const { t, pin } = await setup();
+    const as = { owner: stranger, pin };
+    const attempts = {
+      advance: () => t.mutation(api.games.advance, { ...as, from }),
+      end: () => t.mutation(api.games.end, as),
+      setLocked: () => t.mutation(api.games.setLocked, { ...as, locked: true }),
+      setTeams: () => t.mutation(api.games.setTeams, { ...as, teams: 2 }),
+      shuffle: () => t.mutation(api.games.shuffle, as),
+      setAuto: () => t.mutation(api.games.setAuto, { ...as, auto: true }),
+    };
+    const before = await t.query(api.games.host, { owner, pin });
+    for (const [name, attempt] of Object.entries(attempts)) await expect(attempt(), name).rejects.toThrow(/Only the host/);
+    expect(await t.query(api.games.host, { owner, pin })).toEqual(before);
+    expect(await t.query(api.games.host, as)).toBeNull();
+    expect(await t.query(api.games.recent, { owner: stranger })).toEqual([]);
+  });
+
+  it("cannot read, change, host or delete someone else's quizzes", async () => {
+    const { t, quiz } = await setup();
+    await t.mutation(api.quizzes.seed, { owner: stranger });
+    const mine = { ...quiz, id: "private", title: "Private" };
+    await t.mutation(api.quizzes.save, { owner, quiz: mine });
+    expect(await t.query(api.quizzes.get, { owner: stranger, id: "private" })).toBeNull();
+    await expect(t.mutation(api.games.create, { owner: stranger, quizId: "private" })).rejects.toThrow(/no longer exists/);
+    await t.mutation(api.quizzes.remove, { owner: stranger, id: "private" });
+    // Same id in another library is another quiz.
+    await t.mutation(api.quizzes.save, { owner: stranger, quiz: { ...mine, title: "Stolen" } });
+    expect((await t.query(api.quizzes.get, { owner, id: "private" }))!.title).toBe("Private");
+  });
+
+  it("learns nothing from a PIN alone", async () => {
+    const { t, pin } = await setup();
+    expect(await t.query(api.games.play, { pin, playerId: "f".repeat(24) })).toBeNull();
+    expect(await t.query(api.games.exists, { pin })).toBe(true);
+    expect(await t.query(api.games.exists, { pin: "nope" })).toBe(false);
+  });
+
+  it("cannot answer without a seat", async () => {
+    const { t, pin, quiz } = await setup();
+    await t.mutation(api.games.advance, { owner, pin, from });
+    await t.mutation(api.games.advance, { owner, pin, from: { phase: "ready", index: 0 } });
+    const answer = { pin, questionId: quiz.questions[0]!.id, choices: quiz.questions[0]!.correct, text: "", bigHoot: false };
+    await expect(t.mutation(api.games.answer, { ...answer, playerId: "f".repeat(24) })).rejects.toThrow(/not in this game/);
+    await expect(t.mutation(api.games.answer, { ...answer, playerId: ann, questionId: "b2" })).rejects.toThrow(/closed/);
+  });
+});
+
+describe("a phone before the reveal", () => {
+  it("does not receive the answer or its explanation", async () => {
+    const { t, pin, quiz } = await setup();
+    await t.mutation(api.games.advance, { owner, pin, from });
+    for (const phase of ["ready", "question"]) {
+      const view = (await t.query(api.games.play, { pin, playerId: ann }))!;
+      expect(view.phase).toBe(phase);
+      expect(view.result).toBeNull();
+      for (const secret of ["correct", "accepted", "target", "note"]) expect(view.question).not.toHaveProperty(secret);
+      if (quiz.questions[0]!.note) expect(JSON.stringify(view)).not.toContain(quiz.questions[0]!.note);
+      if (phase === "ready") await t.mutation(api.games.advance, { owner, pin, from: { phase, index: 0 } });
+    }
+  });
+});
+
+describe("limits", () => {
+  it("refuses weak library keys and libraries that were never opened", async () => {
+    const { t, quiz } = await setup();
+    await expect(t.mutation(api.quizzes.seed, { owner: "short" })).rejects.toThrow(/Invalid owner/);
+    await expect(t.mutation(api.quizzes.save, { owner: stranger, quiz })).rejects.toThrow(/Open your quizzes/);
+    await expect(t.mutation(api.quizzes.uploadUrl, { owner: stranger })).rejects.toThrow(/Open your quizzes/);
+  });
+
+  it("refuses too many questions, embedded pictures and unknown fields", async () => {
+    const { t, quiz } = await setup();
+    const q = quiz.questions[0]!;
+    const save = (questions: object[]) => t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, questions: questions as typeof quiz.questions } });
+    await expect(save(Array.from({ length: 101 }, () => q))).rejects.toThrow(/100 questions/);
+    await expect(save([{ ...q, image: "data:image/png;base64,AAAA" }])).rejects.toThrow(/not uploaded/);
+    await expect(save([{ ...q, surprise: 1 }])).rejects.toThrow();
+  });
+
+  it("stops at two hundred quizzes, but still saves the ones that exist", async () => {
+    const { t, quiz } = await setup();
+    await t.run(async (ctx) => {
+      for (let i = 3; i < 200; i++) await ctx.db.insert("quizzes", { owner, ...quiz, id: `q${i}` });
+    });
+    await expect(t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, id: "more" } })).rejects.toThrow(/library is full/);
+    await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, id: "q3", title: "Changed" } });
+    expect((await t.query(api.quizzes.get, { owner, id: "q3" }))!.title).toBe("Changed");
+  });
+
+  it("seats a hundred players and no more", async () => {
+    const { t, pin } = await setup();
+    const id = (i: number) => i.toString(16).padStart(24, "0");
+    for (let i = 1; i < 100; i++) await t.mutation(api.games.join, { pin, id: id(i), name: `Owl ${i}`, look });
+    await expect(t.mutation(api.games.join, { pin, id: id(100), name: "Late", look })).rejects.toThrow(/full/);
+  });
+
+  it("closes the door", async () => {
+    const { t, pin } = await setup();
+    await t.mutation(api.games.setLocked, { owner, pin, locked: true });
+    await expect(t.mutation(api.games.join, { pin, id: "b".repeat(24), name: "Bo", look })).rejects.toThrow(/door/);
+  });
+});
+
+describe("pictures", () => {
+  it("are uploaded and read back only by someone with a library", async () => {
+    const { t } = await setup();
+    expect(await t.mutation(api.quizzes.uploadUrl, { owner })).toMatch(/^https?:/);
+    const storageId = (await t.run((ctx) => ctx.storage.store(new Blob(["x"])))) as Id<"_storage">;
+    expect(await t.mutation(api.quizzes.imageUrl, { owner, storageId })).toMatch(/^https:/);
+    await expect(t.mutation(api.quizzes.imageUrl, { owner: stranger, storageId })).rejects.toThrow(/Open your quizzes/);
+    await t.run((ctx) => ctx.storage.delete(storageId));
+    await expect(t.mutation(api.quizzes.imageUrl, { owner, storageId })).rejects.toThrow(/could not be found/);
+  });
+});
+
+describe("leaving", () => {
+  it("removes someone's answers too, and closes the question for the rest", async () => {
+    const { t, pin, quiz } = await setup();
+    const bo = "b".repeat(24);
+    await t.mutation(api.games.join, { pin, id: bo, name: "Bo", look });
+    await t.mutation(api.games.advance, { owner, pin, from });
+    await t.mutation(api.games.advance, { owner, pin, from: { phase: "ready", index: 0 } });
+    const q = quiz.questions[0]!;
+    await t.mutation(api.games.answer, { pin, playerId: ann, questionId: q.id, choices: q.correct, text: "", bigHoot: false });
+    await t.mutation(api.games.leave, { pin, playerId: bo });
+    await t.mutation(api.games.leave, { pin, playerId: bo });
+    expect((await t.query(api.games.host, { owner, pin }))!.phase).toBe("reveal");
+    await t.mutation(api.games.leave, { pin, playerId: ann });
+    expect(await t.run((ctx) => ctx.db.query("answers").collect())).toEqual([]);
+  });
+});
+
+it("deletes everything of an old game, and nothing of a recent one", async () => {
+  const { t, pin } = await setup();
+  vi.advanceTimersByTime(6 * 24 * 3600 * 1000);
+  const recent = await t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  vi.advanceTimersByTime(2 * 24 * 3600 * 1000);
+  await t.mutation(internal.games.cleanUp, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await t.query(api.games.exists, { pin })).toBe(false);
+  expect(await t.query(api.games.exists, { pin: recent })).toBe(true);
+  expect(await t.run((ctx) => ctx.db.query("players").collect())).toEqual([]);
+});

@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { quizProblems } from "./engine";
+import { changeType, duplicateQuestion, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, parseQuizFile, revengeQuiz } from "./quiz";
+import { readyMadeQuizzes } from "./samples";
+import type { Question, QuestionType } from "./types";
+
+const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate"];
+const file = (question: object, quiz: object = {}) =>
+  parseQuizFile(JSON.stringify({ title: "T", questions: [{ type: "choice", prompt: "p", ...question }], ...quiz }));
+
+describe("editing", () => {
+  it("starts blank, and stops being blank once anything is filled in", () => {
+    for (const type of types) expect(isBlank(newQuestion(type)), type).toBe(true);
+    const q = newQuestion();
+    for (const change of [{ prompt: "x" }, { note: "x" }, { image: "x" }, { target: 0 }, { accepted: ["x"] }, { options: [{ id: "a", text: "x" }] }])
+      expect(isBlank({ ...q, ...change }), JSON.stringify(change)).toBe(false);
+    expect(quizProblems(newQuiz()).length).toBeGreaterThan(0);
+  });
+
+  it("keeps the wording between every pair of types, and never leaves impossible answers", () => {
+    for (const from of types)
+      for (const to of types) {
+        const q: Question = { ...newQuestion(from), prompt: "Why?", note: "Because", seconds: 45, double: from !== "poll" };
+        const next = changeType(q, to);
+        expect(next).toMatchObject({ id: q.id, type: to, prompt: "Why?", note: "Because", seconds: 45 });
+        expect(next.correct.every((id) => next.options.some((o) => o.id === id))).toBe(true);
+        if (to === "poll") expect(next.double).toBe(false);
+        if (to === "text" || to === "estimate") expect(next.options).toEqual([]);
+      }
+  });
+
+  it("copies a question without sharing ids or lists with the original", () => {
+    const q = readyMadeQuizzes[0]!.questions.find((x) => x.type === "choice")!;
+    const copy = duplicateQuestion(q);
+    expect(copy.id).not.toBe(q.id);
+    expect(copy.options.map((o) => o.text)).toEqual(q.options.map((o) => o.text));
+    expect(copy.options.some((o) => q.options.some((p) => p.id === o.id))).toBe(false);
+    expect(copy.accepted).not.toBe(q.accepted);
+  });
+
+  it("cuts a long title for a revenge quiz without breaking an emoji", () => {
+    const quiz = { ...newQuiz(), title: `${"x".repeat(69)}🦉🦉🦉` };
+    const { title } = revengeQuiz(quiz, []);
+    expect(title.length).toBeLessThanOrEqual(80);
+    expect(title.isWellFormed()).toBe(true);
+    expect(title).toMatch(/ \(revenge\)$/);
+  });
+});
+
+describe("a quiz file from someone else", () => {
+  it("only keeps pictures that are embedded or uploaded", () => {
+    const image = (src: unknown) => file({ image: src }).questions[0]!.image;
+    expect(image("data:image/png;base64,AAAA")).toBeDefined();
+    expect(image("https://happy-owl-1.convex.cloud/api/storage/abc")).toBeDefined();
+    for (const bad of ["https://evil.example/track.gif", "javascript:alert(1)", "data:image/svg+xml;base64,AAAA", "http://a.convex.cloud/api/storage/x", "https://evil.example/?https://a.convex.cloud/api/storage/x", 5, null])
+      expect(image(bad), String(bad)).toBeUndefined();
+  });
+
+  it("limits sizes and replaces nonsense with defaults", () => {
+    const q = file({ prompt: "x".repeat(999), seconds: 7, double: "yes", options: Array.from({ length: 50 }, (_, id) => ({ id, text: "o".repeat(999) })), correct: [0, "unknown", { a: 1 }], note: 4 }).questions[0]!;
+    expect(q.prompt).toHaveLength(240);
+    expect(q).toMatchObject({ seconds: 20, double: false, note: undefined });
+    expect(q.options).toHaveLength(6);
+    expect(q.options[0]!.text).toHaveLength(120);
+    expect(q.correct).toEqual([q.options[0]!.id]);
+    expect(file({}, { questions: Array.from({ length: 500 }, () => ({ type: "text" })) }).questions).toHaveLength(MAX_QUESTIONS);
+    expect(file({ type: "estimate", target: "12" }).questions[0]!.target).toBeUndefined();
+  });
+
+  it("refuses anything that is not a quiz", () => {
+    for (const bad of ["", "null", "[]", "3", "{}", '{"title":1,"questions":[]}', '{"title":"x","questions":{}}', '{"title":"x","questions":[null]}'])
+      expect(() => parseQuizFile(bad), bad).toThrow("That file is not a Guyhoot quiz.");
+  });
+});

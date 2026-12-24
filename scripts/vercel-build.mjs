@@ -1,5 +1,6 @@
 /**
- * Vercel build: publishes the Convex functions first when a deploy key is set.
+ * Vercel build: checks everything, then publishes the Convex functions when a
+ * deploy key is set, then builds. A failed check stops it before anything is live.
  * Explains a malformed key by its shape. Never prints any part of its secret.
  */
 import { spawnSync } from "node:child_process";
@@ -11,12 +12,23 @@ let key = raw.trim().replace(/^CONVEX_DEPLOY_KEY\s*=\s*/, "").replace(/^(["'])(.
 if (!key.includes("|") && /%7C/i.test(key))
   key = key.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 
-const run = (command, env = process.env) =>
-  process.exit(spawnSync(command, { shell: true, stdio: "inherit", env }).status ?? 1);
+const attempt = (command, env) => spawnSync(command, { shell: true, stdio: "inherit", env }).status ?? 1;
+
+/** Linters and tests have no business with the key. */
+const { CONVEX_DEPLOY_KEY: _key, ...withoutKey } = process.env;
+
+function release(command, env) {
+  const failed = attempt("npm run check", withoutKey);
+  if (failed) {
+    console.error("A check failed, so nothing was published. The live site is unchanged.");
+    process.exit(failed);
+  }
+  process.exit(attempt(command, env));
+}
 
 if (!key) {
   console.warn("No CONVEX_DEPLOY_KEY: building with browser storage only, so phones cannot join.");
-  run("npm run build");
+  release("npm run build", withoutKey);
 }
 
 const kind =
@@ -37,4 +49,4 @@ if (!key.includes("|") || kind !== "prod") {
   console.error('This is not a production deploy key. It should look like "prod:some-name-123|long-secret".');
   process.exit(1);
 }
-run("npx convex deploy --cmd 'npm run build'", { ...process.env, CONVEX_DEPLOY_KEY: key });
+release("npx convex deploy --cmd 'npm run build'", { ...process.env, CONVEX_DEPLOY_KEY: key });

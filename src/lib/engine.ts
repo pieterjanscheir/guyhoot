@@ -18,22 +18,22 @@ import type {
 export const READY_MS = 4000;
 /** How long autopilot leaves results on screen. */
 export const AUTO_REVEAL_MS = 8000;
-export const AUTO_NOTE_MS = 4000;
-export const AUTO_STANDINGS_MS = 6000;
+const AUTO_NOTE_MS = 4000;
+const AUTO_STANDINGS_MS = 6000;
 /** Slack for answers that were on their way when the moon went dark. */
 export const GRACE_MS = 400;
-export const MAX_PLAYERS = 100;
+const MAX_PLAYERS = 100;
 export const MAX_NAME = 16;
 export const RECENT_GAMES = 8;
 export const TEAM_CHOICES = [2, 3, 4];
 
-export const BASE_POINTS = 100;
-export const SPEED_POINTS = 50;
-export const STREAK_STEP = 10;
-export const STREAK_CAP = 50;
+const BASE_POINTS = 100;
+const SPEED_POINTS = 50;
+const STREAK_STEP = 10;
+const STREAK_CAP = 50;
 /** Estimates have no speed bonus: thinking is the point. */
-export const CLOSEST_POINTS = 150;
-export const BIG_HOOT_PENALTY = 50;
+const CLOSEST_POINTS = 150;
+const BIG_HOOT_PENALTY = 50;
 
 export class GameError extends Error {}
 
@@ -361,7 +361,7 @@ export function normalise(text: string): string {
 }
 
 /** Whether an answer is right on its own. Estimates depend on the others, see `judge`. */
-export function isCorrect(
+function isCorrect(
   q: Question,
   given: Pick<Answer, "choices" | "text">,
 ): boolean | null {
@@ -379,7 +379,7 @@ export function isCorrect(
   );
 }
 
-export function pointsFor(
+function pointsFor(
   q: Question,
   a: Pick<Answer, "ms" | "bigHoot">,
   correct: boolean | null,
@@ -402,7 +402,7 @@ type Verdict = { correct: boolean | null; base?: number };
  * Judges all answers to a question together. For an estimate the closest third
  * is right, and the very closest earns the most. Equal distances share a fate.
  */
-export function judge(q: Question, given: Record<string, Answer>): Record<string, Verdict> {
+function judge(q: Question, given: Record<string, Answer>): Record<string, Verdict> {
   const entries = Object.entries(given);
   if (q.type !== "estimate")
     return Object.fromEntries(entries.map(([id, a]) => [id, { correct: isCorrect(q, a) }]));

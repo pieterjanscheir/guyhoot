@@ -1,6 +1,6 @@
 export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate";
 
-export type Option = { id: string; text: string };
+type Option = { id: string; text: string };
 
 export type Question = {
   id: string;
@@ -95,7 +95,7 @@ export type Game = {
   createdAt: number;
 };
 
-export type Standing = {
+type Standing = {
   name: string;
   look: Look;
   score: number;

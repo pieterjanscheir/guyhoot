@@ -22,7 +22,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
           <p className="mt-1 text-lg">{game.quiz.emoji} {game.quiz.title}</p>
         </div>
         <a href={joinUrl} target="_blank" rel="noreferrer" aria-label="Open the join page in a new tab">
-          <QRCodeSVG value={joinUrl} size={168} bgColor="#fbf2de" fgColor="#2a2119" />
+          <QRCodeSVG aria-label="QR code to join" value={joinUrl} size={168} bgColor="#fbf2de" fgColor="#2a2119" />
         </a>
       </section>
 

@@ -50,7 +50,7 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
       </label>
 
       <div className="flex flex-wrap items-center gap-3">
-        {q.image && <img src={q.image} alt="Question picture" className="max-h-40 rounded-xl" />}
+        {q.image && <img src={q.image} alt="Chosen for this question" className="max-h-40 rounded-xl" />}
         <label className="btn has-focus-visible:outline-3 has-focus-visible:outline-amber">
           {busy ? "Shrinking…" : q.image ? "Replace picture" : "Add picture"}
           <input
