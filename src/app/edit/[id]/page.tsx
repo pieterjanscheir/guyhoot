@@ -114,10 +114,17 @@ function Editor({ initial }: { initial: Quiz }) {
     list.splice(at + by, 0, q!);
     setQuestions(list);
   };
+  const [removed, setRemoved] = useState<{ question: Question; at: number } | null>(null);
   const remove = () => {
+    setRemoved({ question: active!, at });
     const rest = quiz.questions.filter((q) => q.id !== activeId);
     setQuestions(rest);
     setActiveId(rest[Math.min(at, rest.length - 1)]?.id ?? null);
+  };
+
+  const undo = () => {
+    insert(removed!.question, Math.min(removed!.at, quiz.questions.length));
+    setRemoved(null);
   };
 
   return (
@@ -161,6 +168,13 @@ function Editor({ initial }: { initial: Quiz }) {
         </nav>
 
         <main className="min-w-0">
+          {removed && (
+            <div role="status" className="mb-4 flex items-center gap-3 rounded-xl bg-moss px-4 py-2">
+              <span className="min-w-0 flex-1 truncate">Deleted: {removed.question.prompt || "empty question"}</span>
+              <button className="btn btn-main" onClick={undo}>Undo</button>
+              <button className="btn btn-quiet" aria-label="Hide this message" onClick={() => setRemoved(null)}>✕</button>
+            </div>
+          )}
           {active ? (
             <QuestionEditor
               key={`${active.id}:${takeovers}`}
