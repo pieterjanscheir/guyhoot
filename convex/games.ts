@@ -76,8 +76,8 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
   const after = rule(() => step(before));
   if (after === before) return;
 
-  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto } = after;
-  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto });
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin } = after;
+  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin });
   for (const row of players) {
     const next = after.players[row.id];
     if (next && next !== before.players[row.id]) await ctx.db.patch(row._id, next);
@@ -148,8 +148,7 @@ export const create = mutation({
       .withIndex("by_owner", (q) => q.eq("owner", owner))
       .order("desc")
       .take(engine.RECENT_GAMES);
-    const previous = engine.justPlayed(latest, Date.now());
-    if (previous) await ctx.db.patch(previous._id, { nextPin: pin });
+    for (const previous of engine.leftBehind(latest, Date.now())) await ctx.db.patch(previous._id, { nextPin: pin });
     await ctx.db.insert("games", { owner, ...game });
     return pin;
   },

@@ -3,6 +3,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { hardQuestions } from "../src/lib/engine";
 import schema from "./schema";
 
 const modules = import.meta.glob(["./**/*.ts", "./**/*.js", "!./**/*.test.ts", "!./**/*.d.ts"]);
@@ -207,17 +208,27 @@ it("takes the room along to the next game", async () => {
   const { t, pin, next } = await setup();
   const view = () => t.query(api.games.play, { pin, playerId: ann });
   const create = () => t.mutation(api.games.create, { owner, quizId: "sample-web" });
-  // A game that is still going is left alone.
-  await create();
+  // Instead of starting this one, and after it.
+  const other = await create();
+  expect((await view())!.nextPin).toBe(other);
   await next();
   await t.mutation(api.games.end, { owner, pin });
   expect((await view())!.nextPin).toBeUndefined();
-  await t.mutation(api.games.create, { owner, quizId: "sample-web" });
-  const abandoned = (await view())!.nextPin;
-  const second = await create();
-  expect(abandoned).toBeDefined();
-  expect((await view())!.nextPin).toBe(second);
+  await create();
+  const last = await create();
+  expect((await view())!.nextPin).toBe(last);
+  expect((await t.query(api.games.host, { owner, pin: other }))!.nextPin).toBe(last);
   vi.advanceTimersByTime(61 * 60 * 1000);
   await create();
-  expect((await view())!.nextPin).toBe(second);
+  expect((await view())!.nextPin).toBe(last);
+});
+
+it("reports a question nobody answered", async () => {
+  const { t, pin, game, next, wait } = await setup();
+  await next();
+  await wait(4000);
+  for (let i = 0; i < 3; i++) await next();
+  expect(await game()).toMatchObject({ phase: "ready", index: 1 });
+  await t.mutation(api.games.end, { owner, pin });
+  expect(hardQuestions(await game()).map((q) => q.id)).toEqual(["b1"]);
 });

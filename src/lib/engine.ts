@@ -60,9 +60,12 @@ export function createGame(quiz: Quiz, pin: string, now: number): Game {
 
 const SAME_EVENING_MS = 60 * 60 * 1000;
 
-/** The game whose players are probably still in the room when its host opens a new one. */
-export function justPlayed<G extends Pick<Game, "phase" | "index" | "phaseStartedAt">>(newestFirst: G[], now: number): G | undefined {
-  return newestFirst.find((g) => g.phase === "finished" && g.index >= 0 && now - g.phaseStartedAt < SAME_EVENING_MS);
+/**
+ * Games whose players are probably still in the room when their host opens a new
+ * one: those that ended, and lobbies the host turned away from.
+ */
+export function leftBehind<G extends Pick<Game, "phase" | "index" | "phaseStartedAt">>(games: G[], now: number): G[] {
+  return games.filter((g) => (g.phase === "lobby" || (g.phase === "finished" && g.index >= 0)) && now - g.phaseStartedAt < SAME_EVENING_MS);
 }
 
 export function currentQuestion(game: Game): Question | null {
@@ -229,7 +232,8 @@ export function advance(game: Game, now: number): Game {
     case "lobby":
       if (Object.keys(game.players).length === 0)
         throw new GameError("Wait for at least one player.");
-      return enter({ ...game, index: 0 }, "ready", now, READY_MS);
+      // Started after all, so the players stay here.
+      return enter({ ...game, index: 0, nextPin: undefined }, "ready", now, READY_MS);
     case "ready":
       return openQuestion(game, now);
     case "question":
@@ -529,7 +533,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
         ? teamRanking(game)
         : [],
     teamCount: game.teams ?? 0,
-    nextPin: game.phase === "finished" ? game.nextPin : undefined,
+    nextPin: game.phase === "finished" || game.phase === "lobby" ? game.nextPin : undefined,
   };
 }
 
@@ -542,9 +546,10 @@ export type QuestionReport = {
 
 export function report(game: Game): QuestionReport[] {
   return game.quiz.questions
-    .filter((q) => game.answers[q.id])
+    // Nobody may have answered a question that was asked.
+    .filter((q, i) => i < game.index || game.answers[q.id])
     .map((question) => {
-      const all = Object.values(game.answers[question.id]!);
+      const all = Object.values(game.answers[question.id] ?? {});
       return {
         question,
         answered: all.length,

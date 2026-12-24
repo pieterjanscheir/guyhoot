@@ -88,7 +88,7 @@ export function revengeQuiz(played: Quiz, questions: Question[]): Quiz {
   return {
     ...played,
     id: newId(),
-    title: `${played.title.slice(0, 80 - title.length)}${title}`,
+    title: `${played.title.slice(0, 80 - title.length).replace(/[\uD800-\uDBFF]$/, "")}${title}`,
     description: "The questions most of the room got wrong.",
     questions: questions.map(duplicateQuestion),
     updatedAt: Date.now(),

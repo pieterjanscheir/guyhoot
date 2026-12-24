@@ -69,14 +69,12 @@ export function parseQuizText(source: string): ParsedText {
   const questions: Question[] = [];
   const problems: string[] = [];
   const notes: string[] = [];
-  // Lists are often numbered "1. 2. 3."; "24. December" is not part of such a list.
-  let number = 1;
+  // Lists are often numbered, from any number; "24. December" stands alone, so it stays.
+  const listed = blocks.map((lines) => /^(\d{1,3})[.)]\s+(?=\S)/.exec(lines[0]!));
+  const numbers = listed.map((m) => (m ? Number(m[1]) : NaN));
   blocks.forEach((lines, i) => {
-    const listed = /^(\d{1,3})[.)]\s+(?=\S)/.exec(lines[0]!);
-    if (listed && Number(listed[1]) === number) {
-      number++;
-      lines[0] = lines[0]!.slice(listed[0].length);
-    }
+    const n = numbers[i]!;
+    if (n === 1 || numbers[i - 1] === n - 1 || numbers[i + 1] === n + 1) lines[0] = lines[0]!.slice(listed[i]![0].length);
     const name = `Question ${i + 1} (${lines[0]!.slice(0, 40)})`;
     const result = parseBlock(lines, (note) => notes.push(`${name}: ${note}`));
     if (typeof result === "string") problems.push(`${name}: ${result}`);

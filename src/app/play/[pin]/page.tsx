@@ -101,6 +101,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <h1 className="mt-5 text-3xl font-bold">You&rsquo;re in, {me.name}</h1>
             <p className="mt-2 text-lg text-mist">Look for your owl on the big screen. {view.title} starts soon.</p>
             {view.teamCount > 0 && <TeamPicker view={view} playerId={playerId} />}
+            {view.nextPin && <><p className="mt-8 text-lg">The host has opened another game.</p><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></>}
             <button className="btn btn-quiet mt-8" onClick={onLeave}>Leave the game</button>
           </Centre>
         )}
@@ -128,7 +129,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <p className="mt-3 text-lg">{me.score} acorns and {me.correctCount} right {me.correctCount === 1 ? "answer" : "answers"}, among {view.playerCount} {view.playerCount === 1 ? "owl" : "owls"}.</p>
             <TeamLine view={view} />
             {view.nextPin
-              ? <NextGame key={view.nextPin} pin={view.nextPin} me={me} />
+              ? <div className="mt-8"><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></div>
               : <p className="mt-6 text-mist">Stay here for another round: the next game shows up by itself.</p>}
             <Link className="btn btn-quiet mt-4" href="/">Done</Link>
           </Centre>
@@ -147,7 +148,7 @@ function NextGame({ pin, me }: { pin: string; me: PlayerView["me"] }) {
     router.push(`/play/${pin}`);
   });
   return (
-    <div className="mt-8 animate-pop">
+    <div className="mt-4 animate-pop">
       <button className="btn btn-main min-h-14 w-full text-xl" disabled={busy} onClick={() => { play("hoot"); go(); }}>Join the next game</button>
       <ErrorText>{error}</ErrorText>
       {error && <Link className="btn mt-2" href={`/play/${pin}`}>Join with another name</Link>}

@@ -67,7 +67,9 @@ export function previousLibraries(): string[] {
 }
 
 export function openLibrary(key: string) {
-  localStorage.setItem(PREVIOUS, JSON.stringify([ownerKey(), ...previousLibraries()]));
+  // Another tab may have switched since this one opened; its library must not get lost either.
+  const known = [ownerKey(), localStorage.getItem(OWNER), ...previousLibraries()];
+  localStorage.setItem(PREVIOUS, JSON.stringify([...new Set(known)].filter((k) => k && k !== key)));
   localStorage.setItem(OWNER, key);
   location.replace("/library");
 }

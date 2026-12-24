@@ -141,8 +141,7 @@ export async function createGame(quizId: string): Promise<string> {
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
   write(gameKey(pin), engine.createGame(quiz, pin, now));
-  const previous = engine.justPlayed(earlier.sort((a, b) => b.createdAt - a.createdAt), now);
-  if (previous) await mutateGame(previous.pin, (g) => ({ ...g, nextPin: pin }));
+  for (const previous of engine.leftBehind(earlier, now)) await mutateGame(previous.pin, (g) => ({ ...g, nextPin: pin }));
   return pin;
 }
 

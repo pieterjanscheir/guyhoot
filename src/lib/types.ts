@@ -158,6 +158,6 @@ export type PlayerView = {
   /** In the lobby, the standings and at the end, when playing in teams. */
   teams: TeamStanding[];
   teamCount: number;
-  /** Once the game is over and the host has opened another one. */
+  /** When the host opened another game, after this one ended or instead of starting it. */
   nextPin?: string;
 };
