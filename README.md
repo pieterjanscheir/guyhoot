@@ -24,4 +24,4 @@ npx convex dev  # signs in, creates the project, writes .env.local
 
 There are no accounts yet. A secret key in the browser owns its quizzes, so clearing site data loses access to them.
 
-To deploy on Vercel, set `CONVEX_DEPLOY_KEY` and use `npx convex deploy --cmd 'npm run build'` as the build command.
+On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dashboard) for the Production environment. The build then publishes the Convex functions and connects the site to them; see `vercel.json`. Without the key, the site runs on browser storage only.
