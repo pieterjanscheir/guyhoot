@@ -556,6 +556,14 @@ export function report(game: Game): QuestionReport[] {
     });
 }
 
+/** Questions most of the room got wrong. An estimate is always lost by most, so it says nothing. */
+export function hardQuestions(game: Game): Question[] {
+  const players = Object.keys(game.players).length;
+  return report(game)
+    .filter(({ question, correct }) => question.type !== "poll" && question.type !== "estimate" && correct * 2 < players)
+    .map((r) => r.question);
+}
+
 export function awards(
   game: Game,
 ): { title: string; player: Player; detail: string }[] {

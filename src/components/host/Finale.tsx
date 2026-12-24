@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { Owl } from "@/components/Owl";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { createGame } from "@/lib/backend";
+import { createGame, saveQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { awards, ranking, report, teamRanking } from "@/lib/engine";
+import { awards, hardQuestions, ranking, report, teamRanking } from "@/lib/engine";
+import { revengeQuiz } from "@/lib/quiz";
 import { Teams } from "./Teams";
 import type { Game } from "@/lib/types";
 
@@ -15,6 +16,7 @@ export function Finale({ game }: { game: Game }) {
   const { run, error, busy } = useAction();
   const ranked = ranking(game);
   const questions = report(game);
+  const hard = hardQuestions(game);
   const prizes = awards(game);
   const teams = teamRanking(game);
   const headline = winningLine(
@@ -22,6 +24,12 @@ export function Finale({ game }: { game: Game }) {
       ? teams.filter((t) => t.rank === 1).map((t) => `Team ${TOKENS[t.team]!.name}`)
       : ranked.filter((r) => r.rank === 1).map((r) => r.player.name),
   );
+
+  const revenge = () => run(async () => {
+    const quiz = revengeQuiz(game.quiz, hard);
+    await saveQuiz(quiz);
+    router.push(`/edit/${quiz.id}`);
+  });
 
   const save = () => {
     const rows: (string | number)[][] = [
@@ -62,6 +70,7 @@ export function Finale({ game }: { game: Game }) {
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <button className="btn btn-main" disabled={busy} onClick={() => run(async () => router.push(`/host/${await createGame(game.quiz.id)}`))}>Play again</button>
+        {hard.length > 0 && <button className="btn" disabled={busy} onClick={revenge}>Make a quiz of the {hard.length === 1 ? "hardest question" : `${hard.length} hardest`}</button>}
         <button className="btn" onClick={save}>Download results</button>
         <Link className="btn" href="/library">Your quizzes</Link>
       </div>

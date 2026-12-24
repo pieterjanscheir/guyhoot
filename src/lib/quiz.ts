@@ -82,6 +82,19 @@ export function duplicateQuiz(quiz: Quiz): Quiz {
   };
 }
 
+/** A new quiz from part of a played one. */
+export function revengeQuiz(played: Quiz, questions: Question[]): Quiz {
+  const title = " (revenge)";
+  return {
+    ...played,
+    id: newId(),
+    title: `${played.title.slice(0, 80 - title.length)}${title}`,
+    description: "The questions most of the room got wrong.",
+    questions: questions.map(duplicateQuestion),
+    updatedAt: Date.now(),
+  };
+}
+
 const IMAGE_SOURCE =
   /^(data:image\/(jpeg|png|webp);base64,|https:\/\/[a-z0-9.-]+\.convex\.cloud\/api\/storage\/)/;
 

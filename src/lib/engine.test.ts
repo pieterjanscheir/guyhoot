@@ -118,6 +118,17 @@ describe("estimates", () => {
   });
 });
 
+describe("hard questions", () => {
+  it("lists what fewer than half got right", () => {
+    const g = open(start("Ann", "Bo", "Cy", "Di"));
+    const close = (ids: string[]) => e.endGame(ids.reduce((all, id) => say(all, id, 10000, ["b"]), g), 11000);
+    const right = (n: number) => e.endGame(["Ann", "Bo", "Cy", "Di"].reduce((all, id, i) => say(all, id, 10000, [i < n ? "a" : "b"]), g), 11000);
+    expect(e.hardQuestions(right(2))).toEqual([]);
+    expect(e.hardQuestions(right(1))).toHaveLength(1);
+    expect(e.hardQuestions(close(["Ann"]))).toHaveLength(1);
+  });
+});
+
 describe("shuffling", () => {
   it("keeps every question answerable, warm-up polls first, and true above false", () => {
     let seed = 7;
