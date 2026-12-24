@@ -8,24 +8,22 @@ import { Token } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
 import { answerQuestion, joinGame, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
+import { lastSeat, leaveSeat, seatInTab, takeSeat } from "@/lib/seat";
 import { play } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
 import type { Look, PlayerView } from "@/lib/types";
 
-/** Per tab, so several players can test from one browser and a refresh keeps your seat. */
-const seatKey = (pin: string) => `guyhoot:seat:${pin}`;
-
 export default function PlayPage() {
   const { pin } = useParams<{ pin: string }>();
   const [playerId, setPlayerId] = useState<string | null | undefined>(undefined);
-  useEffect(() => setPlayerId(sessionStorage.getItem(seatKey(pin))), [pin]);
+  useEffect(() => setPlayerId(seatInTab(pin)), [pin]);
   const exists = useGameExists(pin);
   const view = usePlayerGame(pin, playerId ?? null);
 
   const sit = (id: string | null) => {
-    if (id) sessionStorage.setItem(seatKey(pin), id);
-    else sessionStorage.removeItem(seatKey(pin));
+    if (id) takeSeat(pin, id);
+    else leaveSeat(pin);
     setPlayerId(id);
   };
 
@@ -44,10 +42,22 @@ function JoinForm({ pin, onJoined }: { pin: string; onJoined: (id: string) => vo
   const [look, setLook] = useState<Look>({ body: 0, eyes: 0, hat: 0 });
   const { run, error, busy } = useAction();
   useEffect(() => setLook(randomLook()), []);
+  const [earlier, setEarlier] = useState<string | null>(null);
+  useEffect(() => setEarlier(lastSeat(pin)), [pin]);
+  const before = usePlayerGame(pin, earlier);
   const cycle = (part: keyof Look, count: number) => setLook((l) => ({ ...l, [part]: (l[part] + 1) % count }));
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-5">
       <p className="text-center text-mist">Game <span className="font-bold tracking-widest text-paper">{pin}</span></p>
+      {earlier && before && (
+        <button className="card flex items-center gap-4 border-2 border-amber text-left" onClick={() => onJoined(earlier)}>
+          <Owl look={before.me.look} className="size-16 shrink-0" />
+          <span className="min-w-0">
+            <span className="block truncate text-xl font-bold">Carry on as {before.me.name}</span>
+            <span className="text-mist">Your seat and {before.me.score} acorns are still here.</span>
+          </span>
+        </button>
+      )}
       <Owl look={look} className="mx-auto size-40 animate-bob" />
       <div className="grid grid-cols-3 gap-2">
         <button className="btn flex-col gap-0" onClick={() => cycle("body", BODIES.length)}><span>Feathers</span><span className="h-2 w-8 rounded-full" style={{ background: BODIES[look.body] }} /></button>

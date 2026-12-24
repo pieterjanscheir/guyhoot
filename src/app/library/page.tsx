@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { OfferedLibrary, OtherDevice } from "@/components/OtherDevice";
+import { RunningGame } from "@/components/RunningGame";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes } from "@/lib/backend";
@@ -27,6 +28,7 @@ export default function Library() {
       <Scene />
       <header className="flex items-center justify-between"><Logo /><Link href="/" className="btn btn-quiet">Join a game</Link></header>
       <OfferedLibrary />
+      <RunningGame />
       <div className="mt-10 mb-6 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-4xl font-extrabold tracking-tight">Your quizzes</h1>
         <button className="btn" disabled={!quizzes} onClick={() => file.current?.click()}>Import</button>

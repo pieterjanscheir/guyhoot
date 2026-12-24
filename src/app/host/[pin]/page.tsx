@@ -11,6 +11,7 @@ import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/
 import { advanceGame, endGame, serverNow, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
 import { GRACE_MS } from "@/lib/engine";
+import { rememberHosting } from "@/lib/seat";
 import { play, useMuted } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
@@ -38,6 +39,7 @@ function Host({ game }: { game: Game }) {
   const { pin, phase, index, phaseEndsAt } = game;
   const { run, error, busy } = useAction();
   const [muted, toggleMuted] = useMuted();
+  useEffect(() => rememberHosting(pin), [pin]);
   useBots(game);
   useWakeLock(phase !== "finished");
 
