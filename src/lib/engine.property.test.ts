@@ -38,7 +38,7 @@ function apply(g: Game, a: Action, now: number): Game {
     case "auto": return e.setAuto(g, a.on, now);
     case "teams": return e.setTeams(g, a.n);
     case "team": return e.pickTeam(g, a.id, a.n);
-    case "extend": return e.extend(g, now);
+    case "extend": return e.extend(g, g.index, now);
     case "shuffle": return e.shuffle(g, () => 0.3);
   }
 }

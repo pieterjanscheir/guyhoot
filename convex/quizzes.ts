@@ -107,6 +107,15 @@ export const unshare = mutation({
   },
 });
 
+/** Kept apart from `list`: what that returns is sent back by `save`, which accepts nothing extra. */
+export const sharedIds = query({
+  args: { owner: v.string() },
+  handler: async (ctx, { owner }) => {
+    const quizzes = await ctx.db.query("quizzes").withIndex("by_owner", (q) => q.eq("owner", owner)).take(MAX_QUIZZES);
+    return quizzes.filter((q) => q.share).map((q) => q.id);
+  },
+});
+
 /** For anyone with the link. Includes the answers: it is meant for the next host. */
 export const shared = query({
   args: { share: v.string() },

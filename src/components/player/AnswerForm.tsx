@@ -38,7 +38,9 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     keys.current = (e) => {
-      const option = question.options[Number(e.key) - 1];
+      // On a Belgian or French keyboard the digits need Shift, so look at the place of the key too.
+      const digit = Number(e.key) || Number(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]);
+      const option = question.options[digit - 1];
       if (typed || busy || !option || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
       tap(option.id);

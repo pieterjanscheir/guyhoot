@@ -203,6 +203,12 @@ export async function unshareQuiz(id: string): Promise<void> {
   await mutate(api.quizzes.unshare, { owner: ownerKey(), id });
 }
 
+/** Which of my quizzes have a link. */
+export function useSharedIds(): string[] {
+  const owner = useOwner();
+  return useQuery(api.quizzes.sharedIds, owner ? { owner } : "skip") ?? [];
+}
+
 export const useSharedQuiz = (share: string): Quiz | null | undefined => useQuery(api.quizzes.shared, { share });
 
 /** Adds a quiz for someone who may never have opened their library. */
@@ -244,8 +250,8 @@ export async function shuffleGame(pin: string): Promise<void> {
 export async function setAuto(pin: string, auto: boolean): Promise<void> {
   await mutate(api.games.setAuto, { owner: ownerKey(), pin, auto });
 }
-export async function extendQuestion(pin: string): Promise<void> {
-  await mutate(api.games.extend, { owner: ownerKey(), pin });
+export async function extendQuestion(pin: string, index: number): Promise<void> {
+  await mutate(api.games.extend, { owner: ownerKey(), pin, index });
 }
 export async function setTeams(pin: string, teams: number): Promise<void> {
   await mutate(api.games.setTeams, { owner: ownerKey(), pin, teams });

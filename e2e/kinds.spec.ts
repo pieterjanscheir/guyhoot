@@ -69,9 +69,15 @@ test("extra time, a name from the dice, and answering with the keyboard", async 
   await h.getByRole("button", { name: "Skip ahead" }).click();
   await h.getByRole("button", { name: "+10 seconds" }).click();
   await expect(p.getByRole("timer")).toHaveText(/^(1[5-9]|20)$/);
-  await p.keyboard.press("1");
+  // The digit row of a Belgian keyboard types & é " without Shift.
+  await p.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "&", code: "Digit1" })));
   await expect(p.getByText("Spot on")).toBeVisible();
   await expect(h.getByRole("button", { name: "+10 seconds" })).toHaveCount(0);
+  // Space moves on, also right after a click on another button.
+  await h.getByRole("button", { name: "Sound on" }).click();
+  await h.keyboard.press("Space");
+  await expect(h.getByText("rules the roost")).toBeVisible();
+  await expect(h.getByRole("button", { name: "Sound off" })).toBeVisible();
 });
 
 test("practising alone, and once more what went wrong", async ({ room, browserName }) => {

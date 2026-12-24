@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnswerForm } from "@/components/player/AnswerForm";
 import { Centre, Result } from "@/components/player/Result";
 import { Logo } from "@/components/ui";
@@ -16,13 +16,18 @@ export function Practice({ quiz }: { quiz: Quiz }) {
   const [game, setGame] = useState(() => fresh(quiz));
   const view = playerView(game, "me")!;
   const { question, result } = view;
+  // The button that led here is gone. Without this, a keyboard or screen reader starts at the top again.
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (game.phase !== "reveal" && !main.current!.contains(document.activeElement)) main.current!.focus();
+  }, [game.phase, game.index]);
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-6">
       <header className="flex items-center gap-3 py-3">
         <Logo href="/library" />
         <span className="ml-auto text-mist">{game.phase === "finished" ? "Practice" : `Question ${view.index + 1} of ${view.total}`}</span>
       </header>
-      <main className="flex flex-1 flex-col">
+      <main ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {game.phase === "question" && question && (
           <>
             {game.quiz.questions[game.index]!.image && <img src={game.quiz.questions[game.index]!.image} alt="" className="mx-auto mb-4 max-h-[30vh] rounded-2xl object-contain" />}
@@ -40,7 +45,7 @@ export function Practice({ quiz }: { quiz: Quiz }) {
         {game.phase === "reveal" && result && (
           <>
             <Result view={view} result={result} solo />
-            <button autoFocus className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, Date.now()))}>{view.index + 1 < view.total ? "Next question" : "See how you did"}</button>
+            <button autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, Date.now()))}>{view.index + 1 < view.total ? "Next question" : "See how you did"}</button>
           </>
         )}
         {game.phase === "finished" && <Done game={game} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}

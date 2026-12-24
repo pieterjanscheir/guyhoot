@@ -185,7 +185,11 @@ function Editor({ initial }: { initial: Quiz }) {
               onChange={(edit) =>
                 update((now) => ({ ...now, questions: now.questions.map((q) => (q.id === active.id ? edit(q) : q)) }))
               }
-              onPicture={(done) => { picture.current = Promise.all([picture.current, done]).then(() => {}); }}
+              onPicture={(done) => {
+                picture.current = done;
+                // Whoever waits for it hears about a failure; later attempts are not held up by it.
+                done.catch(() => { if (picture.current === done) picture.current = Promise.resolve(); });
+              }}
               toolbar={
                 <div className="flex flex-wrap gap-2">
                   <button className="btn btn-quiet" disabled={at === 0} onClick={() => move(-1)}>Move up</button>

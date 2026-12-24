@@ -18,6 +18,7 @@ export const {
   shareQuiz,
   unshareQuiz,
   useSharedQuiz,
+  useSharedIds,
   adoptQuiz,
   useHostGame,
   useRecentGames,

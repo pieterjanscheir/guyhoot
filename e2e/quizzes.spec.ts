@@ -94,8 +94,38 @@ test("sharing a quiz by link", async ({ room, browserName }) => {
   await friend.goto(link);
   await friend.getByRole("button", { name: "Add to my quizzes" }).click();
   await expect(friend.getByRole("heading", { name: "Belgium, more or less" })).toHaveCount(2);
-  await share.last().click();
+  // Half finished again: still possible to stop sharing, and someone who is practising can go on.
+  const practising = await room.phone();
+  await practising.goto(link);
+  await practising.getByRole("button", { name: "Practise alone" }).click();
+  await h.getByRole("listitem").filter({ hasText: "Belgium" }).last().getByRole("link", { name: "Edit" }).click();
+  await h.getByRole("textbox", { name: "Question" }).fill("");
+  await expect(h.getByText("Saved", { exact: true })).toBeVisible();
+  await h.goto("/library");
+  await h.getByRole("button", { name: "Shared ✓" }).click();
   await h.getByRole("button", { name: "Stop sharing" }).click();
+  await practising.getByRole("button", { name: "Three" }).click();
+  await expect(practising.getByText("Spot on")).toBeVisible();
   await friend.goto(link);
   await expect(friend.getByText("This quiz is not shared any more")).toBeVisible();
+});
+
+test("hosting stops when the picture turns out to be unusable, and then goes ahead", async ({ room }) => {
+  const h = await room.open();
+  await h.goto("/library");
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  await expect(h.getByLabel("Quiz title")).toBeVisible();
+  await h.evaluate(() => {
+    window.createImageBitmap = (async () => {
+      await new Promise((done) => setTimeout(done, 1000));
+      throw new Error("no");
+    }) as typeof window.createImageBitmap;
+  });
+  await h.locator("input[type=file]").first().setInputFiles({ name: "x.heic", mimeType: "image/heic", buffer: Buffer.from("x") });
+  const host = h.getByRole("button", { name: "Host this quiz" });
+  await host.click();
+  await expect(h.getByRole("alert").filter({ hasText: /picture|image/i }).first()).toBeVisible();
+  expect(h.url()).toContain("/edit/");
+  await host.click();
+  await h.waitForURL(/\/host\/\d{6}/);
 });

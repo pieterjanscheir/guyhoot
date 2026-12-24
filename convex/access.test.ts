@@ -36,7 +36,7 @@ describe("a stranger", () => {
       setLocked: () => t.mutation(api.games.setLocked, { ...as, locked: true }),
       setTeams: () => t.mutation(api.games.setTeams, { ...as, teams: 2 }),
       shuffle: () => t.mutation(api.games.shuffle, as),
-      extend: () => t.mutation(api.games.extend, as),
+      extend: () => t.mutation(api.games.extend, { ...as, index: -1 }),
       setAuto: () => t.mutation(api.games.setAuto, { ...as, auto: true }),
     };
     const before = await t.query(api.games.host, { owner, pin });
@@ -187,6 +187,8 @@ describe("a shared quiz", () => {
     expect(await t.query(api.quizzes.shared, { share: code })).toEqual(quiz);
     expect(JSON.stringify(await t.query(api.quizzes.shared, { share: code }))).not.toContain(owner);
 
+    expect(await t.query(api.quizzes.sharedIds, { owner })).toEqual([quiz.id]);
+    expect(await t.query(api.quizzes.sharedIds, { owner: stranger })).toEqual([]);
     // Editing keeps the link; hosting and reading are not disturbed by it.
     await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Better" } });
     expect((await t.query(api.quizzes.shared, { share: code }))!.title).toBe("Better");

@@ -20,7 +20,7 @@ export function Result({ view, result, solo = false }: { view: PlayerView; resul
       <div className="mx-auto grid size-24 animate-pop place-items-center rounded-full text-5xl font-extrabold text-bark" style={{ background: poll ? "var(--color-mist)" : result.correct ? "var(--color-good)" : "var(--color-bad)" }} aria-hidden>
         {poll ? "~" : result.correct ? "✓" : "✕"}
       </div>
-      <h1 className="mt-5 text-4xl font-extrabold">{poll ? (type === "cloud" ? "Thanks for your word" : "Thanks for voting") : result.correct && type === "estimate" ? "Close enough" : result.correct ? "Spot on" : view.myAnswer ? "Not this time" : "Time flew by"}</h1>
+      <h1 id="result" className="mt-5 text-4xl font-extrabold">{poll ? (type === "cloud" ? "Thanks for your word" : "Thanks for voting") : result.correct && type === "estimate" ? "Close enough" : result.correct ? "Spot on" : view.myAnswer ? "Not this time" : "Time flew by"}</h1>
       {!poll && !solo && <p className="mt-2 text-2xl font-bold text-amber">{result.points > 0 ? "+" : ""}{result.points} acorns</p>}
       {!poll && (!result.correct || type === "estimate") && result.answers.length > 0 && <p className="mt-4 text-lg break-words">{type === "order" ? "Right order" : "Right answer"}: <strong>{result.answers.join(type === "order" ? " → " : ", ")}</strong></p>}
       {result.note && <p className="mx-auto mt-4 max-w-sm text-mist">{result.note}</p>}

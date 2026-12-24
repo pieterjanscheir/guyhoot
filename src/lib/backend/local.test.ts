@@ -127,3 +127,25 @@ describe("a seat", () => {
     expect(rememberedMe()).toEqual({ name: "Ann", look });
   });
 });
+
+it("shares a quiz under one link, until it stops", async () => {
+  const shares = () => JSON.parse(localStorage.getItem("guyhoot:shares")!) as Record<string, string>;
+  const link = await local.shareQuiz("sample-belgium");
+  expect(await local.shareQuiz("sample-belgium")).toBe(link);
+  const other = await local.shareQuiz("sample-winter");
+  await local.unshareQuiz("sample-belgium");
+  expect(shares()).toEqual({ [other]: "sample-winter" });
+  await local.adoptQuiz({ ...(await import("../samples")).sampleQuizzes[0]!, id: "copy" });
+  expect(quizzes()).toHaveLength(4);
+});
+
+it("gives a running question more time, once", async () => {
+  const pin = await local.createGame("sample-belgium");
+  await local.joinGame(pin, { name: "Ann", look });
+  await step(pin);
+  await step(pin);
+  const { phaseEndsAt } = game(pin);
+  await local.extendQuestion(pin, 0);
+  await local.extendQuestion(pin, 1);
+  expect(game(pin).phaseEndsAt).toBe(phaseEndsAt! + 10_000);
+});

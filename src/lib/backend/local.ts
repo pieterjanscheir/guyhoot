@@ -141,6 +141,10 @@ export function unshareQuiz(id: string): Promise<void> {
   );
 }
 
+export function useSharedIds(): string[] {
+  return Object.values(useStored<Shares>(SHARES) ?? {});
+}
+
 export function useSharedQuiz(share: string): Quiz | null | undefined {
   const shares = useStored<Shares>(SHARES);
   const quiz = useQuiz(shares?.[share] ?? "");
@@ -219,8 +223,8 @@ export const shuffleGame = (pin: string) =>
   mutateGame(pin, (g) => engine.shuffle(g, Math.random));
 export const setAuto = (pin: string, auto: boolean) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
-export const extendQuestion = (pin: string) =>
-  mutateGame(pin, (g) => engine.extend(g, Date.now()));
+export const extendQuestion = (pin: string, index: number) =>
+  mutateGame(pin, (g) => engine.extend(g, index, Date.now()));
 export const setTeams = (pin: string, teams: number) =>
   mutateGame(pin, (g) => engine.setTeams(g, teams));
 export const pickTeam = (pin: string, playerId: string, team: number) =>

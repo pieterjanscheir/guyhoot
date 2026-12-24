@@ -286,7 +286,7 @@ it("a word cloud takes a word from everyone and gives no acorns", () => {
 
 describe("extra time", () => {
   it("keeps the question open longer, without extra points for being late", () => {
-    let g = e.extend(open(start("Ann", "Bo")), 15000);
+    let g = e.extend(open(start("Ann", "Bo")), 0, 15000);
     expect(g.phaseEndsAt).toBe(30000);
     g = e.tick(g, 25000);
     expect(g.phase).toBe("question");
@@ -294,8 +294,13 @@ describe("extra time", () => {
     expect(g.phase).toBe("reveal");
     expect(g.players.Ann!.score).toBe(100);
   });
-  it("is only for an open question", () => {
-    expect(() => e.extend(start("Ann"), 0)).toThrow(/closed/);
+  it("does nothing once that question is closed", () => {
+    const lobby = start("Ann");
+    expect(e.extend(lobby, -1, 0)).toBe(lobby);
+    const g = open(lobby);
+    expect(e.extend(g, 1, 0)).toBe(g);
+    const closed = say(g, "Ann", 10000, ["a"]);
+    expect(e.extend(closed, 0, 11000)).toBe(closed);
   });
 });
 
@@ -328,5 +333,8 @@ describe("practising alone", () => {
     const g = e.practise({ ...quiz, questions: [near] }, "1", 0);
     const guess = (text: string) => e.playerView(e.answer(g, "me", { questionId: "5", choices: [], text, bigHoot: false }, 5), "me")!.result!.correct;
     expect([guess("180"), guess("220"), guess("179"), guess("221")]).toEqual([true, true, false, false]);
+    const year = e.practise({ ...quiz, questions: [{ ...near, target: 1989 }] }, "1", 0);
+    const when = (text: string) => e.playerView(e.answer(year, "me", { questionId: "5", choices: [], text, bigHoot: false }, 5), "me")!.result!.correct;
+    expect([when("1980"), when("1999"), when("1978"), when("1800")]).toEqual([true, true, false, false]);
   });
 });

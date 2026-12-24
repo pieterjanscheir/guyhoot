@@ -39,6 +39,22 @@ function Countdown({ endsAt }: { endsAt: number }) {
   return <span className="min-w-5 text-right tabular-nums opacity-70" aria-hidden>{useSecondsLeft(endsAt)}</span>;
 }
 
+/** Has its own guard, so it never swallows the click that moves the game on. */
+function MoreTime({ pin, index }: { pin: string; index: number }) {
+  const { run, error, busy } = useAction();
+  return (
+    <>
+      <button className="btn btn-quiet" title="Give everyone 10 seconds more" disabled={busy} onClick={() => run(() => extendQuestion(pin, index))}>+10 seconds</button>
+      <ErrorText>{error}</ErrorText>
+    </>
+  );
+}
+
+/** After a click with the mouse, space must move the game on and not press the same button again. */
+function letGo(e: MouseEvent) {
+  if (e.detail > 0) (e.target as HTMLElement).closest("button")?.blur();
+}
+
 /** Hidden where the browser cannot do it, such as on an iPhone. */
 function FullScreen() {
   const [on, setOn] = useState<boolean | null>(null);
@@ -92,6 +108,11 @@ function Host({ game }: { game: Game }) {
     known.current = count;
   }, [count, phase]);
 
+  useEffect(() => {
+    window.addEventListener("click", letGo);
+    return () => window.removeEventListener("click", letGo);
+  }, []);
+
   // Space or the right arrow moves on, so a presentation clicker works too.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -122,7 +143,7 @@ function Host({ game }: { game: Game }) {
         {phase !== "finished" && (
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title="Moves on by itself, so the host can play along" onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? "Autopilot on" : "Autopilot off"}</button>
         )}
-        {phase === "question" && <button className="btn btn-quiet" title="Give everyone 10 seconds more" onClick={() => run(() => extendQuestion(pin))}>+10 seconds</button>}
+        {phase === "question" && <MoreTime pin={pin} index={index} />}
         <FullScreen />
         <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? "Sound off" : "Sound on"}</button>
         {phase !== "finished" && phase !== "lobby" && (

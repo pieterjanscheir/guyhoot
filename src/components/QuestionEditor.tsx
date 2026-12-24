@@ -20,7 +20,7 @@ const TYPES: { value: QuestionType; label: string; hint: string }[] = [
 export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
   question: Question;
   onChange: (edit: (q: Question) => Question) => void;
-  /** Told about every picture being shrunk, so hosting can wait for it. */
+  /** Told about every picture being shrunk, so hosting can wait for it. Rejects when that fails. */
   onPicture: (done: Promise<void>) => void;
   toolbar: React.ReactNode;
 }) {
@@ -59,11 +59,15 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
         <label className="btn has-focus-visible:outline-3 has-focus-visible:outline-amber">
           {busy ? "Shrinking…" : q.image ? "Replace picture" : "Add picture"}
           <input
-            type="file" accept="image/*" className="sr-only"
+            type="file" accept="image/*" className="sr-only" disabled={busy}
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) onPicture(run(async () => set({ image: await compressImage(file) })));
+              if (file) {
+                const shrinking = compressImage(file).then((image) => set({ image }));
+                onPicture(shrinking);
+                run(() => shrinking);
+              }
             }}
           />
         </label>

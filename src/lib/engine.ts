@@ -36,6 +36,7 @@ const CLOSEST_POINTS = 150;
 const BIG_HOOT_PENALTY = 50;
 /** Alone there is nobody to be closer than, so within a tenth counts as right. */
 const SOLO_MARGIN = 0.1;
+const SOLO_YEARS = 10;
 /** Longest entry in a word cloud. */
 export const MAX_WORD = 24;
 /** What the host can add to a running question. */
@@ -312,9 +313,9 @@ function openQuestion(game: Game, now: number): Game {
   return enter(game, "question", now, q.seconds * 1000);
 }
 
-/** The host gives everyone a little longer. */
-export function extend(game: Game, now: number): Game {
-  if (game.phase !== "question" || game.phaseEndsAt === null) throw new GameError("This question is closed.");
+/** The host gives everyone a little longer for this question, unless it just closed. */
+export function extend(game: Game, index: number, now: number): Game {
+  if (game.phase !== "question" || game.index !== index || game.phaseEndsAt === null) return game;
   return { ...game, phaseEndsAt: Math.max(now, game.phaseEndsAt) + EXTRA_MS };
 }
 
@@ -459,7 +460,10 @@ function judge(q: Question, given: Record<string, Answer>, solo = false): Record
     return Object.fromEntries(entries.map(([id, a]) => [id, { correct: isCorrect(q, a) }]));
   const off = (a: Answer) => Math.abs(Number(a.text) - (q.target ?? 0));
   if (solo) {
-    const near = Math.abs(q.target ?? 0) * SOLO_MARGIN;
+    const target = q.target ?? 0;
+    // Without a unit this is most likely a year, and a tenth of a year is two centuries.
+    const year = !q.unit && Number.isInteger(target) && target >= 1000 && target <= 2100;
+    const near = year ? SOLO_YEARS : Math.abs(target) * SOLO_MARGIN;
     return Object.fromEntries(entries.map(([id, a]) => [id, { correct: off(a) <= near }]));
   }
   const sorted = entries.map(([, a]) => off(a)).sort((a, b) => a - b);

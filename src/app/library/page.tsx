@@ -7,7 +7,7 @@ import { RecentGames, RunningGame } from "@/components/RecentGames";
 import { ShareQuiz } from "@/components/ShareQuiz";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
-import { createGame, deleteQuiz, saveQuiz, useQuizzes } from "@/lib/backend";
+import { createGame, deleteQuiz, saveQuiz, useQuizzes, useSharedIds } from "@/lib/backend";
 import { download } from "@/lib/download";
 import { normalise, quizProblems } from "@/lib/engine";
 import { readyMadeQuizzes } from "@/lib/samples";
@@ -15,6 +15,7 @@ import { duplicateQuiz, newQuiz, parseQuizFile } from "@/lib/quiz";
 
 export default function Library() {
   const quizzes = useQuizzes();
+  const shared = useSharedIds();
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
   const { run, error, busy } = useAction();
@@ -85,7 +86,7 @@ export default function Library() {
                 <Link className="btn" href={`/edit/${quiz.id}`}>Edit</Link>
                 {ready && <Link className="btn btn-quiet" href={`/practice/${quiz.id}`}>Practise</Link>}
                 <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz)))}>Copy</button>
-                {ready && <ShareQuiz quiz={quiz} />}
+                {(ready || shared.includes(quiz.id)) && <ShareQuiz quiz={quiz} shared={shared.includes(quiz.id)} />}
                 <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>Export</button>
                 <ConfirmButton className="btn-quiet" disabled={busy} confirm="Really delete?" onConfirm={() => run(() => deleteQuiz(quiz.id))}>Delete</ConfirmButton>
               </div>

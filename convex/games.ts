@@ -4,7 +4,7 @@
  */
 import { ConvexError, v } from "convex/values";
 import * as engine from "../src/lib/engine";
-import type { Answer, Game, Player } from "../src/lib/types";
+import type { Answer, Game, Player, Phase } from "../src/lib/types";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -96,13 +96,11 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
     const next = after.answers[row.question]?.[row.player];
     if (next && next !== before.answers[row.question]?.[row.player]) await ctx.db.patch(row._id, next);
   }
-  if (phaseEndsAt !== null && phaseEndsAt !== doc.phaseEndsAt)
-    await ctx.scheduler.runAt(
-      phaseEndsAt + (phase === "question" ? engine.GRACE_MS : 0),
-      internal.games.tick,
-      { game: doc._id, endsAt: phaseEndsAt },
-    );
+  if (phaseEndsAt !== null && phaseEndsAt !== doc.phaseEndsAt) await planTick(ctx, doc, phase, phaseEndsAt);
 }
+
+const planTick = (ctx: MutationCtx, doc: Doc<"games">, phase: Phase, endsAt: number) =>
+  ctx.scheduler.runAt(endsAt + (phase === "question" ? engine.GRACE_MS : 0), internal.games.tick, { game: doc._id, endsAt });
 
 async function need(ctx: QueryCtx, pin: string) {
   const game = await findGame(ctx, pin);
@@ -217,9 +215,15 @@ export const shuffle = mutation({
 });
 
 export const extend = mutation({
-  args: { owner: v.string(), pin: v.string() },
-  handler: async (ctx, { owner, pin }) =>
-    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.extend(g, Date.now())),
+  args: { owner: v.string(), pin: v.string(), index: v.number() },
+  handler: async (ctx, { owner, pin, index }) => {
+    // Reads no players or answers, so it does not get in the way of a roomful answering.
+    const doc = await needHosted(ctx, pin, owner);
+    const { phase, phaseEndsAt } = engine.extend(toGame(doc, [], []), index, Date.now());
+    if (phaseEndsAt === null || phaseEndsAt === doc.phaseEndsAt) return;
+    await ctx.db.patch(doc._id, { phaseEndsAt });
+    await planTick(ctx, doc, phase, phaseEndsAt);
+  },
 });
 
 export const setAuto = mutation({

@@ -305,14 +305,15 @@ it("extra time holds back the clock that was already running", async () => {
   await next();
   await wait(4000);
   const { phaseEndsAt } = await game();
-  await t.mutation(api.games.extend, { owner, pin });
+  await t.mutation(api.games.extend, { owner, pin, index: 0 });
   expect((await game()).phaseEndsAt).toBe(phaseEndsAt! + 10_000);
   await wait(phaseEndsAt! - Date.now() + 1000);
   expect((await game()).phase).toBe("question");
   await wait(10_000);
   expect((await game()).phase).toBe("reveal");
-  await expect(t.mutation(api.games.extend, { owner, pin })).rejects.toThrow(/closed/);
-  await expect(t.mutation(api.games.extend, { owner: "x".repeat(48), pin })).rejects.toThrow();
+  const closed = await game();
+  await t.mutation(api.games.extend, { owner, pin, index: 0 });
+  expect(await game()).toEqual(closed);
 });
 
 it("stores and plays an order question and a word cloud", async () => {
