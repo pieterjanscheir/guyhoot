@@ -97,6 +97,17 @@ export type Standing = {
   me: boolean;
 };
 
+/** One line in the list of games a host has run. */
+export type GameSummary = {
+  pin: string;
+  title: string;
+  emoji: string;
+  phase: Phase;
+  createdAt: number;
+  players: number;
+  winners: string[];
+};
+
 export type TeamStanding = { team: number; score: number; players: number; rank: number };
 
 /** What a phone is allowed to know. Never contains answers before the reveal. */

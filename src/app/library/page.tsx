@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { OfferedLibrary, OtherDevice } from "@/components/OtherDevice";
-import { RunningGame } from "@/components/RunningGame";
+import { RecentGames, RunningGame } from "@/components/RecentGames";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes } from "@/lib/backend";
@@ -79,6 +79,7 @@ export default function Library() {
           );
         })}
       </ul>
+      <RecentGames />
       <OtherDevice />
     </main>
   );

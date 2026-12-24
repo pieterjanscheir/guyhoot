@@ -175,3 +175,14 @@ it("runs on autopilot without a host touching anything", async () => {
   for (let i = 0; i < total * 60 && (await game()).phase !== "finished"; i++) await wait(1000);
   expect(await game()).toMatchObject({ phase: "finished", index: total - 1, phaseEndsAt: null });
 });
+
+it("lists the host's own games, without the ones nobody joined", async () => {
+  const { t, pin } = await setup();
+  await t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  expect(await t.query(api.games.recent, { owner })).toMatchObject([{ pin, players: 2, phase: "lobby", winners: [] }]);
+  await t.mutation(api.games.end, { owner, pin });
+  const [game] = await t.query(api.games.recent, { owner });
+  expect(game).toMatchObject({ phase: "finished", winners: ["Ann", "Bo"] });
+  expect(JSON.stringify(game)).not.toContain(ann);
+  expect(await t.query(api.games.recent, { owner: "x".repeat(48) })).toEqual([]);
+});

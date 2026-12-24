@@ -5,7 +5,7 @@ import * as engine from "../engine";
 import { newId, newPin } from "../ids";
 import { CHANGED_ELSEWHERE } from "../quiz";
 import { sampleQuizzes } from "../samples";
-import type { Game, Look, PlayerView, Quiz } from "../types";
+import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
 
 const QUIZZES = "guyhoot:quizzes";
 const gameKey = (pin: string) => `guyhoot:game:${pin}`;
@@ -107,6 +107,24 @@ export function deleteQuiz(id: string): Promise<void> {
 
 export function useHostGame(pin: string): Game | null | undefined {
   return useStored<Game>(gameKey(pin));
+}
+
+export function useRecentGames(): GameSummary[] | undefined {
+  // A snapshot has to be a stable string, so summarise first and compare later.
+  const raw = useSyncExternalStore<string | undefined>(
+    subscribe,
+    () => {
+      const games = Object.keys(localStorage)
+        .filter((key) => key.startsWith(gameKey("")))
+        .map((key) => read<Game>(key)!)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, engine.RECENT_GAMES)
+        .map(engine.summary);
+      return JSON.stringify(games.filter((g) => g.players > 0));
+    },
+    () => undefined,
+  );
+  return useMemo(() => (raw === undefined ? undefined : JSON.parse(raw)), [raw]);
 }
 
 export async function createGame(quizId: string): Promise<string> {

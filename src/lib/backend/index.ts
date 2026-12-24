@@ -16,6 +16,7 @@ export const {
   saveQuiz,
   deleteQuiz,
   useHostGame,
+  useRecentGames,
   createGame,
   advanceGame,
   tickGame,

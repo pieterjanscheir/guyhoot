@@ -6,7 +6,7 @@ import { ConvexError } from "convex/values";
 import { useEffect, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { newId } from "../ids";
-import type { Game, Look, PlayerView, Quiz } from "../types";
+import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
 import { client } from "./client";
 
 /** Anything that is not a rule telling the user no. */
@@ -173,6 +173,11 @@ export function useHostGame(pin: string): Game | null | undefined {
   useSyncedClock();
   const owner = useOwner();
   return useQuery(api.games.host, owner ? { owner, pin } : "skip");
+}
+
+export function useRecentGames(): GameSummary[] | undefined {
+  const owner = useOwner();
+  return useQuery(api.games.recent, owner ? { owner } : "skip");
 }
 
 export const createGame = (quizId: string): Promise<string> =>

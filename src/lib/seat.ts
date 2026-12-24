@@ -6,7 +6,6 @@
  */
 const key = (pin: string) => `guyhoot:seat:${pin}`;
 const LAST = "guyhoot:last-seat";
-const HOSTING = "guyhoot:hosting";
 
 export const seatInTab = (pin: string) => sessionStorage.getItem(key(pin));
 
@@ -25,6 +24,3 @@ export function leaveSeat(pin: string) {
   sessionStorage.removeItem(key(pin));
   if (id && lastSeat(pin) === id) localStorage.removeItem(LAST);
 }
-
-export const hostedPin = () => localStorage.getItem(HOSTING);
-export const rememberHosting = (pin: string) => localStorage.setItem(HOSTING, pin);

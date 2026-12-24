@@ -5,6 +5,7 @@
 import type {
   Answer,
   Game,
+  GameSummary,
   Look,
   Phase,
   Player,
@@ -23,6 +24,7 @@ export const AUTO_STANDINGS_MS = 6000;
 export const GRACE_MS = 400;
 export const MAX_PLAYERS = 100;
 export const MAX_NAME = 16;
+export const RECENT_GAMES = 8;
 export const TEAM_CHOICES = [2, 3, 4];
 
 export const BASE_POINTS = 100;
@@ -552,6 +554,19 @@ export function awards(
       detail: `${brave.points} acorns from one Big Hoot`,
     });
   return list;
+}
+
+export function summary(game: Game): GameSummary {
+  const ranked = ranking(game);
+  return {
+    pin: game.pin,
+    title: game.quiz.title,
+    emoji: game.quiz.emoji,
+    phase: game.phase,
+    createdAt: game.createdAt,
+    players: ranked.length,
+    winners: game.phase === "finished" ? ranked.filter((r) => r.rank === 1).slice(0, 3).map((r) => r.player.name) : [],
+  };
 }
 
 /* ---------- validation ---------- */

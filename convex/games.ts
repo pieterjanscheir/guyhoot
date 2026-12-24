@@ -117,6 +117,22 @@ export const host = query({
   },
 });
 
+/** The host's latest games that anyone joined, newest first. */
+export const recent = query({
+  args: { owner: v.string() },
+  handler: async (ctx, { owner }) => {
+    const games = await ctx.db
+      .query("games")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .order("desc")
+      .take(engine.RECENT_GAMES);
+    const all = await Promise.all(
+      games.map(async (game) => engine.summary(toGame(game, await loadPlayers(ctx, game._id), []))),
+    );
+    return all.filter((g) => g.players > 0);
+  },
+});
+
 export const create = mutation({
   args: { owner: v.string(), quizId: v.string() },
   handler: async (ctx, { owner, quizId }) => {

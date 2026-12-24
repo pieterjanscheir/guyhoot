@@ -55,6 +55,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_pin", ["pin"])
+    .index("by_owner", ["owner", "createdAt"])
     .index("by_created", ["createdAt"]),
 
   players: defineTable({
