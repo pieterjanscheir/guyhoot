@@ -57,11 +57,18 @@ async function exclusive<T>(key: string, run: () => T): Promise<T> {
   return (await navigator.locks.request(key, async () => run())) as T;
 }
 
+const storedGames = () =>
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(gameKey("")))
+    .map((key) => read<Game>(key)!);
+
 function mutateGame(pin: string, change: (game: Game) => Game): Promise<void> {
   return exclusive(gameKey(pin), () => {
     const game = read<Game>(gameKey(pin));
     if (!game) throw new Error("No game with that PIN.");
-    const next = change(game);
+    let next = change(game);
+    if (next.phase === "finished" && game.phase !== "finished")
+      next = { ...next, nextPin: engine.preparedNext(game, storedGames(), Date.now()) };
     if (next !== game) write(gameKey(pin), next);
   });
 }
@@ -145,10 +152,7 @@ export async function createGame(quizId: string): Promise<string> {
 
 /** Points everyone who is waiting elsewhere to this game. */
 async function bringAlong(pin: string) {
-  const games = Object.keys(localStorage)
-    .filter((key) => key.startsWith(gameKey("")) && key !== gameKey(pin))
-    .map((key) => read<Game>(key)!)
-    .filter((g) => Object.keys(g.players).length > 0);
+  const games = storedGames().filter((g) => g.pin !== pin && Object.keys(g.players).length > 0);
   for (const game of engine.leftBehind(games, Date.now()))
     await mutateGame(game.pin, (g) => ({ ...g, nextPin: pin }));
 }

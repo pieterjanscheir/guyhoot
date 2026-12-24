@@ -51,6 +51,21 @@ const tests = {
     await bo.waitForURL(`**/play/${first}`);
   },
 
+  async "rounds prepared in advance"({ open, host, join }) {
+    const h = await open();
+    const first = await host(h, "Belgium, more or less");
+    const second = await host(h, "Winter night quiz");
+    await host(h, "Things developers argue about");
+    const ann = await join(first, "Ann");
+    assert.equal(await ann.getByRole("button", { name: "Join the next game" }).count(), 0);
+    await h.goto(`${URL}/host/${first}`);
+    await h.getByRole("button", { name: "Start", exact: true }).click();
+    await end(h);
+    await ann.getByRole("button", { name: "Join the next game" }).click();
+    await ann.waitForURL(`**/play/${second}`);
+    await ann.getByText("You’re in, Ann").waitFor();
+  },
+
   async "removing a player and closing the door"({ open, host, join }) {
     const h = await open();
     const pin = await host(h, "Belgium, more or less");

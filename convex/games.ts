@@ -76,7 +76,15 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
   const after = rule(() => step(before));
   if (after === before) return;
 
-  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin, closedAt } = after;
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, closedAt } = after;
+  let { nextPin } = after;
+  if (phase === "finished" && doc.phase !== "finished") {
+    const later = await ctx.db
+      .query("games")
+      .withIndex("by_owner", (q) => q.eq("owner", doc.owner).gt("createdAt", doc.createdAt))
+      .take(engine.RECENT_GAMES);
+    nextPin = engine.preparedNext(doc, later, Date.now());
+  }
   await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin, closedAt });
   for (const row of players) {
     const next = after.players[row.id];

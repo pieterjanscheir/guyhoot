@@ -71,6 +71,13 @@ export function leftBehind<G extends Pick<Game, "phase" | "index" | "phaseStarte
     : g.phase === "finished" && g.index >= 0 && now - g.phaseStartedAt < HOUR);
 }
 
+/** The round prepared to follow this game: the first lobby its host opened after it. */
+export function preparedNext(game: Pick<Game, "createdAt">, others: Pick<Game, "pin" | "phase" | "createdAt">[], now: number): string | undefined {
+  return others
+    .filter((g) => g.phase === "lobby" && g.createdAt > game.createdAt && now - g.createdAt < 6 * HOUR)
+    .sort((a, b) => a.createdAt - b.createdAt)[0]?.pin;
+}
+
 /** Whether pointing a phone to this game still makes sense. */
 export const canJoin = (game: Pick<Game, "phase"> | null | undefined): boolean => !!game && game.phase !== "finished";
 

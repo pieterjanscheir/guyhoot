@@ -252,3 +252,21 @@ it("reports a last question nobody answered, but not one that never opened", asy
   await t.mutation(api.games.end, { owner, pin });
   expect(hardQuestions(await game()).map((q) => q.id)).toEqual(["b1"]);
 });
+
+it("leads from one prepared round to the next", async () => {
+  const { t, pin, next } = await setup();
+  const create = async () => {
+    vi.advanceTimersByTime(1000);
+    return t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  };
+  const second = await create();
+  const third = await create();
+  await next();
+  await t.mutation(api.games.end, { owner, pin });
+  const nextOf = async (from: string) => (await t.query(api.games.play, { pin: from, playerId: ann }))!.nextPin;
+  expect(await nextOf(pin)).toBe(second);
+  await t.mutation(api.games.join, { pin: second, id: ann, name: "Ann", look });
+  await t.mutation(api.games.advance, { owner, pin: second, from: { phase: "lobby", index: -1 } });
+  await t.mutation(api.games.end, { owner, pin: second });
+  expect(await nextOf(second)).toBe(third);
+});
