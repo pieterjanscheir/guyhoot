@@ -6,7 +6,10 @@ import { spawnSync } from "node:child_process";
 
 const raw = process.env.CONVEX_DEPLOY_KEY ?? "";
 // Pasting often brings along spaces, quotes or the variable name.
-const key = raw.trim().replace(/^CONVEX_DEPLOY_KEY\s*=\s*/, "").replace(/^(["'])(.*)\1$/, "$2").trim();
+let key = raw.trim().replace(/^CONVEX_DEPLOY_KEY\s*=\s*/, "").replace(/^(["'])(.*)\1$/, "$2").trim();
+// "prod:..." looks like a web address, so an iPhone may paste it with | as %7C.
+if (!key.includes("|") && /%7C/i.test(key))
+  key = key.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 
 const run = (command, env = process.env) =>
   process.exit(spawnSync(command, { shell: true, stdio: "inherit", env }).status ?? 1);
