@@ -34,7 +34,7 @@ export default function Library() {
       <RunningGame />
       <div className="mt-10 mb-6 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-4xl font-extrabold tracking-tight">Your quizzes</h1>
-        <button className="btn" disabled={!quizzes} onClick={() => file.current?.click()}>Import</button>
+        <button className="btn" disabled={busy || !quizzes} onClick={() => file.current?.click()}>Import</button>
         <button className="btn btn-main" onClick={create} disabled={busy || !quizzes}>New quiz</button>
         <input
           ref={file} type="file" accept="application/json,.json" hidden aria-label="Import a quiz file"
@@ -74,9 +74,9 @@ export default function Library() {
                   onClick={() => run(async () => router.push(`/host/${await createGame(quiz.id)}`))}
                 >Host</button>
                 <Link className="btn" href={`/edit/${quiz.id}`}>Edit</Link>
-                <button className="btn btn-quiet" onClick={() => run(() => saveQuiz(duplicateQuiz(quiz)))}>Copy</button>
+                <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz)))}>Copy</button>
                 <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>Export</button>
-                <ConfirmButton className="btn-quiet" confirm="Really delete?" onConfirm={() => run(() => deleteQuiz(quiz.id))}>Delete</ConfirmButton>
+                <ConfirmButton className="btn-quiet" disabled={busy} confirm="Really delete?" onConfirm={() => run(() => deleteQuiz(quiz.id))}>Delete</ConfirmButton>
               </div>
             </li>
           );

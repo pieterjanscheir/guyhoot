@@ -115,6 +115,12 @@ describe("a seat", () => {
     leaveSeat("222222");
     expect(lastSeat("222222")).toBeNull();
   });
+  it("does not need room in the storage", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new Error("full"); } });
+    takeSeat("111111", "ann");
+    rememberMe({ name: "Ann", look });
+    expect(seatInTab("111111")).toBe("ann");
+  });
   it("remembers a name and owl", () => {
     expect(rememberedMe()).toBeNull();
     rememberMe({ name: "Ann", look });

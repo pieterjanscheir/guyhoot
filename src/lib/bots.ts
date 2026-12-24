@@ -8,9 +8,18 @@ import type { Game, Question } from "./types";
 
 const NAMES = ["Wilma", "Otis", "Pip", "Juniper", "Bram", "Saffi", "Moss", "Tuur", "Clove", "Hazel", "Nox", "Fien"];
 
+/** A name nobody has, compared the way `join` does. */
+export function freeName(taken: string[]): string {
+  const names = new Set(taken.map((n) => n.toLowerCase()));
+  const preset = NAMES.find((n) => !names.has(n.toLowerCase()));
+  if (preset) return preset;
+  let n = NAMES.length + 1;
+  while (names.has(`owl ${n}`)) n++;
+  return `Owl ${n}`;
+}
+
 export async function addBot(game: Game) {
-  const taken = new Set(Object.values(game.players).map((p) => p.name));
-  const name = NAMES.find((n) => !taken.has(n)) ?? `Owl ${Object.keys(game.players).length + 1}`;
+  const name = freeName(Object.values(game.players).map((p) => p.name));
   await joinGame(game.pin, { name, look: randomLook(), bot: true });
 }
 

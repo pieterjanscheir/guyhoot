@@ -140,6 +140,10 @@ describe("text from people", () => {
 
   it("can be pasted as questions without a crash, and what is accepted can be saved", () => {
     const line = fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("", "", "true", "false", "* a", "- b", "= c", "~ 12 km", "~ 1.000,5", "! 20 double", "> note", "```", "1. Q?", "2) R?"));
+    const block = fc.constantFrom("1. Q?\ntrue", "2. R?\ntrue", "3. S?\ntrue", "24. December?\ntrue", "T?\ntrue");
+    fc.assert(fc.property(fc.array(block, { maxLength: 9 }), (blocks) => {
+      expect(parseQuizText(blocks.join("\n\n"))).toMatchObject({ problems: [], questions: { length: blocks.length } });
+    }));
     fc.assert(fc.property(fc.array(line, { maxLength: 30 }), (lines) => {
       const { questions } = parseQuizText(lines.join("\n"));
       const quiz = { id: "q", title: "T", description: "", emoji: "x", updatedAt: 0, questions };

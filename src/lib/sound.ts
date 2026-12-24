@@ -10,7 +10,14 @@ const isMuted = () => localStorage.getItem(KEY) === "1";
 
 export function useMuted(): [boolean, () => void] {
   const muted = useSyncExternalStore(
-    (l) => (listeners.add(l), () => void listeners.delete(l)),
+    (l) => {
+      listeners.add(l);
+      window.addEventListener("storage", l); // Another tab changed it.
+      return () => {
+        listeners.delete(l);
+        window.removeEventListener("storage", l);
+      };
+    },
     isMuted,
     () => false,
   );

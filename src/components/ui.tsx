@@ -53,10 +53,11 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
 }
 
 /** Button that asks once more before doing something destructive. */
-export function ConfirmButton({ onConfirm, children, confirm, className = "" }: {
+export function ConfirmButton({ onConfirm, children, confirm, disabled, className = "" }: {
   onConfirm: () => void;
   children: React.ReactNode;
   confirm: string;
+  disabled?: boolean;
   className?: string;
 }) {
   const [asking, setAsking] = useState(false);
@@ -68,6 +69,7 @@ export function ConfirmButton({ onConfirm, children, confirm, className = "" }: 
   return (
     <button
       type="button"
+      disabled={disabled}
       className={`btn ${className} ${asking ? "!bg-bad !text-bark" : ""}`}
       onClick={() => {
         if (asking) onConfirm();

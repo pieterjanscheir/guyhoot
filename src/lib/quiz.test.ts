@@ -67,6 +67,10 @@ describe("a quiz file from someone else", () => {
     expect(file({ type: "estimate", target: "12" }).questions[0]!.target).toBeUndefined();
   });
 
+  it("counts a right answer that is listed twice once", () => {
+    expect(file({ options: [{ id: "a", text: "x" }, { id: "b", text: "y" }], correct: ["a", "a"] }).questions[0]!.correct).toHaveLength(1);
+  });
+
   it("refuses anything that is not a quiz", () => {
     for (const bad of ["", "null", "[]", "3", "{}", '{"title":1,"questions":[]}', '{"title":"x","questions":{}}', '{"title":"x","questions":[null]}'])
       expect(() => parseQuizFile(bad), bad).toThrow("That file is not a Guyhoot quiz.");

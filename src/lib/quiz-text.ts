@@ -75,7 +75,7 @@ export function parseQuizText(source: string): ParsedText {
   const isList = listed.filter(Boolean).length * 2 > blocks.length;
   blocks.forEach((lines, i) => {
     const n = numbers[i]!;
-    if (n === 1 || (isList && (numbers.slice(0, i).includes(n - 1) || numbers.slice(i + 1).includes(n + 1)))) lines[0] = lines[0]!.slice(listed[i]![0].length);
+    if (listed[i] && (n === 1 || (isList && (numbers.slice(0, i).includes(n - 1) || numbers.slice(i + 1).includes(n + 1))))) lines[0] = lines[0]!.slice(listed[i]![0].length);
     const name = `Question ${i + 1} (${lines[0]!.slice(0, 40)})`;
     const result = parseBlock(lines, (note) => notes.push(`${name}: ${note}`));
     if (typeof result === "string") problems.push(`${name}: ${result}`);
@@ -154,7 +154,7 @@ const NUMBER = new RegExp(
     "(?:([1-9]\\d{0,2}(?:([ \\u00a0\\u202f'.,])\\d{3})(?:\\3\\d{3})*)|(\\d+))" +
     "(?:[.,](\\d+))?" +
     // A unit never looks like more number, so ranges, dates and "1e6" are refused.
-    "(?:\\s*((?!e[-+]?\\d)[\\p{L}%\u2030\u00b0\u20ac$\u00a3\u00b5].*))?$",
+    "(?:\\s*((?![eE][-+]?\\d)[\\p{L}%\u2030\u00b0\u20ac$\u00a3\u00b5].*))?$",
   "u",
 );
 

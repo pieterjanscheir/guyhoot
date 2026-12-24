@@ -9,6 +9,15 @@ import type { Look } from "./types";
 const key = (pin: string) => `guyhoot:seat:${pin}`;
 const LAST = "guyhoot:last-seat";
 
+/** Remembering is a bonus: a full storage must not keep anyone out of a game. */
+function remember(storage: Storage, name: string, value: string) {
+  try {
+    storage.setItem(name, value);
+  } catch {
+    /* Then a refresh asks for a name again. */
+  }
+}
+
 export const seatInTab = (pin: string) => sessionStorage.getItem(key(pin));
 
 export function lastSeat(pin: string): string | null {
@@ -17,8 +26,8 @@ export function lastSeat(pin: string): string | null {
 }
 
 export function takeSeat(pin: string, id: string) {
-  sessionStorage.setItem(key(pin), id);
-  localStorage.setItem(LAST, `${pin}:${id}`);
+  remember(sessionStorage, key(pin), id);
+  remember(localStorage, LAST, `${pin}:${id}`);
 }
 
 export function leaveSeat(pin: string) {
@@ -31,7 +40,7 @@ const ME = "guyhoot:me";
 type Me = { name: string; look: Look };
 
 /** Name and owl for next time. They stay on this device. */
-export const rememberMe = (me: Me) => localStorage.setItem(ME, JSON.stringify(me));
+export const rememberMe = (me: Me) => remember(localStorage, ME, JSON.stringify(me));
 
 export function rememberedMe(): Me | null {
   const raw = localStorage.getItem(ME);

@@ -5,6 +5,5 @@ export function newId(): string {
 }
 
 export function newPin(): string {
-  const n = crypto.getRandomValues(new Uint32Array(1))[0]!;
-  return String(100000 + (n % 900000));
+  return String(100000 + Math.floor(Math.random() * 900000));
 }

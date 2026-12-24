@@ -27,7 +27,11 @@ function release(command, env) {
 }
 
 if (!key) {
-  console.warn("No CONVEX_DEPLOY_KEY: building with browser storage only, so phones cannot join.");
+  console.warn(
+    process.env.NEXT_PUBLIC_CONVEX_URL
+      ? "No CONVEX_DEPLOY_KEY: the Convex functions stay as they are."
+      : "No CONVEX_DEPLOY_KEY: building with browser storage only, so phones cannot join.",
+  );
   release("npm run build", withoutKey);
 }
 

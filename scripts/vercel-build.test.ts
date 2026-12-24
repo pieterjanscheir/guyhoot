@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const SECRET = "eyJzZWNyZXQiOiJ0ZXN0In0";
 let bin: string;
@@ -67,6 +67,12 @@ it("refuses other values, says why, and never shows them", () => {
     expect(output).toContain(why);
     expect(output).not.toContain(SECRET);
   }
+});
+
+it("does not say phones cannot join when an address is set", () => {
+  vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://happy-owl-1.convex.cloud");
+  expect(build(undefined).output).not.toContain("phones cannot join");
+  vi.unstubAllEnvs();
 });
 
 it("builds for one browser when there is no key", () => {

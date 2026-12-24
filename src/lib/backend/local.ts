@@ -54,7 +54,16 @@ function useStored<T>(key: string): T | null | undefined {
 async function exclusive<T>(key: string, run: () => T): Promise<T> {
   // Web Locks need a secure context; without them we are single-tab anyway.
   if (!navigator.locks) return run();
-  return (await navigator.locks.request(key, async () => run())) as T;
+  // Firefox reports an error thrown inside the lock as unhandled, so carry it out by hand.
+  const done = await navigator.locks.request(key, async () => {
+    try {
+      return { value: run() };
+    } catch (error) {
+      return { error };
+    }
+  });
+  if ("error" in done) throw done.error;
+  return done.value;
 }
 
 const storedGames = () =>
@@ -124,10 +133,11 @@ export function useRecentGames(): GameSummary[] | undefined {
       const games = Object.keys(localStorage)
         .filter((key) => key.startsWith(gameKey("")))
         .map((key) => read<Game>(key)!)
+        .filter((g) => Object.keys(g.players).length > 0)
         .sort((a, b) => b.createdAt - a.createdAt)
         .slice(0, engine.RECENT_GAMES)
         .map(engine.summary);
-      return JSON.stringify(games.filter((g) => g.players > 0));
+      return JSON.stringify(games);
     },
     () => undefined,
   );

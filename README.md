@@ -68,7 +68,7 @@ On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dash
 
 ## Checks
 
-- **On every push** GitHub Actions runs `npm run check` on two Node versions, `npm run e2e` in Chromium, Firefox and WebKit (Safari's engine), an audit of the packages that ship, and CodeQL. A failed browser test keeps its report for a week.
+- **On every pull request and on `master`** GitHub Actions runs `npm run check` on two Node versions, `npm run e2e` in Chromium, Firefox and WebKit (Safari's engine), an audit of the packages that ship, and CodeQL. A failed browser test keeps its report for a week.
 - **Before every deployment** `scripts/vercel-build.mjs` runs `npm run check`. If it fails, neither the site nor the Convex functions change.
 - **After every production deployment** a browser opens the real site and asks Convex for a PIN that cannot exist. It stores nothing.
 - `src/lib/engine.property.test.ts` plays hundreds of random games. If one fails, it prints the shortest series of steps that goes wrong.

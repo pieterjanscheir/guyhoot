@@ -131,9 +131,7 @@ export function parseQuizFile(json: string): Quiz {
       seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
       double: q.double === true && q.type !== "poll",
       options: q.type === "text" || q.type === "estimate" ? [] : options,
-      correct: (Array.isArray(q.correct) ? q.correct : [])
-        .map((c: unknown) => ids.get(String(c)))
-        .filter(Boolean),
+      correct: [...new Set<string>((Array.isArray(q.correct) ? q.correct : []).map((c: unknown) => ids.get(String(c))).filter(Boolean))],
       accepted: (Array.isArray(q.accepted) ? q.accepted : [])
         .slice(0, 10)
         .map((a: unknown) => str(a, 80)),

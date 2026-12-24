@@ -9,7 +9,8 @@ const STILL_GOING_MS = 6 * 60 * 60 * 1000;
 
 /** A way back for a host who closed the game tab. */
 export function RunningGame() {
-  const game = useRecentGames()?.find((g) => g.phase !== "finished" && Date.now() - g.createdAt < STILL_GOING_MS);
+  const open = useRecentGames()?.filter((g) => g.phase !== "finished" && Date.now() - g.createdAt < STILL_GOING_MS) ?? [];
+  const game = open.find((g) => g.phase !== "lobby") ?? open[0];
   if (!game) return null;
   return (
     <section className="card mt-8 flex flex-wrap items-center gap-4 border-2 border-amber" aria-label="Running game">

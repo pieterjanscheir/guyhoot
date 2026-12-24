@@ -98,6 +98,7 @@ function Editor({ initial }: { initial: Quiz }) {
   const active = quiz.questions[at];
 
   const setQuestions = (questions: Question[]) => change({ ...quiz, questions });
+  const full = quiz.questions.length >= MAX_QUESTIONS;
   const insert = (q: Question, position: number) => {
     setQuestions(quiz.questions.toSpliced(position, 0, q));
     setActiveId(q.id);
@@ -163,7 +164,7 @@ function Editor({ initial }: { initial: Quiz }) {
               </li>
             ))}
           </ol>
-          <button className="btn mt-3 w-full" onClick={() => insert(newQuestion(), at + 1)}>Add question</button>
+          <button className="btn mt-3 w-full" disabled={full} onClick={() => insert(newQuestion(), at + 1)}>{full ? `Full: ${MAX_QUESTIONS} questions` : "Add question"}</button>
           <PasteQuestions room={MAX_QUESTIONS - written.length} onAdd={paste} />
         </nav>
 
@@ -171,7 +172,7 @@ function Editor({ initial }: { initial: Quiz }) {
           {removed && (
             <div role="status" className="mb-4 flex items-center gap-3 rounded-xl bg-moss px-4 py-2">
               <span className="min-w-0 flex-1 truncate">Deleted: {removed.question.prompt || "empty question"}</span>
-              <button className="btn btn-main" onClick={undo}>Undo</button>
+              <button className="btn btn-main" disabled={full} onClick={undo}>Undo</button>
               <button className="btn btn-quiet" aria-label="Hide this message" onClick={() => setRemoved(null)}>✕</button>
             </div>
           )}
@@ -186,7 +187,7 @@ function Editor({ initial }: { initial: Quiz }) {
                 <div className="flex flex-wrap gap-2">
                   <button className="btn btn-quiet" disabled={at === 0} onClick={() => move(-1)}>Move up</button>
                   <button className="btn btn-quiet" disabled={at === quiz.questions.length - 1} onClick={() => move(1)}>Move down</button>
-                  <button className="btn btn-quiet" onClick={() => insert(duplicateQuestion(active), at + 1)}>Copy</button>
+                  <button className="btn btn-quiet" disabled={full} onClick={() => insert(duplicateQuestion(active), at + 1)}>Copy</button>
                   <button className="btn btn-quiet" onClick={remove}>Delete</button>
                 </div>
               }

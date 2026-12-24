@@ -1,7 +1,7 @@
 name: Security
 on:
   push:
-    branches-ignore: ["dependabot/**"]
+    branches: [master]
   pull_request:
   schedule:
     - cron: "23 4 * * 1"

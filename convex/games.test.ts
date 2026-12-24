@@ -282,3 +282,19 @@ it("leads from one prepared round to the next", async () => {
   await t.mutation(api.games.end, { owner, pin: third });
   expect(await nextOf(third)).toBe(running);
 });
+
+it("still finds the room after a long list of empty lobbies", async () => {
+  const { t, pin, next } = await setup();
+  await next();
+  const create = () => t.mutation(api.games.create, { owner, quizId: "sample-belgium" });
+  let last = "";
+  for (let i = 0; i < 12; i++) {
+    vi.advanceTimersByTime(1000);
+    last = await create();
+  }
+  expect((await t.query(api.games.recent, { owner })).map((g) => g.pin)).toEqual([pin]);
+  await t.mutation(api.games.end, { owner, pin });
+  vi.advanceTimersByTime(1000);
+  last = await create();
+  expect((await t.query(api.games.play, { pin, playerId: ann }))!.nextPin).toBe(last);
+});

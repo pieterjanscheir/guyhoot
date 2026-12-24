@@ -62,7 +62,7 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
             }}
           />
         </label>
-        {q.image && <button className="btn btn-quiet" onClick={() => set({ image: undefined })}>Remove picture</button>}
+        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined })}>Remove picture</button>}
         <ErrorText>{error}</ErrorText>
       </div>
 

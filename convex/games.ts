@@ -12,6 +12,8 @@ import { findQuiz } from "./quizzes";
 import { look } from "./schema";
 
 const DAY = 24 * 60 * 60 * 1000;
+/** How many of a host's games to look at for players to bring along. More than anyone plays in an evening. */
+const NEARBY_GAMES = 20;
 
 /* ---------- loading ---------- */
 
@@ -82,7 +84,7 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
     const later = await ctx.db
       .query("games")
       .withIndex("by_owner", (q) => q.eq("owner", doc.owner).gt("createdAt", doc.createdAt))
-      .take(engine.RECENT_GAMES);
+      .take(NEARBY_GAMES);
     nextPin = engine.preparedNext(doc, later, Date.now());
   }
   await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin, closedAt });
@@ -120,7 +122,7 @@ async function bringAlong(ctx: MutationCtx, owner: string, pin: string) {
     .query("games")
     .withIndex("by_owner", (q) => q.eq("owner", owner))
     .order("desc")
-    .take(engine.RECENT_GAMES);
+    .take(NEARBY_GAMES);
   for (const game of engine.leftBehind(latest, Date.now())) {
     if (game.pin === pin) continue;
     const anyone = await ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game._id)).first();
@@ -143,15 +145,15 @@ export const host = query({
 export const recent = query({
   args: { owner: v.string() },
   handler: async (ctx, { owner }) => {
-    const games = await ctx.db
-      .query("games")
-      .withIndex("by_owner", (q) => q.eq("owner", owner))
-      .order("desc")
-      .take(engine.RECENT_GAMES);
-    const all = await Promise.all(
-      games.map(async (game) => engine.summary(toGame(game, await loadPlayers(ctx, game._id), []))),
-    );
-    return all.filter((g) => g.players > 0);
+    const found = [];
+    let seen = 0;
+    // One by one, so it reads no further than needed. Lobbies nobody joined do not count.
+    for await (const game of ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc")) {
+      const players = await loadPlayers(ctx, game._id);
+      if (players.length) found.push(engine.summary(toGame(game, players, [])));
+      if (found.length === engine.RECENT_GAMES || ++seen === 3 * NEARBY_GAMES) break;
+    }
+    return found;
   },
 });
 

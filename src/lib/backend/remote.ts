@@ -36,8 +36,10 @@ let current: string | null = null;
 function ownerKey(): string {
   current ??= localStorage.getItem(OWNER);
   if (!current) {
-    current = newId() + newId();
-    localStorage.setItem(OWNER, current);
+    // Store it first: a key that only lives in memory loses the library at the next reload.
+    const fresh = newId() + newId();
+    localStorage.setItem(OWNER, fresh);
+    current = fresh;
   }
   return current;
 }
@@ -128,7 +130,18 @@ export function useQuizzes(): Quiz[] | undefined {
   const quizzes = useQuery(api.quizzes.list, owner ? { owner } : "skip");
   // null: this browser is new here, so give it the sample quizzes.
   useEffect(() => {
-    if (owner && quizzes === null) void mutate(api.quizzes.seed, { owner }).catch(() => {});
+    if (!owner || quizzes !== null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const seed = () =>
+      void mutate(api.quizzes.seed, { owner }).catch(() => {
+        if (!stopped) timer = setTimeout(seed, 5000);
+      });
+    seed();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [owner, quizzes]);
   return quizzes ?? undefined;
 }

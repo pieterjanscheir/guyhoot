@@ -8,7 +8,7 @@ import type { Question } from "@/lib/types";
 export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (questions: Question[]) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   const { questions, problems, notes } = parseQuizText(text);
 
   const messages = [
@@ -45,13 +45,19 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
             </ul>
           )}
         </div>
+        {copied === false && (
+          <label className="mt-4 block">
+            <span className="mb-1 block font-semibold">Copy these instructions by hand</span>
+            <textarea className="field h-32 font-mono text-base" readOnly value={AI_INSTRUCTIONS} onFocus={(e) => e.target.select()} />
+          </label>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           <button className="btn btn-main" disabled={questions.length === 0 || questions.length > room} onClick={add}>
             {questions.length === 0 ? "Add questions" : `Add ${questions.length} ${questions.length === 1 ? "question" : "questions"}`}
           </button>
           <button
             className="btn"
-            onClick={async () => { if (await copyText(AI_INSTRUCTIONS)) setCopied(true); else setText(AI_INSTRUCTIONS); }}
+            onClick={async () => setCopied(await copyText(AI_INSTRUCTIONS))}
           >{copied ? "Copied, paste it into your assistant" : "Copy instructions for an AI"}</button>
           <button className="btn btn-quiet ml-auto" onClick={() => dialog.current?.close()}>Cancel</button>
         </div>

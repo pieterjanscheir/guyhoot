@@ -37,6 +37,11 @@ test("reads numbers in Belgian and English notation", () => {
   expect(target("-40 °C")).toBe(-40);
 });
 
+test("reads a list where only some questions are numbered", () => {
+  const { questions } = parseQuizText("1. A?\ntrue\n\n2. B?\ntrue\n\n3. C?\ntrue\n\nD?\ntrue\n\nE?\ntrue");
+  expect(questions.map((q) => q.prompt)).toEqual(["A?", "B?", "C?", "D?", "E?"]);
+});
+
 test("only strips numbers that count up", () => {
   const prompts = parseQuizText("1. One?\ntrue\n\n24. December is a holiday.\ntrue\n\n2. Two?\ntrue").questions.map((q) => q.prompt);
   expect(prompts).toEqual(["One?", "24. December is a holiday.", "Two?"]);
@@ -47,7 +52,7 @@ test("only strips numbers that count up", () => {
 });
 
 test("refuses what is not one number, and says how doubtful ones are read", () => {
-  for (const bad of ["10-20 km", "1969-07-20", "1e6", "12 5 km", "5'11", "1.2.3", "about 5", "3 to 5 km"])
+  for (const bad of ["10-20 km", "1969-07-20", "1e6", "1E6", "12 5 km", "5'11", "1.2.3", "about 5", "3 to 5 km"])
     expect(parseQuizText(`Q?\n~ ${bad}`).problems, bad).toHaveLength(1);
   expect(parseQuizText("Q?\n~ 8.849 km").notes).toEqual(['Question 1 (Q?): "8.849 km" is read as 8849 km.']);
   expect(parseQuizText("Q?\n~ 12.5 km\n\nR?\n~ 1.000.000\n\nS?\n~ 384400 km").notes).toEqual([]);
