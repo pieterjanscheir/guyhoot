@@ -1,7 +1,7 @@
 "use client";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
-import { libraryLink, offeredLibrary, openLibrary, previousLibrary } from "@/lib/backend";
+import { libraryLink, offeredLibrary, openLibrary, previousLibraries } from "@/lib/backend";
 import { copyText } from "@/lib/copy";
 
 /** Shown after opening a private library link in a browser that has its own library. */
@@ -33,10 +33,10 @@ export function OfferedLibrary() {
 export function OtherDevice() {
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [previous, setPrevious] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<string[]>([]);
   useEffect(() => {
     setLink(libraryLink());
-    setPrevious(previousLibrary());
+    setPrevious(previousLibraries());
   }, []);
   if (!link) return null;
   return (
@@ -53,11 +53,15 @@ export function OtherDevice() {
           >{copied ? "Copied" : "Copy private link"}</button>
         </div>
       </div>
-      {previous && (
-        <p className="mt-5 flex flex-wrap items-center gap-3 border-t border-moss pt-4">
-          This browser had another library before.
-          <button className="btn" onClick={() => openLibrary(previous)}>Switch back to it</button>
-        </p>
+      {previous.length > 0 && (
+        <div className="mt-5 border-t border-moss pt-4">
+          <p className="mb-2">This browser had {previous.length === 1 ? "another library" : "other libraries"} before.</p>
+          <div className="flex flex-wrap gap-2">
+            {previous.map((key, i) => (
+              <button key={key} className="btn" onClick={() => openLibrary(key)}>{previous.length === 1 ? "Switch back to it" : `Switch back to number ${i + 1}`}</button>
+            ))}
+          </div>
+        </div>
       )}
     </details>
   );

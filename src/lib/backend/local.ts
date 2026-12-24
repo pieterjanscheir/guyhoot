@@ -86,11 +86,11 @@ export function useQuiz(id: string): Quiz | null | undefined {
   return all && (all.find((q) => q.id === id) ?? null);
 }
 
-export function saveQuiz(quiz: Quiz): Promise<number> {
+export function saveQuiz(quiz: Quiz, base?: number): Promise<number> {
   return exclusive(QUIZZES, () => {
     const all = loadQuizzes();
     const existing = all.find((q) => q.id === quiz.id);
-    if (existing && existing.updatedAt > quiz.updatedAt) throw new Error(CHANGED_ELSEWHERE);
+    if (existing && base !== undefined && existing.updatedAt > base) throw new Error(CHANGED_ELSEWHERE);
     const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
     write(QUIZZES, [...all.filter((q) => q.id !== quiz.id), { ...quiz, updatedAt }]);
     return updatedAt;
@@ -205,5 +205,5 @@ export const serverNow = () => Date.now();
 /** Browser storage cannot be shared, so there is no link to give. */
 export const libraryLink = (): string | null => null;
 export const offeredLibrary = (): string | null => null;
-export const previousLibrary = (): string | null => null;
+export const previousLibraries = (): string[] => [];
 export function openLibrary(_key: string) {}

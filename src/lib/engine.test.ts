@@ -158,6 +158,12 @@ describe("teams", () => {
       { team: 1, players: 3, score: 100, rank: 2 },
     ]);
   });
+  it("names the winning team in the summary, not its best player", () => {
+    let g = open(e.setTeams(start("Ann", "Bo", "Cy", "Di"), 2));
+    for (const [id, c, big] of [["Ann", "a", true], ["Cy", "b", false], ["Bo", "a", false], ["Di", "a", true]] as const)
+      g = say(g, id, 10000, [c], big);
+    expect(e.summary(e.endGame(g, 11000))).toMatchObject({ winners: [], winningTeams: [1], players: 4 });
+  });
   it("can be switched off and ignores empty teams", () => {
     const g = e.setTeams(start("Ann"), 4);
     expect(e.teamRanking(g)).toHaveLength(1);

@@ -69,7 +69,14 @@ export function parseQuizText(source: string): ParsedText {
   const questions: Question[] = [];
   const problems: string[] = [];
   const notes: string[] = [];
+  // Lists are often numbered "1. 2. 3."; "24. December" is not part of such a list.
+  let number = 1;
   blocks.forEach((lines, i) => {
+    const listed = /^(\d{1,3})[.)]\s+(?=\S)/.exec(lines[0]!);
+    if (listed && Number(listed[1]) === number) {
+      number++;
+      lines[0] = lines[0]!.slice(listed[0].length);
+    }
     const name = `Question ${i + 1} (${lines[0]!.slice(0, 40)})`;
     const result = parseBlock(lines, (note) => notes.push(`${name}: ${note}`));
     if (typeof result === "string") problems.push(`${name}: ${result}`);
@@ -79,8 +86,7 @@ export function parseQuizText(source: string): ParsedText {
 }
 
 function parseBlock([first, ...rest]: string[], remark: (note: string) => void): Question | string {
-  // Lists copied from elsewhere are often numbered. A year ("1969. ...") is not a list number.
-  const prompt = first!.replace(/^\d{1,2}[.)]\s+/, "");
+  const prompt = first!;
   if (prompt.length > 240) return "is longer than 240 characters.";
   if (/^[*\-=~>!]\s/.test(prompt)) return "starts without a question.";
   const options: { text: string; right: boolean }[] = [];
@@ -101,7 +107,10 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
       if (truth !== undefined) return "says true or false twice.";
       truth = line.toLowerCase() === "true";
     } else if (mark === "=") accepted.push(text!);
-    else if (mark === ">") note = text;
+    else if (mark === ">") {
+      if (note) return "has two facts.";
+      note = text;
+    }
     else if (mark === "~") {
       if (estimate) return "has two numbers.";
       const parsed = parseAmount(text!);
@@ -153,7 +162,7 @@ const NUMBER = new RegExp(
 /** "12 500,5 km" and "12,500.5 km" both read as 12500.5. */
 function parseAmount(text: string): { target: number; unit?: string; unsure: boolean } | undefined {
   const [match, sign, grouped, mark, plain, decimals, unit] = NUMBER.exec(text) ?? [];
-  if (match === undefined) return;
+  if (match === undefined || /\s\d/.test(unit ?? "")) return;
   const whole = plain ?? grouped!.replace(/\D/g, "");
   return {
     target: Number(`${sign}${whole}${decimals ? `.${decimals}` : ""}`),

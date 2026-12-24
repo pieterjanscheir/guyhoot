@@ -43,7 +43,7 @@ function Editor({ initial }: { initial: Quiz }) {
         while (dirty.current) {
           dirty.current = false;
           try {
-            version.current = await saveQuiz({ ...latest.current, updatedAt: version.current });
+            version.current = await saveQuiz(latest.current, version.current);
           } catch (e) {
             dirty.current = true;
             throw e;

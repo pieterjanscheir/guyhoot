@@ -53,15 +53,19 @@ export const seed = mutation({
 });
 
 export const save = mutation({
-  args: { owner: v.string(), quiz: v.object(quizFields) },
-  handler: async (ctx, { owner, quiz }) => {
+  args: {
+    owner: v.string(),
+    quiz: v.object(quizFields),
+    /** The `updatedAt` this edit started from. Without it the last save wins. */
+    base: v.optional(v.number()),
+  },
+  handler: async (ctx, { owner, quiz, base }) => {
     if (!(await findOwner(ctx, owner))) throw new ConvexError("Open your quizzes first.");
     if (quiz.questions.length > 100) throw new ConvexError("A quiz can have 100 questions at most.");
     if (quiz.questions.some((q) => q.image && !q.image.startsWith("https://")))
       throw new ConvexError("That picture was not uploaded properly.");
     const existing = await findQuiz(ctx, owner, quiz.id);
-    // The version this edit started from must still be the newest one.
-    if (existing && existing.updatedAt > quiz.updatedAt) throw new ConvexError(CHANGED_ELSEWHERE);
+    if (existing && base !== undefined && existing.updatedAt > base) throw new ConvexError(CHANGED_ELSEWHERE);
     const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
     const doc = { owner, ...quiz, updatedAt };
     if (existing) {

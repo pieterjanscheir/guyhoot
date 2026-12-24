@@ -161,10 +161,12 @@ it("refuses to overwrite a quiz that changed on another device", async () => {
   const { t } = await setup();
   const id = "sample-web";
   const quiz = (await t.query(api.quizzes.get, { owner, id }))!;
-  const updatedAt = await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Phone" } });
-  await expect(t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop" } })).rejects.toThrow(/another device/);
-  await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop, later", updatedAt } });
+  const updatedAt = await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Phone" }, base: quiz.updatedAt });
+  await expect(t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop" }, base: quiz.updatedAt })).rejects.toThrow(/another device/);
+  await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop, later" }, base: updatedAt });
   expect((await t.query(api.quizzes.get, { owner, id }))!.title).toBe("Laptop, later");
+  // Tabs opened before versions existed keep saving.
+  await t.mutation(api.quizzes.save, { owner, quiz });
 });
 
 it("runs on autopilot without a host touching anything", async () => {

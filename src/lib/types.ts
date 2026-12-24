@@ -105,7 +105,9 @@ export type GameSummary = {
   phase: Phase;
   createdAt: number;
   players: number;
+  /** Everyone in first place; empty until the end and for team games. */
   winners: string[];
+  winningTeams: number[];
 };
 
 export type TeamStanding = { team: number; score: number; players: number; rank: number };

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRecentGames } from "@/lib/backend";
+import { TOKENS } from "./Token";
 import type { GameSummary } from "@/lib/types";
 
 /** Nobody returns to a game that was abandoned yesterday. */
@@ -32,7 +33,7 @@ export function RecentGames() {
           <li key={game.pin}>
             <Link href={`/host/${game.pin}`} className="flex flex-wrap items-baseline gap-x-4 rounded-xl bg-pine px-4 py-3 hover:bg-moss">
               <span className="font-bold break-words">{game.emoji} {game.title}</span>
-              <span className="text-mist">{owls(game)}, won by {game.winners.join(" & ")}</span>
+              <span className="text-mist">{owls(game)}, won by {winners(game)}</span>
               <time className="text-mist sm:ml-auto" dateTime={new Date(game.createdAt).toISOString()}>
                 {new Date(game.createdAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
               </time>
@@ -42,6 +43,12 @@ export function RecentGames() {
       </ul>
     </section>
   );
+}
+
+/** A big tie would fill the line, so name a few and count the rest. */
+function winners(game: GameSummary): string {
+  const all = game.winningTeams.length ? game.winningTeams.map((t) => `Team ${TOKENS[t]!.name}`) : game.winners;
+  return all.length > 3 ? `${all.slice(0, 2).join(", ")} and ${all.length - 2} others` : all.join(" & ");
 }
 
 const owls = (game: GameSummary) => `${game.players} ${game.players === 1 ? "owl" : "owls"}`;

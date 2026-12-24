@@ -557,6 +557,7 @@ export function awards(
 }
 
 export function summary(game: Game): GameSummary {
+  const over = game.phase === "finished";
   const ranked = ranking(game);
   return {
     pin: game.pin,
@@ -565,7 +566,8 @@ export function summary(game: Game): GameSummary {
     phase: game.phase,
     createdAt: game.createdAt,
     players: ranked.length,
-    winners: game.phase === "finished" ? ranked.filter((r) => r.rank === 1).slice(0, 3).map((r) => r.player.name) : [],
+    winners: over && !game.teams ? ranked.filter((r) => r.rank === 1).map((r) => r.player.name) : [],
+    winningTeams: over ? teamRanking(game).filter((t) => t.rank === 1).map((t) => t.team) : [],
   };
 }
 

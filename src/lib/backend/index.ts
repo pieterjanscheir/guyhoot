@@ -33,6 +33,6 @@ export const {
   serverNow,
   libraryLink,
   offeredLibrary,
-  previousLibrary,
+  previousLibraries,
   openLibrary,
 } = backend;

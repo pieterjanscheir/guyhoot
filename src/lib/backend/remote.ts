@@ -30,19 +30,22 @@ async function mutate<M extends FunctionReference<"mutation">>(
 /** There are no accounts: a secret kept in this browser owns its quizzes and games. */
 const OWNER = "guyhoot:owner";
 
+let current: string | null = null;
+
+/** Read once per tab: another tab switching library must not redirect what this one saves. */
 function ownerKey(): string {
-  let key = localStorage.getItem(OWNER);
-  if (!key) {
-    key = newId() + newId();
-    localStorage.setItem(OWNER, key);
+  current ??= localStorage.getItem(OWNER);
+  if (!current) {
+    current = newId() + newId();
+    localStorage.setItem(OWNER, current);
   }
-  return key;
+  return current;
 }
 
 /** A private link that opens this library elsewhere. The key sits after the #, so it never reaches a server log. */
 export const libraryLink = (): string | null => `${location.origin}/library#key=${ownerKey()}`;
 
-const PREVIOUS = "guyhoot:previous-owner";
+const PREVIOUS = "guyhoot:previous-owners";
 
 /**
  * The key in the address bar, if it belongs to another library than the one in
@@ -51,15 +54,20 @@ const PREVIOUS = "guyhoot:previous-owner";
 export function offeredLibrary(): string | null {
   const key = /^#key=([0-9a-f]{48})$/.exec(location.hash)?.[1];
   if (!key) return null;
-  history.replaceState(null, "", location.pathname);
-  return key !== localStorage.getItem(OWNER) ? key : null;
+  // Next keeps its own state there; without it the Back button breaks.
+  history.replaceState(history.state, "", location.pathname);
+  return key !== ownerKey() ? key : null;
 }
 
-/** The library this browser had before the last switch. */
-export const previousLibrary = (): string | null => localStorage.getItem(PREVIOUS);
+/** Every other library this browser has had, latest first. There are no accounts, so losing a key loses its quizzes. */
+export function previousLibraries(): string[] {
+  const single = localStorage.getItem("guyhoot:previous-owner"); // How the first version stored it.
+  const stored: string[] = JSON.parse(localStorage.getItem(PREVIOUS) ?? "[]");
+  return [...new Set([...stored, ...(single ? [single] : [])])].filter((key) => key !== ownerKey());
+}
 
 export function openLibrary(key: string) {
-  localStorage.setItem(PREVIOUS, ownerKey());
+  localStorage.setItem(PREVIOUS, JSON.stringify([ownerKey(), ...previousLibraries()]));
   localStorage.setItem(OWNER, key);
   location.replace("/library");
 }
@@ -153,14 +161,17 @@ function upload(dataUrl: string): Promise<string> {
   return pending;
 }
 
-/** Resolves to the new `updatedAt`, which the next save has to build on. */
-export async function saveQuiz(quiz: Quiz): Promise<number> {
+/**
+ * `base` is the version the edit started from; a newer one on the server refuses the save.
+ * Resolves to the new version.
+ */
+export async function saveQuiz(quiz: Quiz, base?: number): Promise<number> {
   const questions = await Promise.all(
     quiz.questions.map(async (q) =>
       q.image?.startsWith("data:") ? { ...q, image: await upload(q.image) } : q,
     ),
   );
-  return mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions } });
+  return mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions }, base });
 }
 
 export async function deleteQuiz(id: string): Promise<void> {
