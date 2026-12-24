@@ -76,8 +76,8 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
   const after = rule(() => step(before));
   if (after === before) return;
 
-  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams } = after;
-  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams });
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto } = after;
+  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto });
   for (const row of players) {
     const next = after.players[row.id];
     if (next && next !== before.players[row.id]) await ctx.db.patch(row._id, next);
@@ -162,6 +162,12 @@ export const setTeams = mutation({
   args: { owner: v.string(), pin: v.string(), teams: v.number() },
   handler: async (ctx, { owner, pin, teams }) =>
     change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setTeams(g, teams)),
+});
+
+export const setAuto = mutation({
+  args: { owner: v.string(), pin: v.string(), auto: v.boolean() },
+  handler: async (ctx, { owner, pin, auto }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setAuto(g, auto, Date.now())),
 });
 
 /* ---------- player ---------- */

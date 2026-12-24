@@ -21,6 +21,7 @@ export const {
   tickGame,
   endGame,
   setLocked,
+  setAuto,
   setTeams,
   pickTeam,
   removePlayer,

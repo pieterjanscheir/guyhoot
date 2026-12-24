@@ -15,6 +15,10 @@ import type {
 } from "./types";
 
 export const READY_MS = 4000;
+/** How long autopilot leaves results on screen. */
+export const AUTO_REVEAL_MS = 8000;
+export const AUTO_NOTE_MS = 4000;
+export const AUTO_STANDINGS_MS = 6000;
 /** Slack for answers that were on their way when the moon went dark. */
 export const GRACE_MS = 400;
 export const MAX_PLAYERS = 100;
@@ -155,7 +159,21 @@ export function teamRanking(game: Game): TeamStanding[] {
 
 /* ---------- phases ---------- */
 
-function enter(game: Game, phase: Phase, now: number, duration?: number): Game {
+/** Only autopilot puts a clock on the screens between questions. */
+function pause(game: Game, phase: Phase): number | undefined {
+  if (!game.auto) return undefined;
+  if (phase === "reveal") return AUTO_REVEAL_MS + (currentQuestion(game)?.note ? AUTO_NOTE_MS : 0);
+  if (phase === "standings") return AUTO_STANDINGS_MS;
+}
+
+export function setAuto(game: Game, auto: boolean, now: number): Game {
+  const next = { ...game, auto: auto || undefined };
+  if (game.phase !== "reveal" && game.phase !== "standings") return next;
+  const duration = pause(next, game.phase);
+  return { ...next, phaseEndsAt: duration === undefined ? null : now + duration };
+}
+
+function enter(game: Game, phase: Phase, now: number, duration = pause(game, phase)): Game {
   return {
     ...game,
     phase,
@@ -193,6 +211,8 @@ export function tick(game: Game, now: number): Game {
     return openQuestion(game, now);
   if (game.phase === "question" && now >= game.phaseEndsAt + GRACE_MS)
     return closeQuestion(game, now);
+  if ((game.phase === "reveal" || game.phase === "standings") && now >= game.phaseEndsAt)
+    return advance(game, now);
   return game;
 }
 

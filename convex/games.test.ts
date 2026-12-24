@@ -166,3 +166,12 @@ it("refuses to overwrite a quiz that changed on another device", async () => {
   await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop, later", updatedAt } });
   expect((await t.query(api.quizzes.get, { owner, id }))!.title).toBe("Laptop, later");
 });
+
+it("runs on autopilot without a host touching anything", async () => {
+  const { t, pin, game, next, wait } = await setup();
+  await t.mutation(api.games.setAuto, { owner, pin, auto: true });
+  await next();
+  const total = (await game()).quiz.questions.length;
+  for (let i = 0; i < total * 60 && (await game()).phase !== "finished"; i++) await wait(1000);
+  expect(await game()).toMatchObject({ phase: "finished", index: total - 1, phaseEndsAt: null });
+});

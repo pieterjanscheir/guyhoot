@@ -51,6 +51,7 @@ export default defineSchema({
     phaseEndsAt: v.union(v.number(), v.null()),
     locked: v.boolean(),
     teams: v.optional(v.number()),
+    auto: v.optional(v.boolean()),
     createdAt: v.number(),
   })
     .index("by_pin", ["pin"])

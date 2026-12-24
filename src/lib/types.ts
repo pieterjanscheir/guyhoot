@@ -79,6 +79,8 @@ export type Game = {
   phaseStartedAt: number;
   phaseEndsAt: number | null;
   locked: boolean;
+  /** The game moves on by itself, so the host can play along. */
+  auto?: boolean;
   /** Number of teams; absent when everyone plays for themselves. */
   teams?: number;
   players: Record<string, Player>;

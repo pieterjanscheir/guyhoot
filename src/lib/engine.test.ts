@@ -118,6 +118,30 @@ describe("estimates", () => {
   });
 });
 
+describe("autopilot", () => {
+  it("moves on by itself until the end", () => {
+    let g = e.setAuto(open(start("Ann")), true, 10000);
+    expect(g.phaseEndsAt).toBe(20000);
+    g = say(g, "Ann", 11000, ["a"]);
+    expect(g).toMatchObject({ phase: "reveal", phaseEndsAt: 11000 + e.AUTO_REVEAL_MS });
+    expect(e.tick(g, 11001).phase).toBe("reveal");
+    const seen = [];
+    for (let i = 0; i < 40 && g.phaseEndsAt !== null; i++) {
+      g = e.tick(g, g.phaseEndsAt + e.GRACE_MS);
+      seen.push(g.phase);
+    }
+    expect(g.phase).toBe("finished");
+    expect(seen.filter((p) => p === "standings")).toHaveLength(3);
+  });
+  it("can be switched while results are on screen", () => {
+    const g = say(open(start("Ann")), "Ann", 11000, ["a"]);
+    expect(g.phaseEndsAt).toBeNull();
+    const on = e.setAuto(g, true, 50000);
+    expect(on.phaseEndsAt).toBe(50000 + e.AUTO_REVEAL_MS);
+    expect(e.setAuto(on, false, 51000).phaseEndsAt).toBeNull();
+  });
+});
+
 describe("teams", () => {
   it("deals players evenly, lets them switch, and averages scores", () => {
     let g = e.setTeams(start("Ann", "Bo", "Cy"), 2);

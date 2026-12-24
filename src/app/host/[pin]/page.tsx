@@ -6,9 +6,10 @@ import { Finale } from "@/components/host/Finale";
 import { Lobby } from "@/components/host/Lobby";
 import { Round } from "@/components/host/Round";
 import { Standings } from "@/components/host/Standings";
+import { useSecondsLeft } from "@/components/MoonTimer";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
-import { advanceGame, endGame, serverNow, tickGame, useHostGame } from "@/lib/backend";
+import { advanceGame, endGame, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
 import { GRACE_MS } from "@/lib/engine";
 import { rememberHosting } from "@/lib/seat";
@@ -34,6 +35,10 @@ const NEXT: Record<Game["phase"], string | null> = {
   standings: "Next question",
   finished: null,
 };
+
+function Countdown({ endsAt }: { endsAt: number }) {
+  return <span className="min-w-5 text-right tabular-nums opacity-70" aria-hidden>{useSecondsLeft(endsAt)}</span>;
+}
 
 function Host({ game }: { game: Game }) {
   const { pin, phase, index, phaseEndsAt } = game;
@@ -102,11 +107,14 @@ function Host({ game }: { game: Game }) {
         <span className="mx-auto truncate text-mist">
           {phase !== "lobby" && phase !== "finished" && <>Question {index + 1} of {game.quiz.questions.length}, PIN <strong className="tracking-wider text-paper">{pin}</strong></>}
         </span>
+        {phase !== "finished" && (
+          <button className="btn btn-quiet" aria-pressed={!!game.auto} title="Moves on by itself, so the host can play along" onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? "Autopilot on" : "Autopilot off"}</button>
+        )}
         <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? "Sound off" : "Sound on"}</button>
         {phase !== "finished" && phase !== "lobby" && (
           <ConfirmButton className="btn-quiet" confirm="End it now?" onConfirm={() => run(() => endGame(pin))}>End game</ConfirmButton>
         )}
-        {label && <button className="btn btn-main" onClick={next} disabled={busy}>{label}</button>}
+        {label && <button className="btn btn-main" onClick={next} disabled={busy}>{label}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>
       <ErrorText>{error}</ErrorText>
       {phase === "lobby" && <Lobby game={game} onStart={next} busy={busy} />}
