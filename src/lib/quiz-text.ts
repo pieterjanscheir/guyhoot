@@ -1,4 +1,4 @@
-import { amount } from "./engine";
+import { amount, normalise } from "./engine";
 import { newId } from "./ids";
 import { MAX_OPTIONS, TIME_CHOICES, newQuestion } from "./quiz";
 import type { Question } from "./types";
@@ -12,6 +12,8 @@ import type { Question } from "./types";
  *   = Bruxelles         accepted typed answer, one per line
  *   ~ 828 m             estimate, with an optional unit
  *   true / false        true or false
+ *   + First             things to put in order, first one first
+ *   ?                   word cloud: everyone types a word
  *   > Shown after the answer
  *   ! 30 double         seconds and/or double points
  */
@@ -34,14 +36,22 @@ How tall is the Atomium?
 Best pizza topping?
 - Mushrooms
 - Pineapple
-- Extra cheese`;
+- Extra cheese
+
+Put these planets in order, closest to the Sun first.
++ Venus
++ Mars
++ Jupiter
+
+This evening in one word?
+?`;
 
 /** Hand this to an AI assistant and paste back what it writes. */
 export const AI_INSTRUCTIONS = `Write a quiz of 10 questions about [SUBJECT] in [LANGUAGE].
 Reply with one code block in exactly this plain text format, with an empty line between questions.
 Do not number the questions. Use 2 to 6 options, each under 60 characters.
 * marks a right option, - a wrong one. A question with only - lines is a poll without a right answer.
-= is an accepted typed answer. ~ is one number to estimate, with a unit: no thousands separators, at most two decimals. A line with only true or false is a true or false question.
+= is an accepted typed answer. ~ is one number to estimate, with a unit: no thousands separators, at most two decimals. A line with only true or false is a true or false question. + is a thing to put in order, listed in the right order (3 to 6 of them). A line with only ? asks everyone for one word.
 > is an optional short fact shown after the answer. ! 30 double is optional: seconds to answer (10, 15, 20, 30, 45, 60 or 90) and double points.
 Check every fact. Mix the kinds of question.
 
@@ -87,25 +97,29 @@ export function parseQuizText(source: string): ParsedText {
 function parseBlock([first, ...rest]: string[], remark: (note: string) => void): Question | string {
   const prompt = first!;
   if (prompt.length > 240) return "is longer than 240 characters.";
-  if (/^[*\-=~>!]\s/.test(prompt)) return "starts without a question.";
+  if (/^[*\-=~>!+]\s/.test(prompt)) return "starts without a question.";
   const options: { text: string; right: boolean }[] = [];
   const accepted: string[] = [];
   let estimate: { target: number; unit?: string } | undefined;
+  const ordered: string[] = [];
+  let cloud = false;
   let truth: boolean | undefined;
   let note: string | undefined;
   let seconds = 20;
   let double = false;
 
   for (const line of rest) {
-    const [, mark, text] = /^([*\-•=~>!])\s*(.*)$/.exec(line) ?? [];
+    const [, mark, text] = /^([*\-•=~>!+])\s*(.*)$/.exec(line) ?? [];
     if (mark && !text) return `has nothing after "${mark}".`;
     const limit = mark === ">" ? 240 : mark === "=" ? 80 : 120;
     if (mark && text!.length > limit) return `"${text!.slice(0, 30)}…" is longer than ${limit} characters.`;
-    if (!mark) {
+    if (line === "?") cloud = true;
+    else if (!mark) {
       if (!/^(true|false)$/i.test(line)) return `cannot read "${line.slice(0, 40)}".`;
       if (truth !== undefined) return "says true or false twice.";
       truth = line.toLowerCase() === "true";
-    } else if (mark === "=") accepted.push(text!);
+    } else if (mark === "+") ordered.push(text!);
+    else if (mark === "=") accepted.push(text!);
     else if (mark === ">") {
       if (note) return "has two facts.";
       note = text;
@@ -124,7 +138,7 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
     } else options.push({ text: text!, right: mark === "*" });
   }
 
-  const kinds = [options.length > 0, accepted.length > 0, estimate, truth !== undefined].filter(Boolean).length;
+  const kinds = [options.length > 0, accepted.length > 0, estimate, truth !== undefined, ordered.length > 0, cloud].filter(Boolean).length;
   if (kinds === 0) return "has no answers.";
   if (kinds > 1) return "mixes different kinds of answers.";
   const common = { prompt, seconds, note };
@@ -133,6 +147,13 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
     return { ...q, ...common, double, correct: [q.options[truth ? 0 : 1]!.id] };
   }
   if (estimate) return { ...newQuestion("estimate"), ...common, double, ...estimate };
+  if (cloud) return { ...newQuestion("cloud"), ...common };
+  if (ordered.length) {
+    if (ordered.length < 3) return "needs at least three things to put in order.";
+    if (ordered.length > MAX_OPTIONS) return `has more than ${MAX_OPTIONS} things to put in order.`;
+    if (new Set(ordered.map((t) => normalise(t) || t)).size < ordered.length) return "has two things that are the same.";
+    return { ...newQuestion("order"), ...common, double, options: ordered.map((text) => ({ id: newId(), text })) };
+  }
   if (accepted.length > 10) return "has more than 10 accepted answers.";
   if (accepted.length) return { ...newQuestion("text"), ...common, double, accepted };
   if (options.length < 2) return "needs at least two options.";

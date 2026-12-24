@@ -34,6 +34,12 @@ const STREAK_CAP = 50;
 /** Estimates have no speed bonus: thinking is the point. */
 const CLOSEST_POINTS = 150;
 const BIG_HOOT_PENALTY = 50;
+/** Alone there is nobody to be closer than, so within a tenth counts as right. */
+const SOLO_MARGIN = 0.1;
+/** Longest entry in a word cloud. */
+export const MAX_WORD = 24;
+/** What the host can add to a running question. */
+const EXTRA_MS = 10_000;
 
 export class GameError extends Error {}
 
@@ -85,6 +91,30 @@ export const canJoin = (game: Pick<Game, "phase"> | null | undefined): boolean =
 
 export function currentQuestion(game: Game): Question | null {
   return game.quiz.questions[game.index] ?? null;
+}
+
+/** Polls and word clouds have no right answer. */
+export const isScored = (q: Pick<Question, "type">): boolean => q.type !== "poll" && q.type !== "cloud";
+
+/** Answers that are typed instead of tapped. */
+export const isTyped = (q: Pick<Question, "type">): boolean => q.type === "text" || q.type === "estimate" || q.type === "cloud";
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  // Neighbouring texts must end up far apart.
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/** Options as every screen of this game shows them. Things to put in order come mixed, never in the right order. */
+export function shownOptions(q: Question, pin: string): Question["options"] {
+  if (q.type !== "order") return q.options;
+  const mixedUp = q.options
+    .map((option) => ({ option, at: hash(`${pin}:${q.id}:${option.id}`) }))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.option);
+  return mixedUp.every((o, i) => o === q.options[i]) ? [...mixedUp.slice(1), ...mixedUp.slice(0, 1)] : mixedUp;
 }
 
 export function isMultiple(q: Question): boolean {
@@ -158,7 +188,7 @@ function mixed<T>(list: T[], random: () => number): T[] {
 export function shuffle(game: Game, random: () => number): Game {
   if (game.phase !== "lobby") throw new GameError("The order is fixed once the game has started.");
   const { questions } = game.quiz;
-  const firstScored = questions.findIndex((q) => q.type !== "poll");
+  const firstScored = questions.findIndex(isScored);
   const opening = firstScored < 0 ? questions.length : firstScored;
   return {
     ...game,
@@ -166,7 +196,7 @@ export function shuffle(game: Game, random: () => number): Game {
     quiz: {
       ...game.quiz,
       questions: [...questions.slice(0, opening), ...mixed(questions.slice(opening), random)].map((q) =>
-        q.type === "boolean" ? q : { ...q, options: mixed(q.options, random) },
+        q.type === "boolean" || q.type === "order" ? q : { ...q, options: mixed(q.options, random) },
       ),
     },
   };
@@ -282,6 +312,24 @@ function openQuestion(game: Game, now: number): Game {
   return enter(game, "question", now, q.seconds * 1000);
 }
 
+/** The host gives everyone a little longer. */
+export function extend(game: Game, now: number): Game {
+  if (game.phase !== "question" || game.phaseEndsAt === null) throw new GameError("This question is closed.");
+  return { ...game, phaseEndsAt: Math.max(now, game.phaseEndsAt) + EXTRA_MS };
+}
+
+/** A game for one person without a host: straight to the first question, no clock. */
+export function practise(quiz: Quiz, pin: string, now: number): Game {
+  const seated = join(createGame(quiz, pin, now), { id: "me", name: "You", look: { body: 0, eyes: 0, hat: 0 } }, now);
+  return { ...openQuestion({ ...seated, solo: true, index: 0 }, now), phaseEndsAt: null };
+}
+
+/** From a result to the next question, or to the end. */
+export function practiseNext(game: Game, now: number): Game {
+  if (game.index >= game.quiz.questions.length - 1) return endGame(game, now);
+  return { ...openQuestion({ ...game, index: game.index + 1 }, now), phaseEndsAt: null };
+}
+
 export function endGame(game: Game, now: number): Game {
   if (game.phase === "finished") return game;
   const settled = game.phase === "question" ? closeQuestion(game, now) : game;
@@ -308,14 +356,16 @@ export function submitAnswer(
 
   const known = new Set(q.options.map((o) => o.id));
   let choices = [...new Set(input.choices)].filter((c) => known.has(c));
-  if (!isMultiple(q)) choices = choices.slice(0, 1);
-  const text = input.text.trim().slice(0, 80);
+  if (!isMultiple(q) && q.type !== "order") choices = choices.slice(0, 1);
+  const text = input.text.trim().slice(0, q.type === "cloud" ? MAX_WORD : 80);
   if (q.type === "estimate" && (!text || !Number.isFinite(Number(text))))
     throw new GameError("Type a number first.");
-  if (q.type === "text" ? !text : q.type !== "estimate" && choices.length === 0)
+  if (q.type === "order" && choices.length < q.options.length)
+    throw new GameError("Put all of them in order first.");
+  if (isTyped(q) ? !text : choices.length === 0)
     throw new GameError("Pick an answer first.");
 
-  const bigHoot = input.bigHoot && player.bigHootOn === null && q.type !== "poll";
+  const bigHoot = input.bigHoot && player.bigHootOn === null && isScored(q);
   const entry: Answer = {
     choices,
     text,
@@ -365,7 +415,8 @@ function isCorrect(
   q: Question,
   given: Pick<Answer, "choices" | "text">,
 ): boolean | null {
-  if (q.type === "poll") return null;
+  if (!isScored(q)) return null;
+  if (q.type === "order") return q.options.every((o, i) => given.choices[i] === o.id);
   if (q.type === "text") {
     const mine = normalise(given.text);
     return q.accepted.some((a) =>
@@ -402,11 +453,15 @@ type Verdict = { correct: boolean | null; base?: number };
  * Judges all answers to a question together. For an estimate the closest third
  * is right, and the very closest earns the most. Equal distances share a fate.
  */
-function judge(q: Question, given: Record<string, Answer>): Record<string, Verdict> {
+function judge(q: Question, given: Record<string, Answer>, solo = false): Record<string, Verdict> {
   const entries = Object.entries(given);
   if (q.type !== "estimate")
     return Object.fromEntries(entries.map(([id, a]) => [id, { correct: isCorrect(q, a) }]));
   const off = (a: Answer) => Math.abs(Number(a.text) - (q.target ?? 0));
+  if (solo) {
+    const near = Math.abs(q.target ?? 0) * SOLO_MARGIN;
+    return Object.fromEntries(entries.map(([id, a]) => [id, { correct: off(a) <= near }]));
+  }
   const sorted = entries.map(([, a]) => off(a)).sort((a, b) => a - b);
   const limit = sorted[Math.ceil(sorted.length / 3) - 1] ?? 0;
   return Object.fromEntries(
@@ -425,14 +480,14 @@ function closeQuestion(game: Game, now: number): Game {
   if (!q) return game;
   const ranks = new Map(ranking(game).map((r) => [r.player.id, r.rank]));
   const given = game.answers[q.id] ?? {};
-  const verdicts = judge(q, given);
+  const verdicts = judge(q, given, game.solo);
   const scored: Record<string, Answer> = {};
   const players: Record<string, Player> = {};
 
   for (const player of Object.values(game.players)) {
     const a = given[player.id];
     const next = { ...player, previousRank: ranks.get(player.id) ?? null };
-    if (q.type !== "poll") {
+    if (isScored(q)) {
       const correct = verdicts[player.id]?.correct ?? false;
       next.streak = correct ? player.streak + 1 : 0;
       next.bestStreak = Math.max(player.bestStreak, next.streak);
@@ -473,7 +528,8 @@ export function ranking(game: Game): { player: Player; rank: number }[] {
 }
 
 export function correctLabels(q: Question): string[] {
-  if (q.type === "poll") return [];
+  if (!isScored(q)) return [];
+  if (q.type === "order") return q.options.map((o) => o.text);
   if (q.type === "text") return q.accepted.slice(0, 1);
   if (q.type === "estimate") return [amount(q.target ?? 0, q.unit)];
   return q.options.filter((o) => q.correct.includes(o.id)).map((o) => o.text);
@@ -486,6 +542,11 @@ export function amount(value: number, unit?: string): string {
     ? whole.replace(/\B(?=(\d{3})+$)/g, "\u202f")
     : whole;
   return `${grouped}${decimals ? `.${decimals}` : ""}${unit ? ` ${unit}` : ""}`;
+}
+
+function nextAbove(ranked: { player: Player }[], me: Player): { name: string; gap: number } | null {
+  const above = ranked.findLast(({ player }) => player.score > me.score)?.player;
+  return above ? { name: above.name, gap: above.score - me.score } : null;
 }
 
 export function playerView(game: Game, playerId: string): PlayerView | null {
@@ -522,7 +583,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       double: q.double,
       multiple: isMultiple(q),
       unit: q.unit,
-      options: game.phase === "ready" ? [] : q.options,
+      options: game.phase === "ready" ? [] : shownOptions(q, game.pin),
     },
     myAnswer: mine
       ? { choices: mine.choices, text: mine.text, bigHoot: mine.bigHoot }
@@ -530,12 +591,13 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
     result:
       q && revealed
         ? {
-            correct: q.type === "poll" ? null : (mine?.correct ?? false),
+            correct: !isScored(q) ? null : (mine?.correct ?? false),
             points: mine?.points ?? 0,
             answers: correctLabels(q),
             note: q.note,
           }
         : null,
+    ahead: revealed ? nextAbove(ranked, me) : null,
     top:
       game.phase === "standings" || game.phase === "finished"
         ? ranked.slice(0, 5).map(({ player, rank }) => ({
@@ -587,7 +649,7 @@ export function report(game: Game): QuestionReport[] {
 /** Questions most of the room got wrong. An estimate is always lost by most, so it says nothing. */
 export function hardQuestions(game: Game): Question[] {
   return report(game)
-    .filter(({ question, correct, present }) => question.type !== "poll" && question.type !== "estimate" && correct * 2 < present)
+    .filter(({ question, correct, present }) => isScored(question) && question.type !== "estimate" && correct * 2 < present)
     .map((r) => r.question);
 }
 
@@ -668,8 +730,14 @@ export function quizProblems(
       if (q.target === undefined || !Number.isFinite(q.target)) add("fill in the true value.");
       return;
     }
+    if (q.type === "cloud") return;
     if (q.options.length < 2) add("needs at least two options.");
     if (q.options.some((o) => !o.text.trim())) add("fill in every option.");
+    if (q.type === "order") {
+      if (q.options.length === 2) add("needs at least three things to put in order.");
+      if (new Set(q.options.map((o) => normalise(o.text) || o.text.trim())).size < q.options.length) add("has two things that are the same.");
+      return;
+    }
     if (q.type !== "poll" && q.correct.length === 0) add("mark a right answer.");
   });
   return out;

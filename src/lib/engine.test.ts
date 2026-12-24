@@ -230,3 +230,103 @@ describe("quiz files", () => {
     expect(() => parseQuizFile('{"title":"x","questions":[{"type":"evil"}]}')).toThrow();
   });
 });
+
+describe("putting things in order", () => {
+  const four = ["a", "b", "c", "d"].map((id) => ({ id, text: id.toUpperCase() }));
+  const q = { ...base, id: "o", type: "order" as const, prompt: "p", options: four };
+  const opened = (names: string[], pin = "123456") =>
+    open(names.reduce((g, n, i) => e.join(g, { id: n, name: n, look }, i), e.createGame({ ...quiz, questions: [q] }, pin, 0)));
+  const sort = (g: Game, id: string, choices: string[]) => e.answer(g, id, { questionId: "o", choices, text: "", bigHoot: false }, 10000);
+
+  it("is right only when all of it is right", () => {
+    let g = opened(["Ann", "Bo"]);
+    g = sort(sort(g, "Ann", ["a", "b", "c", "d"]), "Bo", ["a", "b", "d", "c"]);
+    expect(g.players.Ann!.score).toBe(150);
+    expect(g.players.Bo!.score).toBe(0);
+    expect(e.playerView(g, "Bo")!.result).toMatchObject({ correct: false, answers: ["A", "B", "C", "D"] });
+  });
+  it("refuses half an order", () => {
+    expect(() => sort(opened(["Ann"]), "Ann", ["a", "b", "b", "x"])).toThrow(/all of them/);
+  });
+  it("never shows the right order first, and every phone the same one", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const pin = String(100000 + i);
+      const shown = e.shownOptions(q, pin).map((o) => o.id).join("");
+      expect(shown).not.toBe("abcd");
+      expect([...shown].sort().join("")).toBe("abcd");
+      expect(e.playerView(opened(["Ann"], pin), "Ann")!.question!.options.map((o) => o.id).join("")).toBe(shown);
+      seen.add(shown);
+    }
+    // All 23 wrong orders turn up.
+    expect(seen.size).toBe(23);
+  });
+  it("keeps the right order when the host shuffles", () => {
+    const g = e.shuffle(e.createGame({ ...quiz, questions: [q] }, "123456", 0), () => 0);
+    expect(g.quiz.questions[0]!.options).toEqual(four);
+  });
+  it("wants at least three different things", () => {
+    const problems = (options: typeof four) => e.quizProblems({ ...quiz, questions: [{ ...q, options }] }).map((p) => p.message).join();
+    expect(problems(four)).toBe("");
+    expect(problems(four.slice(0, 2))).toMatch(/three/);
+    expect(problems([...four.slice(0, 3), { id: "x", text: "a " }])).toMatch(/the same/);
+  });
+});
+
+it("a word cloud takes a word from everyone and gives no acorns", () => {
+  const cloud = { ...base, id: "w", type: "cloud" as const, prompt: "p" };
+  let g = open(e.join(e.createGame({ ...quiz, questions: [cloud] }, "1", 0), { id: "Ann", name: "Ann", look }, 0));
+  const word = (text: string) => e.answer(g, "Ann", { questionId: "w", choices: [], text, bigHoot: true }, 10000);
+  expect(() => word("  ")).toThrow(/answer/);
+  g = word("x".repeat(100));
+  expect(g.answers.w!.Ann).toMatchObject({ text: "x".repeat(e.MAX_WORD), correct: null, points: 0, bigHoot: false });
+  expect(e.playerView(g, "Ann")).toMatchObject({ result: { correct: null, answers: [] }, me: { score: 0, bigHootAvailable: true } });
+  expect(e.hardQuestions(g)).toEqual([]);
+});
+
+describe("extra time", () => {
+  it("keeps the question open longer, without extra points for being late", () => {
+    let g = e.extend(open(start("Ann", "Bo")), 15000);
+    expect(g.phaseEndsAt).toBe(30000);
+    g = e.tick(g, 25000);
+    expect(g.phase).toBe("question");
+    g = e.tick(say(g, "Ann", 29000, ["a"]), 30000 + e.GRACE_MS);
+    expect(g.phase).toBe("reveal");
+    expect(g.players.Ann!.score).toBe(100);
+  });
+  it("is only for an open question", () => {
+    expect(() => e.extend(start("Ann"), 0)).toThrow(/closed/);
+  });
+});
+
+it("tells who is just ahead, once results are on screen", () => {
+  let g = open(start("Ann", "Bo", "Cy"));
+  g = say(say(g, "Ann", 10000, ["a"]), "Bo", 15000, ["a"]);
+  expect(e.playerView(g, "Bo")!.ahead).toBeNull();
+  g = say(g, "Cy", 15000, ["b"]);
+  expect(e.playerView(g, "Ann")!.ahead).toBeNull();
+  expect(e.playerView(g, "Bo")!.ahead).toEqual({ name: "Ann", gap: g.players.Ann!.score - g.players.Bo!.score });
+  expect(e.playerView(g, "Cy")!.ahead!.name).toBe("Bo");
+});
+
+describe("practising alone", () => {
+  const near = { ...base, id: "5", type: "estimate" as const, prompt: "p", target: 200 };
+  it("has no clock and goes from question to question to the end", () => {
+    let g = e.practise({ ...quiz, questions: [quiz.questions[0]!, near] }, "1", 0);
+    expect(g).toMatchObject({ phase: "question", phaseEndsAt: null });
+    expect(e.tick(g, 1e9)).toBe(g);
+    g = e.answer(g, "me", { questionId: "1", choices: ["a"], text: "", bigHoot: false }, 1e6);
+    expect(e.playerView(g, "me")!.result!.correct).toBe(true);
+    g = e.practiseNext(g, 1e6);
+    expect(g).toMatchObject({ phase: "question", phaseEndsAt: null, index: 1 });
+    g = e.answer(g, "me", { questionId: "5", choices: [], text: "250", bigHoot: false }, 1e6);
+    // In a game the only guess is the closest one. Alone that would always be right.
+    expect(e.playerView(g, "me")!.result!.correct).toBe(false);
+    expect(e.practiseNext(g, 1e6).phase).toBe("finished");
+  });
+  it("accepts an estimate within a tenth", () => {
+    const g = e.practise({ ...quiz, questions: [near] }, "1", 0);
+    const guess = (text: string) => e.playerView(e.answer(g, "me", { questionId: "5", choices: [], text, bigHoot: false }, 5), "me")!.result!.correct;
+    expect([guess("180"), guess("220"), guess("179"), guess("221")]).toEqual([true, true, false, false]);
+  });
+});

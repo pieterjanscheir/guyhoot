@@ -187,6 +187,8 @@ export const shuffleGame = (pin: string) =>
   mutateGame(pin, (g) => engine.shuffle(g, Math.random));
 export const setAuto = (pin: string, auto: boolean) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
+export const extendQuestion = (pin: string) =>
+  mutateGame(pin, (g) => engine.extend(g, Date.now()));
 export const setTeams = (pin: string, teams: number) =>
   mutateGame(pin, (g) => engine.setTeams(g, teams));
 export const pickTeam = (pin: string, playerId: string, team: number) =>

@@ -19,7 +19,7 @@ export default function EditPage() {
   return <Editor key={id} initial={quiz} />;
 }
 
-const LABELS = { choice: "Choice", boolean: "True or false", text: "Typed", poll: "Poll", estimate: "Estimate" };
+const LABELS = { choice: "Choice", boolean: "True or false", text: "Typed", poll: "Poll", estimate: "Estimate", order: "Put in order", cloud: "Word cloud" };
 
 function Editor({ initial }: { initial: Quiz }) {
   const router = useRouter();
@@ -33,6 +33,8 @@ function Editor({ initial }: { initial: Quiz }) {
   const dirty = useRef(false);
   /** The stored version our edits build on. */
   const version = useRef(initial.updatedAt);
+  /** The latest picture being shrunk. */
+  const picture = useRef<Promise<void>>(Promise.resolve());
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   /** Saves run one after another, always with the newest version. */
@@ -135,7 +137,7 @@ function Editor({ initial }: { initial: Quiz }) {
         <span className="mr-auto text-sm text-mist" aria-live="polite">{saved ? "Saved" : "Saving…"}</span>
         <button
           className="btn btn-main" disabled={problems.length > 0 || busy}
-          onClick={() => run(async () => { await flush(); router.push(`/host/${await createGame(quiz.id)}`); })}
+          onClick={() => run(async () => { await picture.current; await flush(); router.push(`/host/${await createGame(quiz.id)}`); })}
         >Host this quiz</button>
       </header>
       <ErrorText>{error}</ErrorText>
@@ -183,6 +185,7 @@ function Editor({ initial }: { initial: Quiz }) {
               onChange={(edit) =>
                 update((now) => ({ ...now, questions: now.questions.map((q) => (q.id === active.id ? edit(q) : q)) }))
               }
+              onPicture={(done) => { picture.current = Promise.all([picture.current, done]).then(() => {}); }}
               toolbar={
                 <div className="flex flex-wrap gap-2">
                   <button className="btn btn-quiet" disabled={at === 0} onClick={() => move(-1)}>Move up</button>

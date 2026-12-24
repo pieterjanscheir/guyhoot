@@ -2,8 +2,16 @@
 import { MoonTimer } from "@/components/MoonTimer";
 import { Token, TOKENS } from "@/components/Token";
 import { Owl } from "@/components/Owl";
-import { amount, currentQuestion, isMultiple, normalise } from "@/lib/engine";
+import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
 import type { Answer, Game, Question } from "@/lib/types";
+
+const INTRO: Partial<Record<Question["type"], string>> = {
+  text: "Get ready to type",
+  estimate: "The closest guess wins",
+  poll: "Just a poll, vote as you like",
+  order: "Put them in the right order",
+  cloud: "One word from everyone",
+};
 
 export function Round({ game }: { game: Game }) {
   const q = currentQuestion(game)!;
@@ -17,7 +25,7 @@ export function Round({ game }: { game: Game }) {
         <div className="animate-rise">
           {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">Double acorns</p>}
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
-          <p className="mt-6 text-2xl text-mist">{q.type === "text" ? "Get ready to type" : q.type === "estimate" ? "The closest guess wins" : isMultiple(q) ? "More than one answer is right" : q.type === "poll" ? "Just a poll, vote as you like" : "One answer is right"}</p>
+          <p className="mt-6 text-2xl text-mist">{INTRO[q.type] ?? (isMultiple(q) ? "More than one answer is right" : "One answer is right")}</p>
         </div>
       </main>
     );
@@ -37,6 +45,10 @@ export function Round({ game }: { game: Game }) {
         {q.image && <img src={q.image} alt="" className="mx-auto max-h-[52vh] rounded-3xl object-contain" />}
         {q.type === "estimate"
           ? <Estimates q={q} game={game} reveal={phase === "reveal"} />
+          : q.type === "cloud"
+          ? <Cloud answers={answers} reveal={phase === "reveal"} />
+          : q.type === "order"
+          ? <Order q={q} pin={game.pin} answers={answers} reveal={phase === "reveal"} />
           : q.type === "text"
           ? <TypedAnswers q={q} answers={answers} reveal={phase === "reveal"} />
           : <Options q={q} answers={answers} reveal={phase === "reveal"} />}
@@ -73,14 +85,58 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
   );
 }
 
+/** Mixed while everyone thinks; then the right order, each with its place. */
+function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers: Answer[]; reveal: boolean }) {
+  const shown = shownOptions(q, pin);
+  const tight = q.options.length > 4;
+  return (
+    <div>
+      <ol className={tight ? "space-y-2" : "space-y-3"}>
+        {(reveal ? q.options : shown).map((option, i) => (
+          <li key={option.id} className={`flex animate-rise items-center gap-4 rounded-2xl bg-paper px-4 font-bold text-bark ${tight ? "min-h-14 py-1 text-xl sm:text-2xl" : "min-h-18 py-2 text-2xl sm:text-3xl"}`} style={{ animationDelay: `${i * 70}ms` }}>
+            {reveal && <span className="w-8 text-right tabular-nums">{i + 1}</span>}
+            <Token index={shown.indexOf(option)} className={tight ? "size-10" : "size-13"} />
+            <span className="min-w-0 flex-1 break-words">{option.text}</span>
+          </li>
+        ))}
+      </ol>
+      {reveal && <p className="mt-4 text-center text-2xl">{answers.filter((a) => a.correct).length} got it</p>}
+    </div>
+  );
+}
+
+/** Bigger means more people typed it. Nothing shows before the end, so nobody copies. */
+function Cloud({ answers, reveal }: { answers: Answer[]; reveal: boolean }) {
+  if (!reveal) return <p className="text-center text-3xl text-mist">Type a word on your phone</p>;
+  const words = grouped(answers).slice(0, 40);
+  if (words.length === 0) return <p className="text-center text-3xl text-mist">Nobody found a word</p>;
+  const most = words[0]!.count;
+  return (
+    <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label="Everyone's words">
+      {words.map((w, i) => (
+        <li key={w.text} className="max-w-full animate-pop font-extrabold break-words" style={{ fontSize: `${1.4 + 2.6 * (w.count / most)}rem`, color: TOKENS[i % TOKENS.length]!.color, animationDelay: `${i * 40}ms` }}>
+          {w.text}{w.count > 1 && <span className="sr-only">, {w.count} times</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Same answer, other spelling: one group, most given first. */
+function grouped(answers: Answer[]): { text: string; count: number }[] {
+  const groups = new Map<string, { text: string; count: number }>();
+  for (const { text } of answers) {
+    const key = normalise(text) || text;
+    const known = groups.get(key);
+    if (known) known.count++;
+    else groups.set(key, { text, count: 1 });
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
 function TypedAnswers({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
   if (!reveal) return <p className="text-center text-3xl text-mist">Type your answer on your phone</p>;
-  const groups = new Map<string, { text: string; count: number }>();
-  for (const a of answers.filter((a) => !a.correct)) {
-    const key = normalise(a.text) || a.text;
-    groups.set(key, { text: groups.get(key)?.text ?? a.text, count: (groups.get(key)?.count ?? 0) + 1 });
-  }
-  const others = [...groups.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+  const others = grouped(answers.filter((a) => !a.correct)).slice(0, 8);
   return (
     <div className="text-center">
       <p className="inline-block animate-pop rounded-3xl bg-good px-10 py-5 text-4xl font-extrabold text-bark sm:text-5xl">{q.accepted[0]}</p>

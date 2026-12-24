@@ -1,3 +1,4 @@
+import { isScored, isTyped } from "./engine";
 import { newId } from "./ids";
 import type { Question, QuestionType, Quiz } from "./types";
 
@@ -9,7 +10,7 @@ export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90];
 
 export function newQuestion(type: QuestionType = "choice"): Question {
   const options =
-    type === "text" || type === "estimate"
+    isTyped({ type })
       ? []
       : type === "boolean"
         ? ["True", "False"].map((text) => ({ id: newId(), text }))
@@ -31,20 +32,22 @@ export const isBlank = (q: Question): boolean =>
   q.target === undefined &&
   ![q.prompt, q.note ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
 
+/** Types with options of your own. */
+const LISTS: QuestionType[] = ["choice", "poll", "order"];
+
 /** Switch type while keeping whatever still makes sense. */
 export function changeType(q: Question, type: QuestionType): Question {
   if (q.type === type) return q;
   const fresh = newQuestion(type);
   const swapsOptions =
-    (q.type === "choice" || q.type === "poll") &&
-    (type === "choice" || type === "poll");
+    LISTS.includes(q.type) && LISTS.includes(type);
   return {
     ...fresh,
     id: q.id,
     prompt: q.prompt,
     image: q.image,
     seconds: q.seconds,
-    double: type === "poll" ? false : q.double,
+    double: isScored({ type }) && q.double,
     note: q.note,
     options: swapsOptions ? q.options : fresh.options,
   };
@@ -111,7 +114,7 @@ export function parseQuizFile(json: string): Quiz {
     throw bad;
   const str = (v: unknown, max: number) =>
     typeof v === "string" ? v.slice(0, max) : "";
-  const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate"];
+  const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate", "order", "cloud"];
   const questions = raw.questions.slice(0, MAX_QUESTIONS).map((q: any): Question => {
     if (!q || !types.includes(q.type)) throw bad;
     const ids = new Map<string, string>();
@@ -129,8 +132,8 @@ export function parseQuizFile(json: string): Quiz {
       prompt: str(q.prompt, 240),
       image: IMAGE_SOURCE.test(image) ? image : undefined,
       seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
-      double: q.double === true && q.type !== "poll",
-      options: q.type === "text" || q.type === "estimate" ? [] : options,
+      double: q.double === true && isScored(q),
+      options: isTyped(q) ? [] : options,
       correct: [...new Set<string>((Array.isArray(q.correct) ? q.correct : []).map((c: unknown) => ids.get(String(c))).filter(Boolean))],
       accepted: (Array.isArray(q.accepted) ? q.accepted : [])
         .slice(0, 10)

@@ -40,3 +40,40 @@ test("a ready-made quiz", async ({ room }) => {
   await expect(h.getByRole("heading", { name: "Christmas Eve quiz" })).toBeVisible();
   await room.host(h, "Christmas Eve quiz");
 });
+
+test("hosting waits for a picture that is still being shrunk", async ({ room }) => {
+  const h = await room.open();
+  await h.goto("/library");
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  await expect(h.getByLabel("Quiz title")).toBeVisible();
+  // A slow phone: decoding the picture takes two seconds.
+  await h.evaluate(() => {
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (async (...args: Parameters<typeof decode>) => {
+      await new Promise((done) => setTimeout(done, 2000));
+      return decode(...args);
+    }) as typeof window.createImageBitmap;
+  });
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await expect(h.getByText("Shrinking…")).toBeVisible();
+  await h.getByRole("button", { name: "Host" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  expect(await h.evaluate(() => JSON.stringify({ ...localStorage }))).toContain("data:image/");
+});
+
+test("searching a long library", async ({ room }) => {
+  const h = await room.phone();
+  await h.goto("/library");
+  await expect(h.getByRole("link", { name: "Edit" })).toHaveCount(3);
+  await expect(h.getByLabel("Search your quizzes")).toHaveCount(0);
+  for (let i = 4; i <= 7; i++) {
+    await h.getByRole("button", { name: "Copy", exact: true }).first().click();
+    await expect(h.getByRole("link", { name: "Edit" })).toHaveCount(i);
+  }
+  await h.getByLabel("Search your quizzes").fill("BELGIUM");
+  await expect(h.getByRole("heading", { name: /Belgium/ }).first()).toBeVisible();
+  await expect(h.getByRole("heading", { name: "Things developers argue about", exact: true })).toHaveCount(0);
+  await h.getByLabel("Search your quizzes").fill("zebra");
+  await expect(h.getByText("No quiz with “zebra”.")).toBeVisible();
+});

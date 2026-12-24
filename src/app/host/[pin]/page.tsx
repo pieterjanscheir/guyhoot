@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Finale } from "@/components/host/Finale";
 import { Lobby } from "@/components/host/Lobby";
 import { Round } from "@/components/host/Round";
@@ -9,7 +9,7 @@ import { Standings } from "@/components/host/Standings";
 import { useSecondsLeft } from "@/components/MoonTimer";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
-import { advanceGame, endGame, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
+import { advanceGame, endGame, extendQuestion, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
 import { GRACE_MS } from "@/lib/engine";
 import { play, useMuted } from "@/lib/sound";
@@ -37,6 +37,20 @@ const NEXT: Record<Game["phase"], string | null> = {
 
 function Countdown({ endsAt }: { endsAt: number }) {
   return <span className="min-w-5 text-right tabular-nums opacity-70" aria-hidden>{useSecondsLeft(endsAt)}</span>;
+}
+
+/** Hidden where the browser cannot do it, such as on an iPhone. */
+function FullScreen() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    const look = () => setOn(document.fullscreenEnabled ? document.fullscreenElement !== null : null);
+    look();
+    document.addEventListener("fullscreenchange", look);
+    return () => document.removeEventListener("fullscreenchange", look);
+  }, []);
+  if (on === null) return null;
+  const toggle = () => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+  return <button className="btn btn-quiet" aria-pressed={on} onClick={toggle}>Full screen</button>;
 }
 
 function Host({ game }: { game: Game }) {
@@ -108,6 +122,8 @@ function Host({ game }: { game: Game }) {
         {phase !== "finished" && (
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title="Moves on by itself, so the host can play along" onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? "Autopilot on" : "Autopilot off"}</button>
         )}
+        {phase === "question" && <button className="btn btn-quiet" title="Give everyone 10 seconds more" onClick={() => run(() => extendQuestion(pin))}>+10 seconds</button>}
+        <FullScreen />
         <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? "Sound off" : "Sound on"}</button>
         {phase !== "finished" && phase !== "lobby" && (
           <ConfirmButton className="btn-quiet" confirm="End it now?" onConfirm={() => run(() => endGame(pin))}>End game</ConfirmButton>

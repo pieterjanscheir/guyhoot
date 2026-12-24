@@ -52,6 +52,17 @@ async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${page.url()} scrolls sideways`).toBeLessThanOrEqual(0);
 }
 
+/** A new quiz made from pasted text, ready to host. */
+export async function write(h: Page, title: string, questions: string) {
+  await h.goto("/library");
+  await h.getByRole("button", { name: "New quiz" }).click();
+  await h.getByLabel("Quiz title").fill(title);
+  await h.getByRole("button", { name: /Paste questions/ }).click();
+  await h.getByLabel("Questions as text").fill(questions);
+  await h.getByRole("dialog").getByRole("button", { name: /^Add/ }).click();
+  await expect.poll(() => h.evaluate(() => localStorage.getItem("guyhoot:quizzes") ?? "")).toContain(questions.split("\n")[0]);
+}
+
 export const start = (h: Page) => h.getByRole("button", { name: "Start", exact: true }).click();
 
 export async function end(h: Page) {

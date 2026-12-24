@@ -14,6 +14,11 @@ const text = (id: string, prompt: string, accepted: string[], extra: Extra = {})
   ({ ...base, id, type: "text", prompt, accepted, seconds: 30, ...extra });
 const estimate = (id: string, prompt: string, target: number, unit: string, extra: Extra = {}): Question =>
   ({ ...base, id, type: "estimate", prompt, target, unit, seconds: 30, ...extra });
+/** Texts in the right order. The ids give nothing away. */
+const order = (id: string, prompt: string, texts: string[], extra: Extra = {}): Question =>
+  ({ ...base, id, type: "order", prompt, options: texts.map((text, i) => ({ id: "dbface"[i]!, text })), seconds: 45, ...extra });
+const cloud = (id: string, prompt: string, extra: Extra = {}): Question =>
+  ({ ...base, id, type: "cloud", prompt, seconds: 30, ...extra });
 const poll = (id: string, prompt: string, texts: string[], extra: Extra = {}): Question =>
   ({ ...base, id, type: "poll", prompt, options: opts(texts), ...extra });
 
@@ -84,7 +89,9 @@ export const readyMadeQuizzes: Quiz[] = [
       bool("c6", "Rudolph the red-nosed reindeer was invented for a department store.", true, { note: "Montgomery Ward gave the story away as a booklet in 1939." }),
       choice("c7", "Which country sends London its Christmas tree for Trafalgar Square every year?", ["Sweden", "Canada", "Scotland", "Norway"], "d", { note: "A thank-you for British support in the Second World War, every year since 1947." }),
       estimate("c8", "Add up every gift in \u201cThe Twelve Days of Christmas\u201d. How many are there?", 364, "gifts", { note: "Almost one for each day of the year." }),
+      order("c10", "Put these in order, oldest first.", ["\u201cSilent Night\u201d", "\u201cJingle Bells\u201d", "Rudolph the reindeer", "\u201cHome Alone\u201d"], { note: "1818, 1857, 1939 and 1990." }),
       choice("c9", "Where does the poinsettia, the red Christmas plant, come from?", ["Mexico", "Finland", "China", "South Africa"], "a", { double: true }),
+      cloud("c11", "This Christmas in one word?"),
     ],
   },
   ...sampleQuizzes,

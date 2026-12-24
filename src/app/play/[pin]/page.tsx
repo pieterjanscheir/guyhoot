@@ -3,11 +3,13 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BODIES, EYES, HATS, Owl, randomLook } from "@/components/Owl";
-import { useSecondsLeft } from "@/components/MoonTimer";
+import { AnswerForm } from "@/components/player/AnswerForm";
+import { Centre, ordinal, Result, TeamLine } from "@/components/player/Result";
 import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
 import { answerQuestion, joinGame, pickTeam, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
+import { randomName } from "@/lib/names";
 import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, takeSeat } from "@/lib/seat";
 import { play } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
@@ -69,7 +71,10 @@ function JoinForm({ pin, onJoined }: { pin: string; onJoined: (id: string) => vo
         <button className="btn flex-col gap-0" onClick={() => cycle("hat", HATS.length)}><span>Extra</span><span className="text-xs font-normal text-mist">{HATS[look.hat]}</span></button>
       </div>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); play("hoot"); run(async () => { const id = await joinGame(pin, { name, look }); rememberMe({ name: name.trim(), look }); onJoined(id); }); }}>
-        <input className="field text-center text-2xl font-bold" aria-label="Your name" placeholder="Your name" autoComplete="nickname" maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="flex gap-2">
+          <input className="field min-w-0 flex-1 text-center text-2xl font-bold" aria-label="Your name" placeholder="Your name" autoComplete="nickname" maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} />
+          <button type="button" className="btn px-3 text-2xl" aria-label="Pick a name for me" onClick={() => { play("tap"); setName((now) => randomName(now)); }}>🎲</button>
+        </div>
         <ErrorText>{error}</ErrorText>
         <button className="btn btn-main w-full text-xl" disabled={!name.trim() || busy}>Take a seat</button>
       </form>
@@ -123,7 +128,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
               <h1 className="mt-4 text-3xl font-bold">Answer&rsquo;s in</h1>
               <p className="mt-2 text-lg text-mist">{view.myAnswer.bigHoot ? "With a Big Hoot. Brave." : "Now try to look calm."}</p>
             </Centre>
-          : <AnswerForm key={question.id} view={view} question={question} playerId={playerId} />)}
+          : <AnswerForm key={question.id} view={view} question={question} onAnswer={(input) => answerQuestion(view.pin, playerId, input)} />)}
         {(phase === "reveal" || phase === "standings") && result && <Result view={view} result={result} />}
         {phase === "finished" && (
           <Centre>
@@ -181,95 +186,3 @@ function TeamPicker({ view, playerId }: { view: PlayerView; playerId: string }) 
   );
 }
 
-function TeamLine({ view }: { view: PlayerView }) {
-  const mine = view.teams.find((t) => t.team === view.me.team);
-  if (!mine) return null;
-  return <p className="mt-2 text-lg">Team {TOKENS[mine.team]!.name} is <strong>{ordinal(mine.rank)}</strong> of {view.teams.length} with {mine.score}</p>;
-}
-
-function Centre({ children }: { children: React.ReactNode }) {
-  return <div className="my-auto animate-rise text-center">{children}</div>;
-}
-
-function AnswerForm({ view, question, playerId }: { view: PlayerView; question: NonNullable<PlayerView["question"]>; playerId: string }) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const [text, setText] = useState("");
-  const [bigHoot, setBigHoot] = useState(false);
-  const typed = question.type === "text" || question.type === "estimate";
-  const seconds = useSecondsLeft(view.phaseEndsAt);
-  const { run, error, busy } = useAction();
-  const send = (choices: string[]) => {
-    play("tap");
-    run(() => answerQuestion(view.pin, playerId, { questionId: question.id, choices, text, bigHoot }));
-  };
-  return (
-    <form className="flex flex-1 animate-rise flex-col gap-4" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
-      <div className="flex items-start gap-3">
-        <h1 className="flex-1 text-2xl font-bold break-words">{question.prompt}</h1>
-        <span className={`rounded-full px-3 py-1 text-xl font-extrabold tabular-nums ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={`${seconds} seconds left`}>{seconds}</span>
-      </div>
-      {question.multiple && <p className="text-mist">Pick every right answer, then send.</p>}
-
-      {question.type === "estimate" ? (
-        <label className="flex items-center gap-3 text-2xl font-bold">
-          <input className="field text-3xl font-extrabold" type="number" step="any" aria-label="Your estimate" placeholder="Your guess" autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
-          {question.unit}
-        </label>
-      ) : question.type === "text" ? (
-        <input className="field text-2xl font-bold" aria-label="Your answer" placeholder="Type your answer" autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} value={text} onChange={(e) => setText(e.target.value)} />
-      ) : (
-        <div className="flex flex-1 flex-col gap-3">
-          {question.options.map((option, i) => {
-            const on = picked.includes(option.id);
-            return (
-              <button
-                key={option.id} type="button" disabled={busy} aria-pressed={question.multiple ? on : undefined}
-                onClick={() => question.multiple ? setPicked(on ? picked.filter((p) => p !== option.id) : [...picked, option.id]) : send([option.id])}
-                className={`flex min-h-16 max-h-32 flex-1 items-center gap-4 rounded-2xl p-3 text-left text-xl font-bold transition active:scale-[.98] ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
-              >
-                <Token index={i} className="size-12" />
-                <span className="min-w-0 break-words">{option.text}</span>
-                {on && <span className="ml-auto pr-2" aria-hidden>✓</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {(question.multiple || typed) && (
-        <button className="btn btn-main min-h-14 text-xl" disabled={busy || (typed ? !text.trim() : picked.length === 0)}>Send</button>
-      )}
-      <ErrorText>{error}</ErrorText>
-      {question.type !== "poll" && view.me.bigHootAvailable && (
-        <button
-          type="button" aria-pressed={bigHoot} onClick={() => { if (!bigHoot) play("hoot"); setBigHoot(!bigHoot); }}
-          className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-amber bg-amber/20" : "border-moss"}`}
-        >
-          <span className="font-bold">{bigHoot ? "Big Hoot is on" : "Use your Big Hoot"}</span>
-          <span className="block text-sm text-mist">Once per game, before you answer. Right doubles your acorns, wrong costs 50.</span>
-        </button>
-      )}
-    </form>
-  );
-}
-
-function Result({ view, result }: { view: PlayerView; result: NonNullable<PlayerView["result"]> }) {
-  const poll = result.correct === null;
-  return (
-    <Centre>
-      <div className="mx-auto grid size-24 animate-pop place-items-center rounded-full text-5xl font-extrabold text-bark" style={{ background: poll ? "var(--color-mist)" : result.correct ? "var(--color-good)" : "var(--color-bad)" }} aria-hidden>
-        {poll ? "~" : result.correct ? "✓" : "✕"}
-      </div>
-      <h1 className="mt-5 text-4xl font-extrabold">{poll ? "Thanks for voting" : result.correct && view.question?.type === "estimate" ? "Close enough" : result.correct ? "Spot on" : view.myAnswer ? "Not this time" : "Time flew by"}</h1>
-      {!poll && <p className="mt-2 text-2xl font-bold text-amber">{result.points > 0 ? "+" : ""}{result.points} acorns</p>}
-      {!poll && (!result.correct || view.question?.type === "estimate") && result.answers.length > 0 && <p className="mt-4 text-lg break-words">Right answer: <strong>{result.answers.join(", ")}</strong></p>}
-      {result.note && <p className="mx-auto mt-4 max-w-sm text-mist">{result.note}</p>}
-      <p className="mt-6 text-lg">You are <strong>{ordinal(view.me.rank)}</strong> of {view.playerCount}</p>
-      <TeamLine view={view} />
-    </Centre>
-  );
-}
-
-function ordinal(n: number): string {
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
-}

@@ -1,4 +1,4 @@
-export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate";
+export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate" | "order" | "cloud";
 
 type Option = { id: string; text: string };
 
@@ -10,6 +10,7 @@ export type Question = {
   image?: string;
   seconds: number;
   double: boolean;
+  /** For "order" these are in the right order; screens show them mixed, see `shownOptions`. */
   options: Option[];
   /** Ids of the right options (choice / boolean). */
   correct: string[];
@@ -81,6 +82,8 @@ export type Game = {
   locked: boolean;
   /** The game moves on by itself, so the host can play along. */
   auto?: boolean;
+  /** Someone practising alone: no clock, and an estimate is judged by itself. Never stored. */
+  solo?: boolean;
   /** Questions and options were put in a random order. */
   shuffled?: boolean;
   /** When each question closed, in order: tells who was there for it. Absent in older games. */
@@ -156,6 +159,8 @@ export type PlayerView = {
     answers: string[];
     note?: string;
   } | null;
+  /** The next player above this one, while results are on screen. */
+  ahead: { name: string; gap: number } | null;
   top: Standing[];
   /** In the lobby, the standings and at the end, when playing in teams. */
   teams: TeamStanding[];

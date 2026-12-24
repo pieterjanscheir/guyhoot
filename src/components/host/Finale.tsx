@@ -6,7 +6,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame, saveQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { awards, hardQuestions, ranking, report, teamRanking } from "@/lib/engine";
+import { awards, hardQuestions, isScored, isTyped, ranking, report, teamRanking } from "@/lib/engine";
 import { revengeQuiz } from "@/lib/quiz";
 import { Teams } from "./Teams";
 import type { Game } from "@/lib/types";
@@ -39,7 +39,7 @@ export function Finale({ game }: { game: Game }) {
         ...questions.map(({ question }) => {
           const a = game.answers[question.id]?.[player.id];
           if (!a) return "";
-          return question.type === "text" || question.type === "estimate" ? a.text : question.options.filter((o) => a.choices.includes(o.id)).map((o) => o.text).join(" / ");
+          return isTyped(question) ? a.text : question.type === "order" ? a.choices.map((id) => question.options.find((o) => o.id === id)?.text).join(" > ") : question.options.filter((o) => a.choices.includes(o.id)).map((o) => o.text).join(" / ");
         }),
       ]),
     ];
@@ -92,7 +92,7 @@ export function Finale({ game }: { game: Game }) {
               <li key={question.id}>
                 <p className="font-semibold break-words">{question.prompt}</p>
                 <p className="text-mist">
-                  {question.type === "poll" ? `${answered} votes` : `${correct} of ${present} right`}
+                  {!isScored(question) ? `${answered} ${question.type === "poll" ? "votes" : "words"}` : `${correct} of ${present} right`}
                   {averageMs !== null && `, ${(averageMs / 1000).toFixed(1)} s on average`}
                 </p>
               </li>

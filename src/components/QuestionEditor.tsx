@@ -1,5 +1,6 @@
 "use client";
 import { compressImage } from "@/lib/download";
+import { isScored } from "@/lib/engine";
 import { newId } from "@/lib/ids";
 import { changeType, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
 import type { Question, QuestionType } from "@/lib/types";
@@ -12,11 +13,15 @@ const TYPES: { value: QuestionType; label: string; hint: string }[] = [
   { value: "text", label: "Typed answer", hint: "Capitals, accents and punctuation are ignored." },
   { value: "estimate", label: "Estimate", hint: "Everyone guesses a number. The closest third scores, the closest guess scores most." },
   { value: "poll", label: "Poll", hint: "No right answer, no acorns. Good for warming up." },
+  { value: "order", label: "Put in order", hint: "Write them in the right order, first one first. Players see them mixed." },
+  { value: "cloud", label: "Word cloud", hint: "Everyone types a word or two. The more people type it, the bigger it gets. No acorns." },
 ];
 
-export function QuestionEditor({ question: q, onChange, toolbar }: {
+export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
   question: Question;
   onChange: (edit: (q: Question) => Question) => void;
+  /** Told about every picture being shrunk, so hosting can wait for it. */
+  onPicture: (done: Promise<void>) => void;
   toolbar: React.ReactNode;
 }) {
   const { run, error, busy } = useAction();
@@ -58,7 +63,7 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) run(async () => set({ image: await compressImage(file) }));
+              if (file) onPicture(run(async () => set({ image: await compressImage(file) })));
             }}
           />
         </label>
@@ -66,8 +71,8 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
         <ErrorText>{error}</ErrorText>
       </div>
 
-      <fieldset>
-        <legend className="font-semibold">{q.type === "text" ? "Accepted answers" : q.type === "estimate" ? "True value" : "Options"}</legend>
+      {q.type === "cloud" ? <p className="text-mist">{type.hint}</p> : <fieldset>
+        <legend className="font-semibold">{q.type === "order" ? "In the right order" : q.type === "text" ? "Accepted answers" : q.type === "estimate" ? "True value" : "Options"}</legend>
         <p className="mb-3 text-mist">{type.hint}</p>
         {q.type === "estimate" && (
           <div className="flex gap-2">
@@ -96,13 +101,13 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
                 const right = q.correct.includes(option.id);
                 return (
                   <div key={option.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                    <Token index={i} className="size-10" />
+                    {q.type === "order" ? <span className="w-8 text-right text-xl font-bold text-amber">{i + 1}</span> : <Token index={i} className="size-10" />}
                     <input
                       className="field min-w-0 flex-1" maxLength={120} value={option.text} aria-label={`Option ${i + 1}`}
                       placeholder={`Option ${i + 1}`}
                       onChange={(e) => set({ options: q.options.with(i, { ...option, text: e.target.value }) })}
                     />
-                    {q.type !== "poll" && (
+                    {(q.type === "choice" || q.type === "boolean") && (
                       <button
                         aria-pressed={right} onClick={() => toggle(option.id)}
                         className={`btn w-24 ${right ? "!bg-good !text-bark" : ""}`}
@@ -121,10 +126,10 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
         {q.type === "text" && q.accepted.length < 10 && (
           <button className="btn mt-3" onClick={() => set({ accepted: [...q.accepted, ""] })}>Add another spelling</button>
         )}
-        {(q.type === "choice" || q.type === "poll") && q.options.length < MAX_OPTIONS && (
+        {(q.type === "choice" || q.type === "poll" || q.type === "order") && q.options.length < MAX_OPTIONS && (
           <button className="btn mt-3" onClick={() => set({ options: [...q.options, { id: newId(), text: "" }] })}>Add option</button>
         )}
-      </fieldset>
+      </fieldset>}
 
       <div className="flex flex-wrap items-end gap-5">
         <label>
@@ -133,7 +138,7 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
             {TIME_CHOICES.map((s) => <option key={s} value={s}>{s} seconds</option>)}
           </select>
         </label>
-        {q.type !== "poll" && (
+        {isScored(q) && (
           <label className="flex min-h-11 items-center gap-2 font-semibold">
             <input type="checkbox" className="size-5 accent-amber" checked={q.double} onChange={(e) => set({ double: e.target.checked })} />
             Double acorns

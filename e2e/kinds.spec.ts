@@ -1,0 +1,100 @@
+import { accessible, expect, start, test, write } from "./room";
+
+// Colours are checked on the finished screen, not halfway through a fade.
+test.use({ reducedMotion: "reduce" } as object);
+
+const KINDS = "Smallest first\n+ Ant\n+ Owl\n+ Whale\n\nThis evening?\n?";
+
+test("putting things in order, then a word cloud", async ({ room, browserName }) => {
+  const h = await room.open();
+  await write(h, "Kinds", KINDS);
+  const pin = await room.host(h, "Kinds");
+  const ann = await room.join(pin, "Ann");
+  const bo = await room.join(pin, "Bo");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+
+  // Everyone sees the same mixed list, and never the answer.
+  const shown = await h.getByRole("main").getByRole("listitem").allInnerTexts();
+  expect(shown.map((t) => t.trim())).not.toEqual(["Ant", "Owl", "Whale"]);
+  const options = ann.locator("form").getByRole("button", { name: /Ant|Owl|Whale/ });
+  expect((await options.allInnerTexts()).map((t) => t.trim())).toEqual(shown.map((t) => t.trim()));
+
+  const send = ann.getByRole("button", { name: "Send" });
+  await ann.getByRole("button", { name: "Whale" }).click();
+  await ann.getByRole("button", { name: "Ant" }).click();
+  await expect(send).toBeDisabled();
+  // Take one back, and the rest moves up.
+  await ann.getByRole("button", { name: "Whale" }).click();
+  await ann.getByRole("button", { name: "Owl" }).click();
+  await ann.getByRole("button", { name: "Whale" }).click();
+  await expect(ann.getByRole("button", { name: "Ant" })).toContainText("1");
+  if (browserName === "chromium") await accessible(ann, "ordering");
+  await send.click();
+  for (const name of ["Whale", "Owl", "Ant"]) await bo.getByRole("button", { name }).click();
+  await bo.getByRole("button", { name: "Send" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await expect(bo.getByText("Ant → Owl → Whale")).toBeVisible();
+  await expect(bo.getByText(/acorns behind Ann/)).toBeVisible();
+  await expect(h.getByText("1 got it")).toBeVisible();
+  if (browserName === "chromium") await accessible(h, "right order");
+
+  await h.getByRole("button", { name: "Standings" }).click();
+  await h.getByRole("button", { name: /Next/ }).click();
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await ann.getByLabel("Your answer").fill("Cosy");
+  await ann.getByRole("button", { name: "Send" }).click();
+  // Nobody can copy: the big screen shows words only at the end.
+  await expect(h.getByText("1 of 2 in")).toBeVisible();
+  await expect(h.getByText("Cosy")).toHaveCount(0);
+  await bo.getByLabel("Your answer").fill("cosy!");
+  await bo.getByRole("button", { name: "Send" }).click();
+  await expect(h.getByRole("list", { name: "Everyone's words" }).getByRole("listitem")).toHaveText(["Cosy, 2 times"]);
+  await expect(ann.getByText("Thanks for your word")).toBeVisible();
+  if (browserName === "chromium") await accessible(h, "word cloud");
+});
+
+test("extra time, a name from the dice, and answering with the keyboard", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Keys", "First?\n* yes\n- no\n! 10");
+  const pin = await room.host(h, "Keys");
+  const p = await room.phone();
+  await p.goto(`/play/${pin}`);
+  await p.getByRole("button", { name: "Pick a name for me" }).click();
+  await expect(p.getByLabel("Your name")).not.toHaveValue("");
+  await p.getByRole("button", { name: "Take a seat" }).click();
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await h.getByRole("button", { name: "+10 seconds" }).click();
+  await expect(p.getByRole("timer")).toHaveText(/^(1[5-9]|20)$/);
+  await p.keyboard.press("1");
+  await expect(p.getByText("Spot on")).toBeVisible();
+  await expect(h.getByRole("button", { name: "+10 seconds" })).toHaveCount(0);
+});
+
+test("practising alone, and once more what went wrong", async ({ room, browserName }) => {
+  const h = await room.phone();
+  await write(h, "Alone", "First?\n* yes\n- no\n\nSecond?\n~ 100 km\n\nThird?\n= owl");
+  await h.goto("/library");
+  await h.getByRole("listitem").filter({ hasText: "Alone" }).getByRole("link", { name: "Practise" }).click();
+  await h.getByRole("button", { name: "yes" }).click();
+  await expect(h.getByText("Spot on")).toBeVisible();
+  await expect(h.getByRole("timer")).toHaveCount(0);
+  await h.getByRole("button", { name: "Next question" }).click();
+  await h.getByLabel("Your estimate").fill("300");
+  await h.getByRole("button", { name: "Send" }).click();
+  await expect(h.getByText("Right answer: 100 km")).toBeVisible();
+  if (browserName === "chromium") await accessible(h, "practice result");
+  await h.keyboard.press("Enter");
+  await h.getByLabel("Your answer").fill("Owl");
+  await h.getByRole("button", { name: "Send" }).click();
+  await h.getByRole("button", { name: "See how you did" }).click();
+  await expect(h.getByText("2 of 3")).toBeVisible();
+  if (browserName === "chromium") await accessible(h, "practice end");
+  await h.getByRole("button", { name: "Practise that one again" }).click();
+  await expect(h.getByText("Question 1 of 1")).toBeVisible();
+  await h.getByLabel("Your estimate").fill("105");
+  await h.getByRole("button", { name: "Send" }).click();
+  await h.getByRole("button", { name: "See how you did" }).click();
+  await expect(h.getByText("1 of 1")).toBeVisible();
+});

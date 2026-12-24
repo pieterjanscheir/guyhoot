@@ -8,7 +8,7 @@ const one = (text: string) => parseQuizText(text).questions[0]!;
 test("the example shows every kind and is ready to host", () => {
   const { questions, problems } = parseQuizText(EXAMPLE);
   expect(problems).toEqual([]);
-  expect(questions.map((q) => q.type)).toEqual(["choice", "boolean", "text", "estimate", "poll"]);
+  expect(questions.map((q) => q.type)).toEqual(["choice", "boolean", "text", "estimate", "poll", "order", "cloud"]);
   expect(quizProblems({ ...newQuiz(), title: "Test", questions })).toEqual([]);
   const [choice, bool, text, estimate] = questions;
   expect(choice!.options.filter((o) => choice!.correct.includes(o.id)).map((o) => o.text)).toEqual(["Brussels"]);
@@ -77,4 +77,12 @@ test("names what it cannot read and keeps the rest", () => {
   expect(questions).toHaveLength(1);
   expect(problems).toHaveLength(4);
   expect(problems[0]).toBe("Question 1 (Lonely?): has no answers.");
+});
+
+test("things to put in order, and word clouds", () => {
+  const { questions, problems } = parseQuizText("Oldest first\n+ One\n+ Two\n+ Three\n! 45 double\n\nIn a word?\n?\n\nToo few\n+ One\n+ Two\n\nTwins\n+ One\n+ one\n+ Two\n\nBoth\n+ One\n= Two");
+  expect(questions.map((q) => q.type)).toEqual(["order", "cloud"]);
+  expect(questions[0]).toMatchObject({ seconds: 45, double: true });
+  expect(questions[0]!.options.map((o) => o.text)).toEqual(["One", "Two", "Three"]);
+  expect(problems).toHaveLength(3);
 });

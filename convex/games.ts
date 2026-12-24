@@ -216,6 +216,12 @@ export const shuffle = mutation({
   },
 });
 
+export const extend = mutation({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.extend(g, Date.now())),
+});
+
 export const setAuto = mutation({
   args: { owner: v.string(), pin: v.string(), auto: v.boolean() },
   handler: async (ctx, { owner, pin, auto }) =>

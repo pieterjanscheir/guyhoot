@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { OfferedLibrary, OtherDevice } from "@/components/OtherDevice";
 import { RecentGames, RunningGame } from "@/components/RecentGames";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes } from "@/lib/backend";
 import { download } from "@/lib/download";
-import { quizProblems } from "@/lib/engine";
+import { normalise, quizProblems } from "@/lib/engine";
 import { readyMadeQuizzes } from "@/lib/samples";
 import { duplicateQuiz, newQuiz, parseQuizFile } from "@/lib/quiz";
 
@@ -17,6 +17,10 @@ export default function Library() {
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
   const { run, error, busy } = useAction();
+
+  const [search, setSearch] = useState("");
+  const wanted = normalise(search);
+  const found = quizzes?.filter((q) => normalise(`${q.title} ${q.description}`).includes(wanted));
 
   const missing = quizzes ? readyMadeQuizzes.filter((r) => !quizzes.some((q) => q.id === r.id)) : [];
 
@@ -52,8 +56,12 @@ export default function Library() {
           <p className="mt-1 text-mist">Start with one question. You can add the rest later.</p>
         </div>
       )}
+      {quizzes && quizzes.length > 6 && (
+        <input className="field mb-4" type="search" aria-label="Search your quizzes" placeholder="Search your quizzes" value={search} onChange={(e) => setSearch(e.target.value)} />
+      )}
+      {quizzes && quizzes.length > 0 && found?.length === 0 && <p className="text-mist" role="status">No quiz with “{search}”.</p>}
       <ul className="grid gap-4 md:grid-cols-2">
-        {quizzes?.map((quiz) => {
+        {found?.map((quiz) => {
           const ready = quizProblems(quiz).length === 0;
           return (
             <li key={quiz.id} className="card flex flex-col gap-4">
@@ -74,6 +82,7 @@ export default function Library() {
                   onClick={() => run(async () => router.push(`/host/${await createGame(quiz.id)}`))}
                 >Host</button>
                 <Link className="btn" href={`/edit/${quiz.id}`}>Edit</Link>
+                {ready && <Link className="btn btn-quiet" href={`/practice/${quiz.id}`}>Practise</Link>}
                 <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz)))}>Copy</button>
                 <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>Export</button>
                 <ConfirmButton className="btn-quiet" disabled={busy} confirm="Really delete?" onConfirm={() => run(() => deleteQuiz(quiz.id))}>Delete</ConfirmButton>

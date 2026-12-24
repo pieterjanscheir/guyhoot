@@ -24,6 +24,7 @@ export const {
   setLocked,
   shuffleGame,
   setAuto,
+  extendQuestion,
   setTeams,
   pickTeam,
   removePlayer,

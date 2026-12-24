@@ -23,6 +23,7 @@ const action = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constant("teams" as const), n: fc.nat(5) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("team" as const), id, n: fc.integer({ min: -1, max: 5 }) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("shuffle" as const) }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant("extend" as const) }) },
 );
 type Action = typeof action extends fc.Arbitrary<infer A> ? A : never;
 
@@ -30,13 +31,14 @@ function apply(g: Game, a: Action, now: number): Game {
   const q = e.currentQuestion(g);
   switch (a.do) {
     case "join": return g.players[a.id] ? g : e.join(g, { id: a.id, name: a.id, look }, now);
-    case "answer": return e.answer(g, a.id, { questionId: q?.id ?? "none", choices: [q?.options[a.pick]?.id ?? "unknown"], text: a.text, bigHoot: a.bigHoot }, now);
+    case "answer": return e.answer(g, a.id, { questionId: q?.id ?? "none", choices: q?.type === "order" ? [...q.options.slice(a.pick), ...q.options.slice(0, a.pick)].map((o) => o.id) : [q?.options[a.pick]?.id ?? "unknown"], text: a.text, bigHoot: a.bigHoot }, now);
     case "advance": return e.advance(g, now);
     case "tick": return e.tick(g, now);
     case "remove": return e.removePlayer(g, a.id, now);
     case "auto": return e.setAuto(g, a.on, now);
     case "teams": return e.setTeams(g, a.n);
     case "team": return e.pickTeam(g, a.id, a.n);
+    case "extend": return e.extend(g, now);
     case "shuffle": return e.shuffle(g, () => 0.3);
   }
 }

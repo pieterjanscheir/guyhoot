@@ -1,0 +1,104 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useSecondsLeft } from "@/components/MoonTimer";
+import { Token } from "@/components/Token";
+import { ErrorText, useAction } from "@/components/ui";
+import { isScored, isTyped, MAX_WORD } from "@/lib/engine";
+import { play } from "@/lib/sound";
+import type { PlayerView } from "@/lib/types";
+
+type Input = { questionId: string; choices: string[]; text: string; bigHoot: boolean };
+
+/** The question on a phone. Gives its answer to `onAnswer`, so practising works without a server. */
+export function AnswerForm({ view, question, onAnswer, solo = false }: {
+  view: PlayerView;
+  question: NonNullable<PlayerView["question"]>;
+  onAnswer: (input: Input) => Promise<unknown>;
+  solo?: boolean;
+}) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [bigHoot, setBigHoot] = useState(false);
+  const typed = isTyped(question);
+  const order = question.type === "order";
+  /** Several taps and then Send, instead of one tap. */
+  const collect = question.multiple || order;
+  const seconds = useSecondsLeft(view.phaseEndsAt);
+  const { run, error, busy } = useAction();
+  const send = (choices: string[]) => {
+    play("tap");
+    run(() => onAnswer({ questionId: question.id, choices, text, bigHoot }));
+  };
+  const tap = (id: string) => {
+    if (!collect) return send([id]);
+    setPicked(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
+  };
+
+  // On a laptop the number keys answer too.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    keys.current = (e) => {
+      const option = question.options[Number(e.key) - 1];
+      if (typed || busy || !option || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      tap(option.id);
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <form className="flex flex-1 animate-rise flex-col gap-4" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
+      <div className="flex items-start gap-3">
+        <h1 className="flex-1 text-2xl font-bold break-words">{question.prompt}</h1>
+        {view.phaseEndsAt !== null && <span className={`rounded-full px-3 py-1 text-xl font-extrabold tabular-nums ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={`${seconds} seconds left`}>{seconds}</span>}
+      </div>
+      {question.multiple && <p className="text-mist">Pick every right answer, then send.</p>}
+      {order && <p className="text-mist">Tap them in the right order, first one first. Tap again to take one back.</p>}
+
+      {question.type === "estimate" ? (
+        <label className="flex items-center gap-3 text-2xl font-bold">
+          <input className="field text-3xl font-extrabold" type="number" step="any" aria-label="Your estimate" placeholder="Your guess" autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+          {question.unit}
+        </label>
+      ) : typed ? (
+        <input className="field text-2xl font-bold" aria-label="Your answer" placeholder={question.type === "cloud" ? "A word or two" : "Type your answer"} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={question.type === "cloud" ? MAX_WORD : 80} value={text} onChange={(e) => setText(e.target.value)} />
+      ) : (
+        <div className="flex flex-1 flex-col gap-3">
+          {question.options.map((option, i) => {
+            const on = picked.includes(option.id);
+            return (
+              <button
+                key={option.id} type="button" disabled={busy} aria-pressed={collect ? on : undefined}
+                onClick={() => tap(option.id)}
+                className={`flex min-h-16 max-h-32 flex-1 items-center gap-4 rounded-2xl p-3 text-left text-xl font-bold transition active:scale-[.98] ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
+              >
+                <Token index={i} className="size-12" />
+                <span className="min-w-0 break-words">{option.text}</span>
+                {on && (order
+                  ? <span className="ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-bark text-paper" aria-label={`number ${picked.indexOf(option.id) + 1}`}>{picked.indexOf(option.id) + 1}</span>
+                  : <span className="ml-auto pr-2" aria-hidden>✓</span>)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {(collect || typed) && (
+        <button className="btn btn-main min-h-14 text-xl" disabled={busy || (typed ? !text.trim() : order ? picked.length < question.options.length : picked.length === 0)}>Send</button>
+      )}
+      <ErrorText>{error}</ErrorText>
+      {!solo && isScored(question) && view.me.bigHootAvailable && (
+        <button
+          type="button" aria-pressed={bigHoot} onClick={() => { if (!bigHoot) play("hoot"); setBigHoot(!bigHoot); }}
+          className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-amber bg-amber/20" : "border-moss"}`}
+        >
+          <span className="font-bold">{bigHoot ? "Big Hoot is on" : "Use your Big Hoot"}</span>
+          <span className="block text-sm text-mist">Once per game, before you answer. Right doubles your acorns, wrong costs 50.</span>
+        </button>
+      )}
+    </form>
+  );
+}

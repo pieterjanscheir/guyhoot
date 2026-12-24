@@ -4,6 +4,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { hardQuestions } from "../src/lib/engine";
+import { readyMadeQuizzes } from "../src/lib/samples";
 import schema from "./schema";
 
 const modules = import.meta.glob(["./**/*.ts", "./**/*.js", "!./**/*.test.ts", "!./**/*.d.ts"]);
@@ -297,4 +298,46 @@ it("still finds the room after a long list of empty lobbies", async () => {
   vi.advanceTimersByTime(1000);
   last = await create();
   expect((await t.query(api.games.play, { pin, playerId: ann }))!.nextPin).toBe(last);
+});
+
+it("extra time holds back the clock that was already running", async () => {
+  const { t, pin, game, next, wait } = await setup();
+  await next();
+  await wait(4000);
+  const { phaseEndsAt } = await game();
+  await t.mutation(api.games.extend, { owner, pin });
+  expect((await game()).phaseEndsAt).toBe(phaseEndsAt! + 10_000);
+  await wait(phaseEndsAt! - Date.now() + 1000);
+  expect((await game()).phase).toBe("question");
+  await wait(10_000);
+  expect((await game()).phase).toBe("reveal");
+  await expect(t.mutation(api.games.extend, { owner, pin })).rejects.toThrow(/closed/);
+  await expect(t.mutation(api.games.extend, { owner: "x".repeat(48), pin })).rejects.toThrow();
+});
+
+it("stores and plays an order question and a word cloud", async () => {
+  const { t } = await setup();
+  const quiz = readyMadeQuizzes.find((q) => q.id === "ready-christmas")!;
+  const only = { ...quiz, questions: quiz.questions.filter((q) => q.type === "order" || q.type === "cloud") };
+  await t.mutation(api.quizzes.save, { owner, quiz: only });
+  const pin = await t.mutation(api.games.create, { owner, quizId: only.id });
+  await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look });
+  const next = async () => {
+    const { phase, index } = (await t.query(api.games.host, { owner, pin }))!;
+    await t.mutation(api.games.advance, { owner, pin, from: { phase, index } });
+    await vi.advanceTimersByTimeAsync(10);
+    await t.finishInProgressScheduledFunctions();
+  };
+  await next(); await next();
+  const [order, cloud] = only.questions;
+  await t.mutation(api.games.answer, { pin, playerId: ann, questionId: order!.id, choices: order!.options.map((o) => o.id), text: "", bigHoot: false });
+  await vi.advanceTimersByTimeAsync(10);
+  await t.finishInProgressScheduledFunctions();
+  expect((await t.query(api.games.play, { pin, playerId: ann }))!.result!.correct).toBe(true);
+  await next(); await next(); await next();
+  await t.mutation(api.games.answer, { pin, playerId: ann, questionId: cloud!.id, choices: [], text: "Cosy", bigHoot: false });
+  await vi.advanceTimersByTimeAsync(10);
+  await t.finishInProgressScheduledFunctions();
+  const done = (await t.query(api.games.host, { owner, pin }))!;
+  expect(Object.values(done.answers[cloud!.id]!)[0]!.text).toBe("Cosy");
 });

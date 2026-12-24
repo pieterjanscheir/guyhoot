@@ -32,7 +32,7 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
       >
         <h2 id="paste-title" className="text-2xl font-bold">Paste questions</h2>
         <p className="mt-1 text-mist">
-          One question per block, with an empty line between. <strong className="text-paper">*</strong> right, <strong className="text-paper">-</strong> wrong, <strong className="text-paper">=</strong> typed answer, <strong className="text-paper">~</strong> estimate, <strong className="text-paper">&gt;</strong> fact afterwards.
+          One question per block, with an empty line between. <strong className="text-paper">*</strong> right, <strong className="text-paper">-</strong> wrong, <strong className="text-paper">=</strong> typed answer, <strong className="text-paper">~</strong> estimate, <strong className="text-paper">+</strong> in order, <strong className="text-paper">?</strong> word cloud, <strong className="text-paper">&gt;</strong> fact afterwards.
         </p>
         <textarea
           className="field mt-4 h-72 font-mono text-base" aria-label="Questions as text" spellCheck={false}
