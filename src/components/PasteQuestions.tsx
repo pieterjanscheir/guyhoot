@@ -1,0 +1,54 @@
+"use client";
+import { useRef, useState } from "react";
+import { AI_INSTRUCTIONS, EXAMPLE, parseQuizText } from "@/lib/quiz-text";
+import type { Question } from "@/lib/types";
+
+/** Adds many questions at once from plain text. */
+export function PasteQuestions({ onAdd }: { onAdd: (questions: Question[]) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [text, setText] = useState("");
+  const [copied, setCopied] = useState(false);
+  const { questions, problems } = parseQuizText(text);
+
+  const add = () => {
+    onAdd(questions);
+    setText("");
+    dialog.current?.close();
+  };
+
+  return (
+    <>
+      <button className="btn btn-quiet mt-2 w-full" onClick={() => dialog.current?.showModal()}>Paste questions</button>
+      <dialog
+        ref={dialog} aria-labelledby="paste-title"
+        className="m-auto max-h-[92dvh] w-[min(44rem,94vw)] overflow-y-auto rounded-2xl bg-pine p-5 text-paper backdrop:bg-black/60"
+      >
+        <h2 id="paste-title" className="text-2xl font-bold">Paste questions</h2>
+        <p className="mt-1 text-mist">
+          One question per block, with an empty line between. <strong className="text-paper">*</strong> right, <strong className="text-paper">-</strong> wrong, <strong className="text-paper">=</strong> typed answer, <strong className="text-paper">~</strong> estimate, <strong className="text-paper">&gt;</strong> fact afterwards.
+        </p>
+        <textarea
+          className="field mt-4 h-72 font-mono text-base" aria-label="Questions as text" spellCheck={false}
+          placeholder={EXAMPLE} value={text} onChange={(e) => setText(e.target.value)}
+        />
+        <div aria-live="polite">
+          {problems.length > 0 && (
+            <ul className="mt-2 max-h-28 list-disc overflow-y-auto pl-5 text-amber">
+              {problems.map((p) => <li key={p}>{p}</li>)}
+            </ul>
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="btn btn-main" disabled={questions.length === 0} onClick={add}>
+            {questions.length === 0 ? "Add questions" : `Add ${questions.length} ${questions.length === 1 ? "question" : "questions"}`}
+          </button>
+          <button
+            className="btn"
+            onClick={() => navigator.clipboard.writeText(AI_INSTRUCTIONS).then(() => setCopied(true), () => setText(AI_INSTRUCTIONS))}
+          >{copied ? "Copied, paste it into your assistant" : "Copy instructions for an AI"}</button>
+          <button className="btn btn-quiet ml-auto" onClick={() => dialog.current?.close()}>Cancel</button>
+        </div>
+      </dialog>
+    </>
+  );
+}

@@ -2,6 +2,7 @@ import { newId } from "./ids";
 import type { Question, QuestionType, Quiz } from "./types";
 
 export const MAX_OPTIONS = 6;
+export const MAX_QUESTIONS = 100;
 export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90];
 
 export function newQuestion(type: QuestionType = "choice"): Question {
@@ -91,7 +92,7 @@ export function parseQuizFile(json: string): Quiz {
   const str = (v: unknown, max: number) =>
     typeof v === "string" ? v.slice(0, max) : "";
   const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate"];
-  const questions = raw.questions.slice(0, 100).map((q: any): Question => {
+  const questions = raw.questions.slice(0, MAX_QUESTIONS).map((q: any): Question => {
     if (!q || !types.includes(q.type)) throw bad;
     const ids = new Map<string, string>();
     const options = (Array.isArray(q.options) ? q.options : [])

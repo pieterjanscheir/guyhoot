@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PasteQuestions } from "@/components/PasteQuestions";
 import { QuestionEditor } from "@/components/QuestionEditor";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
-import { duplicateQuestion, newQuestion } from "@/lib/quiz";
+import { MAX_QUESTIONS, duplicateQuestion, newQuestion } from "@/lib/quiz";
 import type { Question, Quiz } from "@/lib/types";
 
 export default function EditPage() {
@@ -86,6 +87,12 @@ function Editor({ initial }: { initial: Quiz }) {
     setQuestions(quiz.questions.toSpliced(position, 0, q));
     setActiveId(q.id);
   };
+  const paste = (added: Question[]) => {
+    // The blank question a new quiz starts with has done its job.
+    const kept = quiz.questions.filter((q) => q.prompt.trim() || q.image || q.options.some((o) => o.text.trim()) || q.accepted.some((a) => a.trim()));
+    setQuestions([...kept, ...added].slice(0, MAX_QUESTIONS));
+    setActiveId(added[0]!.id);
+  };
   const move = (by: number) => {
     const list = [...quiz.questions];
     const [q] = list.splice(at, 1);
@@ -135,6 +142,7 @@ function Editor({ initial }: { initial: Quiz }) {
             ))}
           </ol>
           <button className="btn mt-3 w-full" onClick={() => insert(newQuestion(), at + 1)}>Add question</button>
+          <PasteQuestions onAdd={paste} />
         </nav>
 
         <main className="min-w-0">
