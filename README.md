@@ -6,6 +6,7 @@ A live quiz for a room full of night owls. The host puts the quiz on a big scree
 npm install
 npm run dev     # http://localhost:3000
 npm test        # game rules
+npm run e2e     # plays through it in a browser; first time: npx playwright install chromium
 ```
 
 ## Playing
