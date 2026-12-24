@@ -228,10 +228,13 @@ it("takes the room along to the next game", async () => {
   const last = await create();
   expect((await view())!.nextPin).toBe(last);
   expect(await nextOf(other, cy)).toBe(last);
-  vi.advanceTimersByTime(61 * 60 * 1000);
+  // Still the same evening, but not the next day.
+  vi.advanceTimersByTime(2 * 60 * 60 * 1000);
   const later = await create();
-  expect((await view())!.nextPin).toBe(last);
-  expect(await nextOf(other, cy)).toBe(later);
+  expect((await view())!.nextPin).toBe(later);
+  vi.advanceTimersByTime(7 * 60 * 60 * 1000);
+  await create();
+  expect((await view())!.nextPin).toBe(later);
 });
 
 it("reports a question nobody answered", async () => {
@@ -269,4 +272,13 @@ it("leads from one prepared round to the next", async () => {
   await t.mutation(api.games.advance, { owner, pin: second, from: { phase: "lobby", index: -1 } });
   await t.mutation(api.games.end, { owner, pin: second });
   expect(await nextOf(second)).toBe(third);
+  // A game that already runs goes before a lobby that waits.
+  await t.mutation(api.games.join, { pin: third, id: ann, name: "Ann", look });
+  await create();
+  const running = await create();
+  await t.mutation(api.games.join, { pin: running, id: bo, name: "Bo", look });
+  await t.mutation(api.games.advance, { owner, pin: third, from: { phase: "lobby", index: -1 } });
+  await t.mutation(api.games.advance, { owner, pin: running, from: { phase: "lobby", index: -1 } });
+  await t.mutation(api.games.end, { owner, pin: third });
+  expect(await nextOf(third)).toBe(running);
 });

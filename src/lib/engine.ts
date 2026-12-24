@@ -58,7 +58,7 @@ export function createGame(quiz: Quiz, pin: string, now: number): Game {
   };
 }
 
-const HOUR = 60 * 60 * 1000;
+const SAME_EVENING_MS = 6 * 60 * 60 * 1000;
 
 /**
  * Games whose players are probably still in the room when their host opens or
@@ -66,16 +66,18 @@ const HOUR = 60 * 60 * 1000;
  * lobbies without players: those may be rounds prepared in advance.
  */
 export function leftBehind<G extends Pick<Game, "phase" | "index" | "phaseStartedAt">>(games: G[], now: number): G[] {
-  return games.filter((g) => g.phase === "lobby"
-    ? now - g.phaseStartedAt < 6 * HOUR
-    : g.phase === "finished" && g.index >= 0 && now - g.phaseStartedAt < HOUR);
+  return games.filter((g) => (g.phase === "lobby" || (g.phase === "finished" && g.index >= 0)) && now - g.phaseStartedAt < SAME_EVENING_MS);
 }
 
-/** The round prepared to follow this game: the first lobby its host opened after it. */
+/**
+ * Where to go when this game ends: the later game its host is running already,
+ * otherwise the first lobby that was prepared after it.
+ */
 export function preparedNext(game: Pick<Game, "createdAt">, others: Pick<Game, "pin" | "phase" | "createdAt">[], now: number): string | undefined {
-  return others
-    .filter((g) => g.phase === "lobby" && g.createdAt > game.createdAt && now - g.createdAt < 6 * HOUR)
-    .sort((a, b) => a.createdAt - b.createdAt)[0]?.pin;
+  const later = others
+    .filter((g) => canJoin(g) && g.createdAt > game.createdAt && now - g.createdAt < SAME_EVENING_MS)
+    .sort((a, b) => a.createdAt - b.createdAt);
+  return (later.findLast((g) => g.phase !== "lobby") ?? later[0])?.pin;
 }
 
 /** Whether pointing a phone to this game still makes sense. */

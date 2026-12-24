@@ -40,6 +40,8 @@ test("reads numbers in Belgian and English notation", () => {
 test("only strips numbers that count up", () => {
   const prompts = parseQuizText("1. One?\ntrue\n\n24. December is a holiday.\ntrue\n\n2. Two?\ntrue").questions.map((q) => q.prompt);
   expect(prompts).toEqual(["One?", "24. December is a holiday.", "Two?"]);
+  const dates = parseQuizText("24. December?\ntrue\n\nA?\ntrue\n\nB?\ntrue\n\n25. December?\ntrue").questions.map((q) => q.prompt);
+  expect(dates).toEqual(["24. December?", "A?", "B?", "25. December?"]);
   const later = parseQuizText("11. Eleven?\ntrue\n\n12. Twelve?\ntrue\n\n1. New round?\ntrue").questions.map((q) => q.prompt);
   expect(later).toEqual(["Eleven?", "Twelve?", "New round?"]);
 });

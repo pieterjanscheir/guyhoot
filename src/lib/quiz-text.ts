@@ -72,9 +72,10 @@ export function parseQuizText(source: string): ParsedText {
   // Lists are often numbered, from any number; "24. December" stands alone, so it stays.
   const listed = blocks.map((lines) => /^(\d{1,3})[.)]\s+(?=\S)/.exec(lines[0]!));
   const numbers = listed.map((m) => (m ? Number(m[1]) : NaN));
+  const isList = listed.filter(Boolean).length * 2 > blocks.length;
   blocks.forEach((lines, i) => {
     const n = numbers[i]!;
-    if (n === 1 || numbers.indexOf(n - 1) !== -1 && numbers.indexOf(n - 1) < i || numbers.lastIndexOf(n + 1) > i) lines[0] = lines[0]!.slice(listed[i]![0].length);
+    if (n === 1 || (isList && (numbers.slice(0, i).includes(n - 1) || numbers.slice(i + 1).includes(n + 1)))) lines[0] = lines[0]!.slice(listed[i]![0].length);
     const name = `Question ${i + 1} (${lines[0]!.slice(0, 40)})`;
     const result = parseBlock(lines, (note) => notes.push(`${name}: ${note}`));
     if (typeof result === "string") problems.push(`${name}: ${result}`);

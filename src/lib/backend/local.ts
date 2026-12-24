@@ -158,13 +158,14 @@ async function bringAlong(pin: string) {
 }
 
 export async function advanceGame(pin: string, from: { phase: string; index: number }) {
-  await mutateGame(pin, (g) =>
+  let started = false;
+  await mutateGame(pin, (g) => {
     // A double click, or a click that raced the timer, must not skip a phase.
-    g.phase === from.phase && g.index === from.index
-      ? engine.advance(g, Date.now())
-      : g,
-  );
-  if (from.phase === "lobby") await bringAlong(pin);
+    if (g.phase !== from.phase || g.index !== from.index) return g;
+    started = g.phase === "lobby";
+    return engine.advance(g, Date.now());
+  });
+  if (started) await bringAlong(pin);
 }
 export const tickGame = (pin: string) =>
   mutateGame(pin, (g) => engine.tick(g, Date.now()));

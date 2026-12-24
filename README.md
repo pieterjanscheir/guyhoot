@@ -17,7 +17,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
 - **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.
 - **Your owl:** a phone remembers its name and owl for the next time.
-- **Next game:** when the host opens another game within an hour, everyone still on the final screen can join it with one tap, same name and owl.
+- **Next game:** when the host opens another game the same evening, everyone still on the final screen can join it with one tap, same name and owl.
 - **Revenge:** the final screen can turn the questions most of the room got wrong into a new quiz.
 - **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
 - **Clicker:** space, right arrow or page down moves the host screen on.
