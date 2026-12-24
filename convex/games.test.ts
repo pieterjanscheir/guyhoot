@@ -188,3 +188,17 @@ it("lists the host's own games, without the ones nobody joined", async () => {
   expect(JSON.stringify(game)).not.toContain(ann);
   expect(await t.query(api.games.recent, { owner: "x".repeat(48) })).toEqual([]);
 });
+
+it("shuffles this game only, before it starts, for its host", async () => {
+  const { t, pin, game, next } = await setup();
+  const before = (await t.query(api.quizzes.get, { owner, id: "sample-belgium" }))!;
+  await t.mutation(api.games.shuffle, { owner, pin });
+  const after = await game();
+  expect(after.shuffled).toBe(true);
+  expect(Object.keys(after.players)).toHaveLength(2);
+  expect(after.quiz.questions.map((q) => q.id).sort()).toEqual(before.questions.map((q) => q.id).sort());
+  expect(await t.query(api.quizzes.get, { owner, id: "sample-belgium" })).toEqual(before);
+  await expect(t.mutation(api.games.shuffle, { owner: "x".repeat(48), pin })).rejects.toThrow(/Only the host/);
+  await next();
+  await expect(t.mutation(api.games.shuffle, { owner, pin })).rejects.toThrow(/fixed/);
+});

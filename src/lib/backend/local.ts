@@ -155,6 +155,8 @@ export const endGame = (pin: string) =>
   mutateGame(pin, (g) => engine.endGame(g, Date.now()));
 export const setLocked = (pin: string, locked: boolean) =>
   mutateGame(pin, (g) => ({ ...g, locked }));
+export const shuffleGame = (pin: string) =>
+  mutateGame(pin, (g) => engine.shuffle(g, Math.random));
 export const setAuto = (pin: string, auto: boolean) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
 export const setTeams = (pin: string, teams: number) =>

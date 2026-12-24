@@ -115,6 +115,38 @@ export function removePlayer(game: Game, playerId: string, now: number): Game {
   return closeIfEveryoneAnswered({ ...game, players, answers }, now);
 }
 
+/* ---------- order ---------- */
+
+function mixed<T>(list: T[], random: () => number): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * Mixes the questions and their options for this game only. Opening polls stay
+ * first, as they are there to warm up, and true stays above false.
+ */
+export function shuffle(game: Game, random: () => number): Game {
+  if (game.phase !== "lobby") throw new GameError("The order is fixed once the game has started.");
+  const { questions } = game.quiz;
+  const firstScored = questions.findIndex((q) => q.type !== "poll");
+  const opening = firstScored < 0 ? questions.length : firstScored;
+  return {
+    ...game,
+    shuffled: true,
+    quiz: {
+      ...game.quiz,
+      questions: [...questions.slice(0, opening), ...mixed(questions.slice(opening), random)].map((q) =>
+        q.type === "boolean" ? q : { ...q, options: mixed(q.options, random) },
+      ),
+    },
+  };
+}
+
 /* ---------- teams ---------- */
 
 function smallestTeam(teams: number, players: Player[]): number {

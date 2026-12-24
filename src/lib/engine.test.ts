@@ -118,6 +118,27 @@ describe("estimates", () => {
   });
 });
 
+describe("shuffling", () => {
+  it("keeps every question answerable, warm-up polls first, and true above false", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const sample of sampleQuizzes) {
+      const before = e.createGame(sample, "1", 0);
+      const after = e.shuffle(before, random);
+      expect(after.quiz.questions.map((q) => q.id)).not.toEqual(sample.questions.map((q) => q.id));
+      expect(after.quiz.questions.map((q) => q.id).sort()).toEqual(sample.questions.map((q) => q.id).sort());
+      if (sample.questions[0]!.type === "poll") expect(after.quiz.questions[0]!.id).toBe(sample.questions[0]!.id);
+      for (const q of after.quiz.questions) {
+        const original = sample.questions.find((o) => o.id === q.id)!;
+        expect(e.correctLabels(q).sort()).toEqual(e.correctLabels(original).sort());
+        if (q.type === "boolean") expect(q.options).toEqual(original.options);
+      }
+      expect(before.quiz.questions).toEqual(sample.questions);
+    }
+    expect(() => e.shuffle(open(start("Ann")), random)).toThrow(/fixed/);
+  });
+});
+
 describe("autopilot", () => {
   it("moves on by itself until the end", () => {
     let g = e.setAuto(open(start("Ann")), true, 10000);

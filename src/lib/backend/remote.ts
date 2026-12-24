@@ -205,6 +205,9 @@ export async function endGame(pin: string): Promise<void> {
 export async function setLocked(pin: string, locked: boolean): Promise<void> {
   await mutate(api.games.setLocked, { owner: ownerKey(), pin, locked });
 }
+export async function shuffleGame(pin: string): Promise<void> {
+  await mutate(api.games.shuffle, { owner: ownerKey(), pin });
+}
 export async function setAuto(pin: string, auto: boolean): Promise<void> {
   await mutate(api.games.setAuto, { owner: ownerKey(), pin, auto });
 }

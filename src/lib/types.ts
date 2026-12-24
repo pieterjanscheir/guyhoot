@@ -81,6 +81,8 @@ export type Game = {
   locked: boolean;
   /** The game moves on by itself, so the host can play along. */
   auto?: boolean;
+  /** Questions and options were put in a random order. */
+  shuffled?: boolean;
   /** Number of teams; absent when everyone plays for themselves. */
   teams?: number;
   players: Record<string, Player>;

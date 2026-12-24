@@ -22,6 +22,7 @@ export const {
   tickGame,
   endGame,
   setLocked,
+  shuffleGame,
   setAuto,
   setTeams,
   pickTeam,

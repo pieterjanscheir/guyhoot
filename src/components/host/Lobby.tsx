@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Owl } from "@/components/Owl";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { removePlayer, setLocked, setTeams } from "@/lib/backend";
+import { removePlayer, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
 import { TEAM_CHOICES } from "@/lib/engine";
 import type { Game, Player } from "@/lib/types";
@@ -30,6 +30,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
         <p className="text-xl font-bold" aria-live="polite">{players.length} {players.length === 1 ? "owl" : "owls"} in the tree</p>
         <button className="btn" aria-pressed={game.locked} onClick={() => run(() => setLocked(game.pin, !game.locked))}>{game.locked ? "Reopen the door" : "Close the door"}</button>
         <button className="btn" disabled={adding || game.locked} onClick={() => run(() => addBot(game))}>Add practice owl</button>
+        <button className="btn" onClick={() => run(() => shuffleGame(game.pin))}>{game.shuffled ? "Shuffled ✓" : "Shuffle"}</button>
         <label className="flex items-center gap-2">
           <span className="sr-only">Play in teams</span>
           <select className="btn" value={game.teams ?? 0} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); run(() => setTeams(game.pin, teams)); }}>

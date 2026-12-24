@@ -180,6 +180,16 @@ export const setTeams = mutation({
     change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setTeams(g, teams)),
 });
 
+/** Writes the quiz snapshot itself, which `change` never does. */
+export const shuffle = mutation({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const doc = await needHosted(ctx, pin, owner);
+    const { quiz, shuffled } = rule(() => engine.shuffle(toGame(doc, [], []), Math.random));
+    await ctx.db.patch(doc._id, { quiz, shuffled });
+  },
+});
+
 export const setAuto = mutation({
   args: { owner: v.string(), pin: v.string(), auto: v.boolean() },
   handler: async (ctx, { owner, pin, auto }) =>

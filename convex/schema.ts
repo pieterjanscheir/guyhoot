@@ -52,6 +52,7 @@ export default defineSchema({
     locked: v.boolean(),
     teams: v.optional(v.number()),
     auto: v.optional(v.boolean()),
+    shuffled: v.optional(v.boolean()),
     createdAt: v.number(),
   })
     .index("by_pin", ["pin"])

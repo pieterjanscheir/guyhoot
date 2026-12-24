@@ -14,6 +14,7 @@ npm test        # game rules
 - **Points:** 100 acorns for a right answer, up to 50 more for speed and up to 50 for a streak. In an estimate the closest third scores, and the very closest gets 150.
 - **Big Hoot:** once per game, before answering. Right doubles the acorns, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
+- **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.
 - **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
 - **Clicker:** space, right arrow or page down moves the host screen on.
 
