@@ -240,14 +240,15 @@ export async function joinGame(
   input: { name: string; look: Look; bot?: boolean },
 ): Promise<string> {
   const id = newId();
-  // A roomful joining in the same second can collide. The id makes a retry safe.
+  // A roomful joining in the same second can collide, above all when the next game
+  // appears on every phone at once. The id makes a retry safe.
   for (let attempt = 1; ; attempt++) {
     try {
       await mutate(api.games.join, { pin, id, ...input });
       return id;
     } catch (e) {
-      if (!(e instanceof ServerTrouble) || attempt === 4) throw e;
-      await new Promise((resolve) => setTimeout(resolve, attempt * 300 * (0.5 + Math.random())));
+      if (!(e instanceof ServerTrouble) || attempt === 8) throw e;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(attempt, 4) * 600 * Math.random()));
     }
   }
 }
