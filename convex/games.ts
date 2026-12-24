@@ -178,10 +178,16 @@ export const play = query({
     if (!game) return null;
     const question = game.quiz.questions[game.index];
     const mine = question && (await findAnswer(ctx, game._id, question.id, playerId));
-    return engine.playerView(
-      toGame(game, await loadPlayers(ctx, game._id), mine ? [mine] : []),
-      playerId,
-    );
+    // Phones watch this query, so whatever it reads makes all of them reload when it changes.
+    // Only screens that show a rank or team sizes need to know about the others.
+    const needsEveryone =
+      game.phase === "reveal" ||
+      game.phase === "standings" ||
+      game.phase === "finished" ||
+      (game.phase === "lobby" && game.teams !== undefined);
+    const me = needsEveryone ? null : await findPlayer(ctx, game._id, playerId);
+    const players = needsEveryone ? await loadPlayers(ctx, game._id) : me ? [me] : [];
+    return engine.playerView(toGame(game, players, mine ? [mine] : []), playerId);
   },
 });
 
@@ -201,8 +207,13 @@ export const join = mutation({
 
 export const pickTeam = mutation({
   args: { pin: v.string(), playerId: v.string(), team: v.number() },
-  handler: async (ctx, { pin, playerId, team }) =>
-    change(ctx, await need(ctx, pin), (g) => engine.pickTeam(g, playerId, team)),
+  handler: async (ctx, { pin, playerId, team }) => {
+    // Like `answer`: touch only this player, so a roomful switching at once does not conflict.
+    const doc = await need(ctx, pin);
+    const player = await findPlayer(ctx, doc._id, playerId);
+    const after = rule(() => engine.pickTeam(toGame(doc, player ? [player] : [], []), playerId, team));
+    await ctx.db.patch(player!._id, { team: after.players[playerId]!.team });
+  },
 });
 
 /** Used by a player leaving and by the host removing someone; both know the secret id. */

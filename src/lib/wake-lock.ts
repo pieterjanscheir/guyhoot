@@ -8,7 +8,7 @@ export function useWakeLock(active: boolean) {
     let lock: WakeLockSentinel | null = null;
     let stopped = false;
     const request = async () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
       try {
         const next = await navigator.wakeLock.request("screen");
         if (stopped) void next.release();
@@ -19,9 +19,12 @@ export function useWakeLock(active: boolean) {
     };
     void request();
     document.addEventListener("visibilitychange", request);
+    // Some browsers only grant it right after a tap.
+    document.addEventListener("pointerdown", request);
     return () => {
       stopped = true;
       document.removeEventListener("visibilitychange", request);
+      document.removeEventListener("pointerdown", request);
       void lock?.release();
     };
   }, [active]);

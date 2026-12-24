@@ -42,13 +42,24 @@ function ownerKey(): string {
 /** A private link that opens this library elsewhere. The key sits after the #, so it never reaches a server log. */
 export const libraryLink = (): string | null => `${location.origin}/library#key=${ownerKey()}`;
 
-/** The key in the address bar, if it belongs to another library than the one in this browser. */
+const PREVIOUS = "guyhoot:previous-owner";
+
+/**
+ * The key in the address bar, if it belongs to another library than the one in
+ * this browser. Removes it from the bar: the screen may be on a projector.
+ */
 export function offeredLibrary(): string | null {
   const key = /^#key=([0-9a-f]{48})$/.exec(location.hash)?.[1];
-  return key && key !== localStorage.getItem(OWNER) ? key : null;
+  if (!key) return null;
+  history.replaceState(null, "", location.pathname);
+  return key !== localStorage.getItem(OWNER) ? key : null;
 }
 
+/** The library this browser had before the last switch. */
+export const previousLibrary = (): string | null => localStorage.getItem(PREVIOUS);
+
 export function openLibrary(key: string) {
+  localStorage.setItem(PREVIOUS, ownerKey());
   localStorage.setItem(OWNER, key);
   location.replace("/library");
 }
@@ -142,13 +153,14 @@ function upload(dataUrl: string): Promise<string> {
   return pending;
 }
 
-export async function saveQuiz(quiz: Quiz): Promise<void> {
+/** Resolves to the new `updatedAt`, which the next save has to build on. */
+export async function saveQuiz(quiz: Quiz): Promise<number> {
   const questions = await Promise.all(
     quiz.questions.map(async (q) =>
       q.image?.startsWith("data:") ? { ...q, image: await upload(q.image) } : q,
     ),
   );
-  await mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions } });
+  return mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions } });
 }
 
 export async function deleteQuiz(id: string): Promise<void> {

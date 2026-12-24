@@ -37,6 +37,21 @@ test("reads numbers in Belgian and English notation", () => {
   expect(target("-40 °C")).toBe(-40);
 });
 
+test("refuses what is not one number, and says how doubtful ones are read", () => {
+  for (const bad of ["10-20 km", "1969-07-20", "1e6", "12 5 km", "5'11", "1.2.3", "about 5"])
+    expect(parseQuizText(`Q?\n~ ${bad}`).problems, bad).toHaveLength(1);
+  expect(parseQuizText("Q?\n~ 8.849 km").notes).toEqual(['Question 1 (Q?): "8.849 km" is read as 8849 km.']);
+  expect(parseQuizText("Q?\n~ 12.5 km\n\nR?\n~ 1.000.000\n\nS?\n~ 384400 km").notes).toEqual([]);
+});
+
+test("never drops or shortens anything silently", () => {
+  expect(parseQuizText("Q?\ntrue\nfalse").problems).toHaveLength(1);
+  expect(parseQuizText("Q?\n~ 1\n~ 2").problems).toHaveLength(1);
+  expect(parseQuizText(`Q?\n* ${"x".repeat(121)}\n- b`).problems).toHaveLength(1);
+  const fenced = parseQuizText("Here is your quiz:\n```\nOne?\ntrue\n```");
+  expect(fenced.questions.map((q) => q.prompt)).toEqual(["One?"]);
+});
+
 test("time and double points", () => {
   expect(one("Q?\n* a\n- b\n! 30 double")).toMatchObject({ seconds: 30, double: true });
   expect(one("Q?\n- a\n- b\n! 25 double")).toMatchObject({ type: "poll", seconds: 30, double: false });

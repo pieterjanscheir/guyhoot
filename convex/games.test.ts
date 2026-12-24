@@ -156,3 +156,13 @@ it("stores teams, and forgets them when switched off", async () => {
   expect((await game()).teams).toBeUndefined();
   await expect(t.mutation(api.games.setTeams, { owner: "x".repeat(48), pin, teams: 2 })).rejects.toThrow(/Only the host/);
 });
+
+it("refuses to overwrite a quiz that changed on another device", async () => {
+  const { t } = await setup();
+  const id = "sample-web";
+  const quiz = (await t.query(api.quizzes.get, { owner, id }))!;
+  const updatedAt = await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Phone" } });
+  await expect(t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop" } })).rejects.toThrow(/another device/);
+  await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop, later", updatedAt } });
+  expect((await t.query(api.quizzes.get, { owner, id }))!.title).toBe("Laptop, later");
+});

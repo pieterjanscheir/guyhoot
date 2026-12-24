@@ -8,6 +8,37 @@ npm run dev     # http://localhost:3000
 npm test        # game rules
 ```
 
+## Playing
+
+- **Questions:** choice (one or several right), true or false, typed, estimate and poll.
+- **Points:** 100 acorns for a right answer, up to 50 more for speed and up to 50 for a streak. In an estimate the closest third scores, and the very closest gets 150.
+- **Big Hoot:** once per game, before answering. Right doubles the acorns, wrong costs 50.
+- **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
+- **Clicker:** space, right arrow or page down moves the host screen on.
+
+## Questions as text
+
+*Paste questions* in the editor reads one question per block, with an empty line between:
+
+```text
+What is the capital of Belgium?
+* Brussels
+- Antwerp
+> It has 19 municipalities.
+! 30 double
+
+Which animal sleeps upside down?
+= bat
+
+How tall is the Atomium?
+~ 102 m
+
+An owl can turn its head all the way round.
+false
+```
+
+`*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `>` a fact shown afterwards, `!` seconds and double points. *Copy instructions for an AI* puts a prompt for this format on the clipboard.
+
 ## Data
 
 Without configuration everything lives in the browser: open the host screen and `/play/<pin>` in two tabs of the same browser to try it.
@@ -22,6 +53,6 @@ npx convex dev  # signs in, creates the project, writes .env.local
 - `src/lib/backend/`: `local.ts` and `remote.ts`, with the same exports
 - `convex/`: schema and server functions; the server keeps time and removes games after a week
 
-There are no accounts yet. A secret key in the browser owns its quizzes, so clearing site data loses access to them.
+There are no accounts. A secret key in the browser owns its quizzes. *Use these quizzes on another device* in the library shows a private link with that key: it opens the same library elsewhere, and it is the only way back after clearing site data. Anyone with the link can change the quizzes.
 
 On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dashboard) for the Production environment. The build then publishes the Convex functions and connects the site to them; see `scripts/vercel-build.mjs`. Without the key, the site runs on browser storage only.

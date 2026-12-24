@@ -32,7 +32,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
         <button className="btn" disabled={adding || game.locked} onClick={() => run(() => addBot(game))}>Add practice owl</button>
         <label className="flex items-center gap-2">
           <span className="sr-only">Play in teams</span>
-          <select className="btn" value={game.teams ?? 0} onChange={(e) => { const teams = Number(e.target.value); run(() => setTeams(game.pin, teams)); }}>
+          <select className="btn" value={game.teams ?? 0} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); run(() => setTeams(game.pin, teams)); }}>
             <option value={0}>No teams</option>
             {TEAM_CHOICES.map((n) => <option key={n} value={n}>{n} teams</option>)}
           </select>

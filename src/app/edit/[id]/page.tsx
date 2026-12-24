@@ -7,7 +7,7 @@ import { QuestionEditor } from "@/components/QuestionEditor";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
-import { MAX_QUESTIONS, duplicateQuestion, newQuestion } from "@/lib/quiz";
+import { MAX_QUESTIONS, duplicateQuestion, isBlank, newQuestion } from "@/lib/quiz";
 import type { Question, Quiz } from "@/lib/types";
 
 export default function EditPage() {
@@ -29,6 +29,8 @@ function Editor({ initial }: { initial: Quiz }) {
   const { run, error, busy, setError } = useAction();
   const latest = useRef(initial);
   const dirty = useRef(false);
+  /** The stored version our edits build on. */
+  const version = useRef(initial.updatedAt);
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   /** Saves run one after another, always with the newest version. */
@@ -39,7 +41,7 @@ function Editor({ initial }: { initial: Quiz }) {
         while (dirty.current) {
           dirty.current = false;
           try {
-            await saveQuiz(latest.current);
+            version.current = await saveQuiz({ ...latest.current, updatedAt: version.current });
           } catch (e) {
             dirty.current = true;
             throw e;
@@ -50,6 +52,16 @@ function Editor({ initial }: { initial: Quiz }) {
     saving.current = run;
     return run;
   }, []);
+
+  // Another device saved this quiz: follow it, unless there is an unsaved edit here.
+  // In that case the save is refused and says so.
+  useEffect(() => {
+    if (dirty.current || initial.updatedAt <= version.current) return;
+    version.current = initial.updatedAt;
+    latest.current = initial;
+    setQuiz(initial);
+    setActiveId((id) => (initial.questions.some((q) => q.id === id) ? id : (initial.questions[0]?.id ?? null)));
+  }, [initial]);
 
   /** Takes a function, so slow edits such as pictures build on what is there by then. */
   const update = (edit: (quiz: Quiz) => Quiz) => {
@@ -87,10 +99,10 @@ function Editor({ initial }: { initial: Quiz }) {
     setQuestions(quiz.questions.toSpliced(position, 0, q));
     setActiveId(q.id);
   };
+  // Pasting replaces the blank question a new quiz starts with.
+  const written = quiz.questions.filter((q) => !isBlank(q));
   const paste = (added: Question[]) => {
-    // The blank question a new quiz starts with has done its job.
-    const kept = quiz.questions.filter((q) => q.prompt.trim() || q.image || q.options.some((o) => o.text.trim()) || q.accepted.some((a) => a.trim()));
-    setQuestions([...kept, ...added].slice(0, MAX_QUESTIONS));
+    setQuestions([...written, ...added]);
     setActiveId(added[0]!.id);
   };
   const move = (by: number) => {
@@ -142,7 +154,7 @@ function Editor({ initial }: { initial: Quiz }) {
             ))}
           </ol>
           <button className="btn mt-3 w-full" onClick={() => insert(newQuestion(), at + 1)}>Add question</button>
-          <PasteQuestions onAdd={paste} />
+          <PasteQuestions room={MAX_QUESTIONS - written.length} onAdd={paste} />
         </nav>
 
         <main className="min-w-0">

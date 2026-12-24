@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { sampleQuizzes } from "../src/lib/samples";
+import { CHANGED_ELSEWHERE } from "../src/lib/quiz";
 import type { Quiz } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
@@ -58,15 +59,22 @@ export const save = mutation({
     if (quiz.questions.length > 100) throw new ConvexError("A quiz can have 100 questions at most.");
     if (quiz.questions.some((q) => q.image && !q.image.startsWith("https://")))
       throw new ConvexError("That picture was not uploaded properly.");
-    const doc = { owner, ...quiz, updatedAt: Date.now() };
     const existing = await findQuiz(ctx, owner, quiz.id);
-    if (existing) return void (await ctx.db.replace(existing._id, doc));
+    // The version this edit started from must still be the newest one.
+    if (existing && existing.updatedAt > quiz.updatedAt) throw new ConvexError(CHANGED_ELSEWHERE);
+    const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
+    const doc = { owner, ...quiz, updatedAt };
+    if (existing) {
+      await ctx.db.replace(existing._id, doc);
+      return updatedAt;
+    }
     const all = await ctx.db
       .query("quizzes")
       .withIndex("by_owner", (q) => q.eq("owner", owner))
       .take(MAX_QUIZZES);
     if (all.length >= MAX_QUIZZES) throw new ConvexError("Your library is full. Delete a quiz first.");
     await ctx.db.insert("quizzes", doc);
+    return updatedAt;
   },
 });
 

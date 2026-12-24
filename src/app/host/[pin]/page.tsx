@@ -80,7 +80,8 @@ function Host({ game }: { game: Game }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || phase === "finished") return;
       const target = e.target as HTMLElement;
-      if (target.closest("button, a, input, select, textarea, summary") && e.key === " ") return;
+      if (target.closest("input, select, textarea")) return;
+      if (target.closest("button, a, summary") && e.key === " ") return;
       if (![" ", "ArrowRight", "PageDown"].includes(e.key)) return;
       e.preventDefault();
       next();

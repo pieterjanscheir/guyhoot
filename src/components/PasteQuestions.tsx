@@ -1,14 +1,21 @@
 "use client";
 import { useRef, useState } from "react";
+import { copyText } from "@/lib/copy";
 import { AI_INSTRUCTIONS, EXAMPLE, parseQuizText } from "@/lib/quiz-text";
 import type { Question } from "@/lib/types";
 
 /** Adds many questions at once from plain text. */
-export function PasteQuestions({ onAdd }: { onAdd: (questions: Question[]) => void }) {
+export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (questions: Question[]) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
-  const { questions, problems } = parseQuizText(text);
+  const { questions, problems, notes } = parseQuizText(text);
+
+  const messages = [
+    ...(questions.length > room ? [`A quiz holds 100 questions, so there is room for ${room} more.`] : []),
+    ...problems,
+    ...notes,
+  ];
 
   const add = () => {
     onAdd(questions);
@@ -32,19 +39,19 @@ export function PasteQuestions({ onAdd }: { onAdd: (questions: Question[]) => vo
           placeholder={EXAMPLE} value={text} onChange={(e) => setText(e.target.value)}
         />
         <div aria-live="polite">
-          {problems.length > 0 && (
+          {messages.length > 0 && (
             <ul className="mt-2 max-h-28 list-disc overflow-y-auto pl-5 text-amber">
-              {problems.map((p) => <li key={p}>{p}</li>)}
+              {messages.map((p) => <li key={p}>{p}</li>)}
             </ul>
           )}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button className="btn btn-main" disabled={questions.length === 0} onClick={add}>
+          <button className="btn btn-main" disabled={questions.length === 0 || questions.length > room} onClick={add}>
             {questions.length === 0 ? "Add questions" : `Add ${questions.length} ${questions.length === 1 ? "question" : "questions"}`}
           </button>
           <button
             className="btn"
-            onClick={() => navigator.clipboard.writeText(AI_INSTRUCTIONS).then(() => setCopied(true), () => setText(AI_INSTRUCTIONS))}
+            onClick={async () => { if (await copyText(AI_INSTRUCTIONS)) setCopied(true); else setText(AI_INSTRUCTIONS); }}
           >{copied ? "Copied, paste it into your assistant" : "Copy instructions for an AI"}</button>
           <button className="btn btn-quiet ml-auto" onClick={() => dialog.current?.close()}>Cancel</button>
         </div>

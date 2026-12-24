@@ -106,6 +106,7 @@ export type PlayerView = {
   total: number;
   phaseStartedAt: number;
   phaseEndsAt: number | null;
+  /** This and `rank` only count everyone from the reveal on; before that a phone may know just itself. */
   playerCount: number;
   me: {
     name: string;

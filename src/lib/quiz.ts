@@ -3,6 +3,8 @@ import type { Question, QuestionType, Quiz } from "./types";
 
 export const MAX_OPTIONS = 6;
 export const MAX_QUESTIONS = 100;
+export const CHANGED_ELSEWHERE =
+  "This quiz was changed on another device, so your last edit is not saved. Reload to see the newest version.";
 export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90];
 
 export function newQuestion(type: QuestionType = "choice"): Question {
@@ -23,6 +25,11 @@ export function newQuestion(type: QuestionType = "choice"): Question {
     accepted: type === "text" ? [""] : [],
   };
 }
+
+export const isBlank = (q: Question): boolean =>
+  !q.image &&
+  q.target === undefined &&
+  ![q.prompt, q.note ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
 
 /** Switch type while keeping whatever still makes sense. */
 export function changeType(q: Question, type: QuestionType): Question {
