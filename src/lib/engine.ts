@@ -34,7 +34,11 @@ export function createGame(quiz: Quiz, pin: string, now: number): Game {
   if (problem) throw new GameError(problem.message);
   return {
     pin,
-    quiz,
+    // Blank spellings left in the editor must not end up as the answer on screen.
+    quiz: {
+      ...quiz,
+      questions: quiz.questions.map((q) => ({ ...q, accepted: q.accepted.filter((a) => a.trim()) })),
+    },
     phase: "lobby",
     index: -1,
     phaseStartedAt: now,

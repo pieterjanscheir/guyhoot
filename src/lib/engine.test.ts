@@ -35,6 +35,11 @@ describe("joining", () => {
   });
 });
 
+it("drops blank accepted answers when a game starts", () => {
+  const g = e.createGame({ ...quiz, questions: [{ ...quiz.questions[2]!, accepted: [" ", "Paris"] }] }, "1", 0);
+  expect(e.correctLabels(g.quiz.questions[0]!)).toEqual(["Paris"]);
+});
+
 describe("a round", () => {
   it("scores speed, closes when everyone answered, and keeps results hidden until then", () => {
     let g = open(start("Ann", "Bo"));

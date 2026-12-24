@@ -27,8 +27,8 @@ export default function Library() {
       <header className="flex items-center justify-between"><Logo /><Link href="/" className="btn btn-quiet">Join a game</Link></header>
       <div className="mt-10 mb-6 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-4xl font-extrabold tracking-tight">Your quizzes</h1>
-        <button className="btn" onClick={() => file.current?.click()}>Import</button>
-        <button className="btn btn-main" onClick={create} disabled={busy}>New quiz</button>
+        <button className="btn" disabled={!quizzes} onClick={() => file.current?.click()}>Import</button>
+        <button className="btn btn-main" onClick={create} disabled={busy || !quizzes}>New quiz</button>
         <input
           ref={file} type="file" accept="application/json,.json" hidden aria-label="Import a quiz file"
           onChange={(e) => {

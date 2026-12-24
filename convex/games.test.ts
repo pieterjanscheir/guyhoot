@@ -8,8 +8,8 @@ import schema from "./schema";
 const modules = import.meta.glob(["./**/*.ts", "./**/*.js", "!./**/*.test.ts", "!./**/*.d.ts"]);
 const owner = "o".repeat(48);
 const look = { body: 0, eyes: 0, hat: 0 };
-const ann = "ann-secret-0123456789";
-const bo = "bo-secret-01234567890";
+const ann = "a".repeat(24);
+const bo = "b".repeat(24);
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -76,7 +76,14 @@ it("guards the host's controls and explains refusals", async () => {
   const stranger = "x".repeat(48);
   expect(await t.query(api.games.host, { owner: stranger, pin })).toBeNull();
   await expect(t.mutation(api.games.end, { owner: stranger, pin })).rejects.toThrow(/Only the host/);
-  await expect(t.mutation(api.games.join, { pin, id: "y".repeat(20), name: "ANN", look })).rejects.toThrow(/already/);
+  await expect(t.mutation(api.games.join, { pin, id: "c".repeat(24), name: "ANN", look })).rejects.toThrow(/already/);
+});
+
+it("refuses ids that would break the host screen and accepts a repeated join", async () => {
+  const { t, pin, game } = await setup();
+  await expect(t.mutation(api.games.join, { pin, id: "$" + "a".repeat(23), name: "Eve", look })).rejects.toThrow(/again/);
+  await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look });
+  expect(Object.keys((await game()).players)).toHaveLength(2);
 });
 
 it("never sends other players' secrets to a phone", async () => {
@@ -96,7 +103,7 @@ it("handles sixty players answering at the same moment, through to the end", asy
   const t = convexTest(schema, modules);
   await t.mutation(api.quizzes.seed, { owner });
   const pin = await t.mutation(api.games.create, { owner, quizId: "sample-winter" });
-  const ids = Array.from({ length: 60 }, (_, i) => `player-secret-${String(i).padStart(4, "0")}`);
+  const ids = Array.from({ length: 60 }, (_, i) => String(i).padStart(24, "0"));
   await Promise.all(ids.map((id, i) => t.mutation(api.games.join, { pin, id, name: `Owl ${i}`, look })));
   const game = async () => (await t.query(api.games.host, { owner, pin }))!;
   const next = async () => {

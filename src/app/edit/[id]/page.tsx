@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { QuestionEditor } from "@/components/QuestionEditor";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
@@ -26,46 +26,56 @@ function Editor({ initial }: { initial: Quiz }) {
   const [activeId, setActiveId] = useState(initial.questions[0]?.id ?? null);
   const [saved, setSaved] = useState(true);
   const { run, error, busy, setError } = useAction();
-  const unsaved = useRef<Quiz | null>(null);
+  const latest = useRef(initial);
+  const dirty = useRef(false);
+  const saving = useRef<Promise<void>>(Promise.resolve());
 
-  const flush = async () => {
-    const pending = unsaved.current;
-    if (!pending) return;
-    unsaved.current = null;
-    try {
-      await saveQuiz(pending);
-      if (!unsaved.current) setSaved(true);
-    } catch (e) {
-      unsaved.current ??= pending;
-      throw e;
-    }
-  };
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
+  /** Saves run one after another, always with the newest version. */
+  const flush = useCallback(() => {
+    const run = saving.current
+      .catch(() => {})
+      .then(async () => {
+        while (dirty.current) {
+          dirty.current = false;
+          try {
+            await saveQuiz(latest.current);
+          } catch (e) {
+            dirty.current = true;
+            throw e;
+          }
+        }
+        setSaved(true);
+      });
+    saving.current = run;
+    return run;
+  }, []);
 
-  const change = (next: Quiz) => {
-    unsaved.current = next;
+  /** Takes a function, so slow edits such as pictures build on what is there by then. */
+  const update = (edit: (quiz: Quiz) => Quiz) => {
+    latest.current = edit(latest.current);
+    dirty.current = true;
     setSaved(false);
-    setQuiz(next);
+    setQuiz(latest.current);
   };
+  const change = (next: Quiz) => update(() => next);
 
   useEffect(() => {
-    if (!unsaved.current) return;
+    if (!dirty.current) return;
     const timer = setTimeout(
-      () => flushRef.current().then(() => setError(null), (e: Error) => setError(e.message)),
+      () => flush().then(() => setError(null), (e: Error) => setError(e.message)),
       500,
     );
     return () => clearTimeout(timer);
-  }, [quiz, setError]);
+  }, [quiz, flush, setError]);
 
   useEffect(() => {
-    const save = () => void flushRef.current().catch(() => {});
+    const save = () => void flush().catch(() => {});
     window.addEventListener("pagehide", save);
     return () => {
       window.removeEventListener("pagehide", save);
       save();
     };
-  }, []);
+  }, [flush]);
 
   const problems = quizProblems(quiz);
   const at = quiz.questions.findIndex((q) => q.id === activeId);
@@ -132,7 +142,9 @@ function Editor({ initial }: { initial: Quiz }) {
             <QuestionEditor
               key={active.id}
               question={active}
-              onChange={(q) => setQuestions(quiz.questions.map((x) => (x.id === q.id ? q : x)))}
+              onChange={(edit) =>
+                update((now) => ({ ...now, questions: now.questions.map((q) => (q.id === active.id ? edit(q) : q)) }))
+              }
               toolbar={
                 <div className="flex flex-wrap gap-2">
                   <button className="btn btn-quiet" disabled={at === 0} onClick={() => move(-1)}>Move up</button>

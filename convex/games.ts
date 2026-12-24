@@ -183,8 +183,11 @@ export const join = mutation({
   args: { pin: v.string(), id: v.string(), name: v.string(), look, bot: v.optional(v.boolean()) },
   handler: async (ctx, { pin, ...input }) => {
     const doc = await need(ctx, pin);
+    // Ids become object keys in `host`, and Convex refuses some keys. This is what newId() makes.
+    if (!/^[0-9a-f]{24}$/.test(input.id)) throw new ConvexError("Try joining again.");
     const game = toGame(doc, await loadPlayers(ctx, doc._id), []);
-    if (input.id.length < 16 || game.players[input.id]) throw new ConvexError("Try joining again.");
+    // A retry after a lost reply: this player is already seated.
+    if (game.players[input.id]) return;
     const next = rule(() => engine.join(game, input, Date.now()));
     await ctx.db.insert("players", { game: doc._id, ...next.players[input.id]! });
   },

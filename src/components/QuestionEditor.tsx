@@ -16,11 +16,11 @@ const TYPES: { value: QuestionType; label: string; hint: string }[] = [
 
 export function QuestionEditor({ question: q, onChange, toolbar }: {
   question: Question;
-  onChange: (q: Question) => void;
+  onChange: (edit: (q: Question) => Question) => void;
   toolbar: React.ReactNode;
 }) {
   const { run, error, busy } = useAction();
-  const set = (patch: Partial<Question>) => onChange({ ...q, ...patch });
+  const set = (patch: Partial<Question>) => onChange((now) => ({ ...now, ...patch }));
   const type = TYPES.find((t) => t.value === q.type)!;
 
   const toggle = (id: string) => {
@@ -36,7 +36,7 @@ export function QuestionEditor({ question: q, onChange, toolbar }: {
           <button
             key={t.value} aria-pressed={t.value === q.type}
             className={`btn ${t.value === q.type ? "btn-main" : ""}`}
-            onClick={() => onChange(changeType(q, t.value))}
+            onClick={() => onChange((now) => changeType(now, t.value))}
           >{t.label}</button>
         ))}
       </div>

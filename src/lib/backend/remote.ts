@@ -9,6 +9,9 @@ import { newId } from "../ids";
 import type { Game, Look, PlayerView, Quiz } from "../types";
 import { client } from "./client";
 
+/** Anything that is not a rule telling the user no. */
+class ServerTrouble extends Error {}
+
 async function mutate<M extends FunctionReference<"mutation">>(
   fn: M,
   args: FunctionArgs<M>,
@@ -18,7 +21,7 @@ async function mutate<M extends FunctionReference<"mutation">>(
   } catch (e) {
     if (e instanceof ConvexError) throw new Error(String(e.data));
     console.error(e);
-    throw new Error("The server did not respond as expected. Try again.");
+    throw new ServerTrouble("The server did not respond as expected. Try again.");
   }
 }
 
@@ -45,16 +48,40 @@ function useOwner(): string | null {
 /* ---------- clock ---------- */
 
 let offset = 0;
-let synced = false;
+let syncing = false;
 
-function syncClock() {
-  if (synced || !client || typeof window === "undefined") return;
-  synced = true;
-  const sent = Date.now();
-  client.mutation(api.games.clock, {}).then(
-    (server) => { offset = server - (sent + Date.now()) / 2; },
-    () => { synced = false; },
-  );
+/** Keeps the sample with the fastest round trip: it leaves the least room for error. */
+async function syncClock() {
+  if (syncing || !client) return;
+  syncing = true;
+  try {
+    await client.mutation(api.games.clock, {}); // Opens the connection, so it is not measured.
+    let best = 2000;
+    for (let i = 0; i < 3; i++) {
+      const sent = Date.now();
+      const server = await client.mutation(api.games.clock, {});
+      const trip = Date.now() - sent;
+      if (trip < best) {
+        best = trip;
+        offset = server - (sent + trip / 2);
+      }
+    }
+  } catch {
+    /* Keep the device's own clock. */
+  } finally {
+    syncing = false;
+  }
+}
+
+function useSyncedClock() {
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState === "visible") void syncClock();
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
 }
 
 export const serverNow = () => Date.now() + offset;
@@ -117,7 +144,7 @@ export async function deleteQuiz(id: string): Promise<void> {
 /* ---------- hosting ---------- */
 
 export function useHostGame(pin: string): Game | null | undefined {
-  useEffect(syncClock, []);
+  useSyncedClock();
   const owner = useOwner();
   return useQuery(api.games.host, owner ? { owner, pin } : "skip");
 }
@@ -143,7 +170,7 @@ export async function removePlayer(pin: string, playerId: string): Promise<void>
 /* ---------- playing ---------- */
 
 export function usePlayerGame(pin: string, playerId: string | null): PlayerView | null | undefined {
-  useEffect(syncClock, []);
+  useSyncedClock();
   const view = useQuery(api.games.play, playerId ? { pin, playerId } : "skip");
   return playerId ? view : null;
 }
@@ -157,8 +184,16 @@ export async function joinGame(
   input: { name: string; look: Look; bot?: boolean },
 ): Promise<string> {
   const id = newId();
-  await mutate(api.games.join, { pin, id, ...input });
-  return id;
+  // A roomful joining in the same second can collide. The id makes a retry safe.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await mutate(api.games.join, { pin, id, ...input });
+      return id;
+    } catch (e) {
+      if (!(e instanceof ServerTrouble) || attempt === 4) throw e;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 300 * (0.5 + Math.random())));
+    }
+  }
 }
 
 export async function answerQuestion(

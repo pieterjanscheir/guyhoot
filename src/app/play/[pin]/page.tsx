@@ -31,7 +31,8 @@ export default function PlayPage() {
   if (!exists)
     return <Notice title="No game with that PIN"><p className="mb-5">Check the six digits on the big screen.</p><Link className="btn btn-main" href="/">Try again</Link></Notice>;
   if (!playerId) return <JoinForm pin={pin} onJoined={sit} />;
-  if (!view)
+  if (view === undefined) return null;
+  if (view === null)
     return <Notice title="You left the tree"><p className="mb-5">You are no longer in this game.</p><button className="btn btn-main" onClick={() => sit(null)}>Join again</button></Notice>;
   return <Game view={view} playerId={playerId} onLeave={() => { sit(null); void removePlayer(pin, playerId).catch(() => {}); }} />;
 }
