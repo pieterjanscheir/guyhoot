@@ -1,0 +1,86 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export const quizFields = {
+  id: v.string(),
+  title: v.string(),
+  description: v.string(),
+  emoji: v.string(),
+  updatedAt: v.number(),
+  questions: v.array(
+    v.object({
+      id: v.string(),
+      type: v.union(v.literal("choice"), v.literal("boolean"), v.literal("text"), v.literal("poll")),
+      prompt: v.string(),
+      image: v.optional(v.string()),
+      seconds: v.number(),
+      double: v.boolean(),
+      options: v.array(v.object({ id: v.string(), text: v.string() })),
+      correct: v.array(v.string()),
+      accepted: v.array(v.string()),
+      note: v.optional(v.string()),
+    }),
+  ),
+};
+
+export const look = v.object({ body: v.number(), eyes: v.number(), hat: v.number() });
+
+export default defineSchema({
+  /** One row per browser that has been here. The key is a secret, see src/lib/backend/remote.ts. */
+  owners: defineTable({ key: v.string() }).index("by_key", ["key"]),
+
+  quizzes: defineTable({ owner: v.string(), ...quizFields }).index("by_owner", ["owner", "id"]),
+
+  games: defineTable({
+    owner: v.string(),
+    pin: v.string(),
+    /** Snapshot, so editing a quiz never disturbs a running game. */
+    quiz: v.object(quizFields),
+    phase: v.union(
+      v.literal("lobby"),
+      v.literal("ready"),
+      v.literal("question"),
+      v.literal("reveal"),
+      v.literal("standings"),
+      v.literal("finished"),
+    ),
+    index: v.number(),
+    phaseStartedAt: v.number(),
+    phaseEndsAt: v.union(v.number(), v.null()),
+    locked: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index("by_pin", ["pin"])
+    .index("by_created", ["createdAt"]),
+
+  players: defineTable({
+    game: v.id("games"),
+    /** Secret of the player's phone. Only the host and that phone ever see it. */
+    id: v.string(),
+    name: v.string(),
+    look,
+    bot: v.boolean(),
+    score: v.number(),
+    streak: v.number(),
+    bestStreak: v.number(),
+    correctCount: v.number(),
+    correctMs: v.number(),
+    bigHootOn: v.union(v.string(), v.null()),
+    previousRank: v.union(v.number(), v.null()),
+    joinedAt: v.number(),
+  }).index("by_game", ["game", "id"]),
+
+  answers: defineTable({
+    game: v.id("games"),
+    question: v.string(),
+    player: v.string(),
+    choices: v.array(v.string()),
+    text: v.string(),
+    bigHoot: v.boolean(),
+    ms: v.number(),
+    correct: v.union(v.boolean(), v.null()),
+    points: v.union(v.number(), v.null()),
+  })
+    .index("by_question", ["game", "question", "player"])
+    .index("by_player", ["game", "player"]),
+});

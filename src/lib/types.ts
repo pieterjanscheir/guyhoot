@@ -6,7 +6,7 @@ export type Question = {
   id: string;
   type: QuestionType;
   prompt: string;
-  /** Compressed data URL for now; a Convex storage id later. */
+  /** Data URL, or a Convex storage URL once saved there. */
   image?: string;
   seconds: number;
   double: boolean;

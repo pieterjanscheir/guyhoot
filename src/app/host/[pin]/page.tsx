@@ -8,7 +8,7 @@ import { Round } from "@/components/host/Round";
 import { Standings } from "@/components/host/Standings";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
-import { advanceGame, endGame, tickGame, useHostGame } from "@/lib/backend";
+import { advanceGame, endGame, serverNow, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
 import { GRACE_MS } from "@/lib/engine";
 import { play, useMuted } from "@/lib/sound";
@@ -40,10 +40,10 @@ function Host({ game }: { game: Game }) {
 
   const next = useCallback(() => run(() => advanceGame(pin, { phase, index })), [run, pin, phase, index]);
 
-  // The host screen keeps time. With Convex this becomes a scheduled function.
+  // The host screen keeps time locally. On Convex the server does, and tickGame does nothing.
   useEffect(() => {
     if (phaseEndsAt === null) return;
-    const wait = phaseEndsAt - Date.now() + (phase === "question" ? GRACE_MS : 0);
+    const wait = phaseEndsAt - serverNow() + (phase === "question" ? GRACE_MS : 0);
     let timer = setTimeout(function fire() {
       void tickGame(pin).catch(() => {});
       timer = setTimeout(fire, 250);
@@ -57,7 +57,7 @@ function Host({ game }: { game: Game }) {
     if (phase === "finished") play("finale");
     if (phase !== "question" || phaseEndsAt === null) return;
     const ticks = [5, 4, 3, 2, 1].map((s) => {
-      const wait = phaseEndsAt - s * 1000 - Date.now();
+      const wait = phaseEndsAt - s * 1000 - serverNow();
       return wait > 0 ? setTimeout(() => play("tick"), wait) : undefined;
     });
     return () => ticks.forEach(clearTimeout);

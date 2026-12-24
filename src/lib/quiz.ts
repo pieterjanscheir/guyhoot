@@ -74,6 +74,9 @@ export function duplicateQuiz(quiz: Quiz): Quiz {
   };
 }
 
+const IMAGE_SOURCE =
+  /^(data:image\/(jpeg|png|webp);base64,|https:\/\/[a-z0-9.-]+\.convex\.cloud\/api\/storage\/)/;
+
 /** Rebuild a quiz from an untrusted JSON file, dropping anything unexpected. */
 export function parseQuizFile(json: string): Quiz {
   const bad = new Error("That file is not a Guyhoot quiz.");
@@ -103,7 +106,7 @@ export function parseQuizFile(json: string): Quiz {
       id: newId(),
       type: q.type,
       prompt: str(q.prompt, 240),
-      image: /^data:image\/(jpeg|png|webp);base64,/.test(image) ? image : undefined,
+      image: IMAGE_SOURCE.test(image) ? image : undefined,
       seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
       double: q.double === true && q.type !== "poll",
       options: q.type === "text" ? [] : options,

@@ -1,16 +1,10 @@
 "use client";
-/**
- * The only file that knows where data lives.
- *
- * Today: localStorage, shared between tabs of one browser.
- * Later: Convex. Keep the exported names and signatures, swap the bodies.
- * As in Convex, queries return undefined while loading and null when missing.
- */
+/** Backend for trying things out: localStorage, shared between tabs of one browser. */
 import { useMemo, useSyncExternalStore } from "react";
-import * as engine from "./engine";
-import { newId, newPin } from "./ids";
-import { sampleQuizzes } from "./samples";
-import type { Game, Look, PlayerView, Quiz } from "./types";
+import * as engine from "../engine";
+import { newId, newPin } from "../ids";
+import { sampleQuizzes } from "../samples";
+import type { Game, Look, PlayerView, Quiz } from "../types";
 
 const QUIZZES = "guyhoot:quizzes";
 const gameKey = (pin: string) => `guyhoot:game:${pin}`;
@@ -175,5 +169,4 @@ export const answerQuestion = (
   input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
 ) => mutateGame(pin, (g) => engine.answer(g, playerId, input, Date.now()));
 
-/** Clock the phase timestamps are based on. Convex: add a server offset here. */
 export const serverNow = () => Date.now();

@@ -1,0 +1,170 @@
+"use client";
+/** Backend on Convex. Same exports as ./local. */
+import { useQuery } from "convex/react";
+import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
+import { ConvexError } from "convex/values";
+import { useEffect, useState } from "react";
+import { api } from "../../../convex/_generated/api";
+import { newId } from "../ids";
+import type { Game, Look, PlayerView, Quiz } from "../types";
+import { client } from "./client";
+
+async function mutate<M extends FunctionReference<"mutation">>(
+  fn: M,
+  args: FunctionArgs<M>,
+): Promise<FunctionReturnType<M>> {
+  try {
+    return await client!.mutation(fn, args);
+  } catch (e) {
+    if (e instanceof ConvexError) throw new Error(String(e.data));
+    console.error(e);
+    throw new Error("The server did not respond as expected. Try again.");
+  }
+}
+
+/* ---------- owner ---------- */
+
+/** There are no accounts: a secret kept in this browser owns its quizzes and games. */
+const OWNER = "guyhoot:owner";
+
+function ownerKey(): string {
+  let key = localStorage.getItem(OWNER);
+  if (!key) {
+    key = newId() + newId();
+    localStorage.setItem(OWNER, key);
+  }
+  return key;
+}
+
+function useOwner(): string | null {
+  const [owner, setOwner] = useState<string | null>(null);
+  useEffect(() => setOwner(ownerKey()), []);
+  return owner;
+}
+
+/* ---------- clock ---------- */
+
+let offset = 0;
+let synced = false;
+
+function syncClock() {
+  if (synced || !client || typeof window === "undefined") return;
+  synced = true;
+  const sent = Date.now();
+  client.mutation(api.games.clock, {}).then(
+    (server) => { offset = server - (sent + Date.now()) / 2; },
+    () => { synced = false; },
+  );
+}
+
+export const serverNow = () => Date.now() + offset;
+
+/* ---------- quizzes ---------- */
+
+export function useQuizzes(): Quiz[] | undefined {
+  const owner = useOwner();
+  const quizzes = useQuery(api.quizzes.list, owner ? { owner } : "skip");
+  // null: this browser is new here, so give it the sample quizzes.
+  useEffect(() => {
+    if (owner && quizzes === null) void mutate(api.quizzes.seed, { owner }).catch(() => {});
+  }, [owner, quizzes]);
+  return quizzes ?? undefined;
+}
+
+export function useQuiz(id: string): Quiz | null | undefined {
+  const owner = useOwner();
+  return useQuery(api.quizzes.get, owner ? { owner, id } : "skip");
+}
+
+/** Pictures already uploaded in this tab, so autosave sends each one once. */
+const uploads = new Map<string, Promise<string>>();
+
+function upload(dataUrl: string): Promise<string> {
+  let pending = uploads.get(dataUrl);
+  if (!pending) {
+    pending = (async () => {
+      const owner = ownerKey();
+      const target = await mutate(api.quizzes.uploadUrl, { owner });
+      const blob = await (await fetch(dataUrl)).blob();
+      const response = await fetch(target, {
+        method: "POST",
+        headers: { "Content-Type": blob.type },
+        body: blob,
+      });
+      if (!response.ok) throw new Error("The picture could not be uploaded.");
+      const { storageId } = await response.json();
+      return mutate(api.quizzes.imageUrl, { owner, storageId });
+    })();
+    uploads.set(dataUrl, pending);
+    pending.catch(() => uploads.delete(dataUrl));
+  }
+  return pending;
+}
+
+export async function saveQuiz(quiz: Quiz): Promise<void> {
+  const questions = await Promise.all(
+    quiz.questions.map(async (q) =>
+      q.image?.startsWith("data:") ? { ...q, image: await upload(q.image) } : q,
+    ),
+  );
+  await mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions } });
+}
+
+export async function deleteQuiz(id: string): Promise<void> {
+  await mutate(api.quizzes.remove, { owner: ownerKey(), id });
+}
+
+/* ---------- hosting ---------- */
+
+export function useHostGame(pin: string): Game | null | undefined {
+  useEffect(syncClock, []);
+  const owner = useOwner();
+  return useQuery(api.games.host, owner ? { owner, pin } : "skip");
+}
+
+export const createGame = (quizId: string): Promise<string> =>
+  mutate(api.games.create, { owner: ownerKey(), quizId });
+
+export async function advanceGame(pin: string, from: { phase: string; index: number }): Promise<void> {
+  await mutate(api.games.advance, { owner: ownerKey(), pin, from });
+}
+/** The server schedules its own ticks. */
+export async function tickGame(_pin: string): Promise<void> {}
+export async function endGame(pin: string): Promise<void> {
+  await mutate(api.games.end, { owner: ownerKey(), pin });
+}
+export async function setLocked(pin: string, locked: boolean): Promise<void> {
+  await mutate(api.games.setLocked, { owner: ownerKey(), pin, locked });
+}
+export async function removePlayer(pin: string, playerId: string): Promise<void> {
+  await mutate(api.games.leave, { pin, playerId });
+}
+
+/* ---------- playing ---------- */
+
+export function usePlayerGame(pin: string, playerId: string | null): PlayerView | null | undefined {
+  useEffect(syncClock, []);
+  const view = useQuery(api.games.play, playerId ? { pin, playerId } : "skip");
+  return playerId ? view : null;
+}
+
+export function useGameExists(pin: string): boolean | undefined {
+  return useQuery(api.games.exists, { pin });
+}
+
+export async function joinGame(
+  pin: string,
+  input: { name: string; look: Look; bot?: boolean },
+): Promise<string> {
+  const id = newId();
+  await mutate(api.games.join, { pin, id, ...input });
+  return id;
+}
+
+export async function answerQuestion(
+  pin: string,
+  playerId: string,
+  input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
+): Promise<void> {
+  await mutate(api.games.answer, { pin, playerId, ...input });
+}

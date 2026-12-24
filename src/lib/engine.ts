@@ -157,7 +157,8 @@ export function endGame(game: Game, now: number): Game {
 
 /* ---------- answering ---------- */
 
-export function answer(
+/** Records an answer without closing the question. */
+export function submitAnswer(
   game: Game,
   playerId: string,
   input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
@@ -188,7 +189,7 @@ export function answer(
     correct: null,
     points: null,
   };
-  const next: Game = {
+  return {
     ...game,
     players: bigHoot
       ? { ...game.players, [playerId]: { ...player, bigHootOn: q.id } }
@@ -198,10 +199,14 @@ export function answer(
       [q.id]: { ...game.answers[q.id], [playerId]: entry },
     },
   };
-  return closeIfEveryoneAnswered(next, now);
 }
 
-function closeIfEveryoneAnswered(game: Game, now: number): Game {
+export function answer(...args: Parameters<typeof submitAnswer>): Game {
+  const next = submitAnswer(...args);
+  return next === args[0] ? next : closeIfEveryoneAnswered(next, args[3]);
+}
+
+export function closeIfEveryoneAnswered(game: Game, now: number): Game {
   const q = currentQuestion(game);
   if (!q || game.phase !== "question") return game;
   const ids = Object.keys(game.players);
