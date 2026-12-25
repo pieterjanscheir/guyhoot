@@ -241,6 +241,20 @@ it("takes the room along to the next game", async () => {
   expect((await view())!.nextPin).toBe(later);
 });
 
+it("tells phones the score of the room when everyone plays together", async () => {
+  const { t, pin, next } = await setup();
+  const view = async () => (await t.query(api.games.play, { pin, playerId: ann }))!;
+  await t.mutation(api.games.setTeams, { owner, pin, teams: 1 });
+  await next();
+  await next();
+  expect((await view()).together).toBeUndefined();
+  await next();
+  const players = (await view()).playerCount;
+  expect((await view()).together).toEqual({ right: 0, asked: players, stars: 0 });
+  await t.mutation(api.games.end, { owner, pin });
+  expect((await view()).together).toEqual({ right: 0, asked: players, stars: 0 });
+});
+
 it("ends a game for the lobby the host has open", async () => {
   const { t, next } = await setup();
   const create = (who = owner) => t.mutation(api.games.create, { owner: who, quizId: "sample-web" });

@@ -16,6 +16,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Points:** 100 shells for a right answer, up to 50 more for speed and up to 50 for a streak. In an estimate the closest third scores, and the very closest gets 150.
 - **Big Splash:** once per game, before answering. Right doubles the shells, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
+- **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
 - **Speed:** the lobby can switch the speed bonus off, so a right answer always earns the same.
 - **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door.

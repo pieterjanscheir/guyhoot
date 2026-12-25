@@ -75,6 +75,7 @@ export default defineSchema({
     phaseEndsAt: v.union(v.number(), v.null()),
     locked: v.boolean(),
     teams: v.optional(v.number()),
+    together: v.optional(v.boolean()),
     auto: v.optional(v.boolean()),
     shuffled: v.optional(v.boolean()),
     calm: v.optional(v.boolean()),

@@ -6,7 +6,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { libraryLink, removePlayer, setApart, setCalm, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
-import { TEAM_CHOICES } from "@/lib/engine";
+import { TEAM_CHOICES, TOGETHER } from "@/lib/engine";
 import { JoinCode } from "./Room";
 import type { Game, Player } from "@/lib/types";
 
@@ -39,8 +39,9 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
         )}
         <label className="flex items-center gap-2">
           <span className="sr-only">{t("Play in teams")}</span>
-          <select className="btn" value={game.teams ?? 0} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); run(() => setTeams(game.pin, teams)); }}>
-            <option value={0}>{t("No teams")}</option>
+          <select className="btn" value={game.together ? TOGETHER : (game.teams ?? 0)} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); run(() => setTeams(game.pin, teams)); }}>
+            <option value={0}>{t("Everyone for themselves")}</option>
+            <option value={TOGETHER}>{t("All together")}</option>
             {TEAM_CHOICES.map((n) => <option key={n} value={n}>{t("{n} teams", { n })}</option>)}
           </select>
         </label>

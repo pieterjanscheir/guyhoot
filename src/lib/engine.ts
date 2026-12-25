@@ -18,7 +18,7 @@ import type {
   Evening,
   RemoteView,
   ReviewLine,
-  TeamStanding,
+  TeamStanding, TogetherScore,
 } from "./types";
 
 export const READY_MS = 4000;
@@ -33,6 +33,8 @@ const MAX_PLAYERS = 100;
 export const MAX_NAME = 16;
 export const RECENT_GAMES = 8;
 export const TEAM_CHOICES = [2, 3, 4];
+/** Instead of a number of teams: everyone in one. */
+export const TOGETHER = 1;
 
 const BASE_POINTS = 100;
 const SPEED_POINTS = 50;
@@ -234,18 +236,38 @@ function smallestTeam(teams: number, players: Player[]): number {
   return sizes.indexOf(Math.min(...sizes));
 }
 
-/** Deals everyone over the teams in the order they came in. 0 goes back to playing alone. */
+/** Deals everyone over the teams in the order they came in. 0 goes back to playing alone, 1 is everyone together. */
 export function setTeams(game: Game, teams: number): Game {
   if (game.phase !== "lobby") throw new GameError("Teams are fixed once the game has started.");
-  if (teams !== 0 && !TEAM_CHOICES.includes(teams)) throw new GameError("Pick 2, 3 or 4 teams.");
+  if (teams !== 0 && teams !== TOGETHER && !TEAM_CHOICES.includes(teams)) throw new GameError("Pick 2, 3 or 4 teams.");
   const seated = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
   return {
     ...game,
-    teams: teams || undefined,
+    teams: teams > 1 ? teams : undefined,
+    together: teams === TOGETHER || undefined,
     players: Object.fromEntries(
-      seated.map((p, i) => [p.id, { ...p, team: teams ? i % teams : undefined }]),
+      seated.map((p, i) => [p.id, { ...p, team: teams > 1 ? i % teams : undefined }]),
     ),
   };
+}
+
+/** The share of right answers that earns each star. */
+export const STARS = [0.5, 0.7, 0.85];
+
+/**
+ * What the room got right, out of all the chances it had. Of an estimate only
+ * the closest third is ever right, so no more than that counts as a chance.
+ */
+export function together(game: Pick<Game, "quiz" | "closedAt" | "players">): TogetherScore {
+  const players = Object.values(game.players);
+  const asked = (game.closedAt ?? []).reduce((sum, closed, i) => {
+    const q = game.quiz.questions[i]!;
+    const present = players.filter((p) => p.joinedAt <= closed).length;
+    return sum + (!isScored(q) ? 0 : q.type === "estimate" ? Math.ceil(present / 3) : present);
+  }, 0);
+  // Two who are equally close are both right.
+  const right = Math.min(asked, players.reduce((sum, p) => sum + p.correctCount, 0));
+  return { right, asked, stars: asked ? STARS.filter((from) => right / asked >= from).length : 0 };
 }
 
 /** Only before the start, so everyone plays every question by the same rules. */
@@ -743,7 +765,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
             pictures: q.options.flatMap((o) => (o.image && q.correct.includes(o.id) ? [o.image] : [])),
           }
         : null,
-    ahead: revealed ? nextAbove(ranked, me) : null,
+    ahead: revealed && !game.together ? nextAbove(ranked, me) : null,
     top:
       game.phase === "standings" || game.phase === "finished"
         ? ranked.slice(0, 5).map(({ player, rank }) => ({
@@ -759,6 +781,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
         ? teamRanking(game)
         : [],
     teamCount: game.teams ?? 0,
+    together: game.together && (revealed || game.phase === "finished") ? together(game) : undefined,
     nextPin: game.phase === "finished" || game.phase === "lobby" ? game.nextPin : undefined,
   };
 }
@@ -981,7 +1004,7 @@ export function summary(game: Game): GameSummary {
     phase: game.phase,
     createdAt: game.createdAt,
     players: ranked.length,
-    winners: over && !game.teams ? ranked.filter((r) => r.rank === 1).map((r) => r.player.name) : [],
+    winners: over && !game.teams && !game.together ? ranked.filter((r) => r.rank === 1).map((r) => r.player.name) : [],
     winningTeams: over ? teamRanking(game).filter((t) => t.rank === 1).map((t) => t.team) : [],
   };
 }

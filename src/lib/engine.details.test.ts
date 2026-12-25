@@ -373,3 +373,42 @@ describe("a score from 1 to 5", () => {
     expect(mixed.find((q) => q.id === "0")!.options.map((o) => o.id)).not.toEqual(["a", "b", "c"]);
   });
 });
+
+describe("everyone together", () => {
+  const quiz = quizOf(ask("1"), ask("2", { type: "poll", correct: [] }), ask("3", { type: "estimate", options: [], correct: [], target: 10 }), ask("4"));
+  const start = () => e.setTeams(e.setTeams(seat(quiz, "Ann", "Bo", "Cas", "Dee"), 2), e.TOGETHER);
+  it("has no teams, and can go back to everyone for themselves", () => {
+    const g = start();
+    expect(g).toMatchObject({ teams: undefined, together: true });
+    expect(Object.values(g.players).map((p) => p.team)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(e.setTeams(g, 0).together).toBeUndefined();
+    expect(e.setTeams(g, 2)).toMatchObject({ teams: 2, together: undefined });
+  });
+  it("counts right answers out of the chances there were", () => {
+    const one = round(start(), { Ann: { pick: "a" }, Bo: { pick: "a" }, Cas: { pick: "b" } });
+    expect(e.together(one)).toEqual({ right: 2, asked: 4, stars: 1 });
+    const poll = round(next(one), { Ann: { pick: "a" } });
+    expect(e.together(poll)).toEqual({ right: 2, asked: 4, stars: 1 });
+    // Two of four can be right about a number; three who are equally close are no more than that.
+    const guess = round(next(poll), { Ann: { text: "9" }, Bo: { text: "9" }, Cas: { text: "11" }, Dee: { text: "50" } });
+    expect(e.together(guess)).toEqual({ right: 5, asked: 6, stars: 2 });
+    const last = round(next(guess), { Ann: { pick: "a" }, Bo: { pick: "a" }, Cas: { pick: "a" }, Dee: { pick: "a" } });
+    expect(e.together(last)).toEqual({ right: 9, asked: 10, stars: 3 });
+    expect(e.together(start())).toEqual({ right: 0, asked: 0, stars: 0 });
+  });
+  it("asks nothing of who was not there yet, and never counts above the chances", () => {
+    const one = round(start(), { Ann: { pick: "a" }, Bo: { pick: "a" }, Cas: { pick: "a" } });
+    expect(e.together(e.join(one, { id: "Eve", name: "Eve", look }, 900_000))).toEqual({ right: 3, asked: 4, stars: 2 });
+    const only = e.setTeams(seat(quizOf(ask("3", { type: "estimate", options: [], correct: [], target: 10 })), "Ann", "Bo", "Cas"), e.TOGETHER);
+    expect(e.together(round(only, { Ann: { text: "9" }, Bo: { text: "9" }, Cas: { text: "9" } }))).toEqual({ right: 1, asked: 1, stars: 3 });
+  });
+  it("tells phones the score of the room and nobody's place above them", () => {
+    const g = e.advance(e.advance(start(), 100_000), 100_000);
+    expect(e.playerView(g, "Bo")!.together).toBeUndefined();
+    const one = round(start(), { Ann: { pick: "a" } });
+    expect(e.playerView(one, "Bo")).toMatchObject({ together: { right: 1, asked: 4, stars: 0 }, ahead: null });
+    const over = e.endGame(one, 200_000);
+    expect(e.playerView(over, "Bo")!.together).toEqual({ right: 1, asked: 4, stars: 0 });
+    expect(e.summary(over)).toMatchObject({ winners: [], winningTeams: [] });
+  });
+});

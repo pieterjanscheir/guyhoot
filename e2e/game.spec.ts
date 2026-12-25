@@ -160,6 +160,36 @@ test("teams and shuffle", async ({ room }) => {
   await expect(h.getByRole("combobox")).toHaveValue("3");
 });
 
+test("everyone together against the quiz", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Us", "First?\n* yes\n- no\n\nSecond?\n* yes\n- no");
+  const pin = await room.host(h, "Us");
+  const ann = await room.join(pin, "Ann");
+  const bo = await room.join(pin, "Bo");
+  await h.getByRole("combobox").selectOption("All together");
+  await start(h);
+  await ann.getByRole("button", { name: "yes" }).click();
+  await bo.getByRole("button", { name: "no" }).click();
+  await expect(bo.getByText("All together: 1 of 2 right")).toBeVisible();
+  await expect(bo.getByText("You are")).toHaveCount(0);
+  await h.getByRole("button", { name: "Standings" }).click();
+  await expect(h.getByRole("img", { name: "1 of 3 stars" })).toBeVisible();
+  await accessible(h, "the score of the room");
+  await h.getByRole("button", { name: "Next question" }).click();
+  await ann.getByRole("button", { name: "yes" }).click();
+  await bo.getByRole("button", { name: "yes" }).click();
+  await expect(h.getByText("✓ Right")).toBeVisible();
+  await end(h);
+  await expect(h.getByRole("heading", { name: "What a strong team of otters" })).toBeVisible();
+  await expect(h.getByText("takes the crown")).toHaveCount(0);
+  await accessible(h, "the end, together");
+  await expect(ann.getByRole("img", { name: "2 of 3 stars" })).toBeVisible();
+  await accessible(ann, "the end on a phone, together");
+  await h.getByRole("button", { name: "Play again" }).click();
+  await h.waitForURL((url) => !url.pathname.endsWith(pin));
+  await expect(h.getByRole("combobox")).toHaveValue("1");
+});
+
 test("joining from the front page, and a PIN that does not exist", async ({ room }) => {
   const h = await room.open();
   const pin = await room.host(h, BELGIUM);

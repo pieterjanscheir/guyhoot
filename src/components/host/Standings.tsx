@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { Otter } from "@/components/Otter";
 import { Token } from "@/components/Token";
 import { Teams } from "./Teams";
+import { Together } from "./Together";
 import { Counter } from "@/components/ui";
-import { currentQuestion, ranking } from "@/lib/engine";
+import { currentQuestion, ranking, together } from "@/lib/engine";
 import type { Game } from "@/lib/types";
 
 const SHOWN = 7;
@@ -14,6 +15,12 @@ const SHOWN_WITH_TEAMS = 4;
 const ROW = 68;
 
 export function Standings({ game }: { game: Game }) {
+  return game.together
+    ? <main className="my-auto w-full py-8"><Together score={together(game)} /></main>
+    : <Ladder game={game} />;
+}
+
+function Ladder({ game }: { game: Game }) {
   const t = useT();
   const q = currentQuestion(game)!;
   const now = ranking(game).slice(0, game.teams ? SHOWN_WITH_TEAMS : SHOWN);

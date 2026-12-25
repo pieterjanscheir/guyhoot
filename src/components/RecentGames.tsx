@@ -46,7 +46,7 @@ export function RecentGames() {
           <li key={game.pin}>
             <Link href={`/host/${game.pin}`} className="flex flex-wrap items-baseline gap-x-4 rounded-xl bg-pine px-4 py-3 hover:bg-moss">
               <span className="font-bold break-words">{game.emoji} {game.title}</span>
-              <span className="text-mist break-words">{t("{otters}, won by {winners}", { otters: otters(game, t), winners: winners(game, t) })}</span>
+              <span className="text-mist break-words">{game.winners.length + game.winningTeams.length === 0 ? t("{otters}, all together", { otters: otters(game, t) }) : t("{otters}, won by {winners}", { otters: otters(game, t), winners: winners(game, t) })}</span>
               <time className="text-mist sm:ml-auto" dateTime={new Date(game.createdAt).toISOString()}>
                 {new Date(game.createdAt).toLocaleString(language === "nl" ? "nl-BE" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
               </time>

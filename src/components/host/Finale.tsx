@@ -7,10 +7,11 @@ import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame, saveQuiz, setApart, setCalm, setTeams, useEvening, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
+import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, TOGETHER, together } from "@/lib/engine";
 import { revengeQuiz, withAccepted } from "@/lib/quiz";
 import { useHidden } from "./hidden";
 import { Teams } from "./Teams";
+import { Together } from "./Together";
 import type { Game, Question } from "@/lib/types";
 
 export function Finale({ game }: { game: Game }) {
@@ -41,7 +42,7 @@ export function Finale({ game }: { game: Game }) {
   // By the same rules.
   const again = () => run(async () => {
     const pin = await createGame(game.quiz.id);
-    if (game.teams) await setTeams(pin, game.teams);
+    if (game.teams || game.together) await setTeams(pin, game.teams ?? TOGETHER);
     if (game.calm) await setCalm(pin, true);
     if (game.apart) await setApart(pin, true);
     router.push(`/host/${pin}`);
@@ -64,18 +65,17 @@ export function Finale({ game }: { game: Game }) {
   return (
     <main className="flex-1 py-6">
       <Bubbles />
-      <h1 className="text-center text-4xl font-extrabold sm:text-5xl">
+      {game.together && ranked.length > 0 ? <Together score={together(game)} over /> : <h1 className="text-center text-4xl font-extrabold sm:text-5xl">
         {winners.length === 0
           ? t("Nobody stayed for the end")
           : <>{winners.join(" & ")} <span className="text-gold">{winners.length > 1 ? t("share the crown") : t("takes the crown")}</span></>}
-      </h1>
+      </h1>}
       {teams.length > 0 && (
         <div className="mx-auto mt-8 max-w-4xl">
           <Teams game={game} />
         </div>
       )}
-      <Rocks ranked={ranked.slice(0, 3)} />
-      <WholeEvening pin={game.pin} />
+      {!game.together && <><Rocks ranked={ranked.slice(0, 3)} /><WholeEvening pin={game.pin} /></>}
 
       {prizes.length > 0 && (
         <ul className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
@@ -101,8 +101,8 @@ export function Finale({ game }: { game: Game }) {
         <section className="card">
           <h2 className="mb-3 text-2xl font-bold">{t("Everyone")}</h2>
           <ol className="space-y-1.5">
-            {ranked.map(({ player, rank }) => (
-              <li key={player.id} className="flex gap-3 text-lg"><span className="w-7 text-right text-mist tabular-nums">{rank}</span><span className="flex flex-1 items-center gap-2 truncate">{player.name}{player.team !== undefined && <Token index={player.team} className="size-6" />}</span><span className="font-bold tabular-nums">{player.score}</span></li>
+            {(game.together ? ranked.toSorted((a, b) => a.player.joinedAt - b.player.joinedAt) : ranked).map(({ player, rank }) => (
+              <li key={player.id} className="flex gap-3 text-lg">{!game.together && <span className="w-7 text-right text-mist tabular-nums">{rank}</span>}<span className="flex flex-1 items-center gap-2 truncate">{player.name}{player.team !== undefined && <Token index={player.team} className="size-6" />}</span>{!game.together && <span className="font-bold tabular-nums">{player.score}</span>}</li>
             ))}
           </ol>
         </section>

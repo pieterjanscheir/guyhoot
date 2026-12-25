@@ -109,6 +109,8 @@ export type Game = {
   calm?: boolean;
   /** Phones show pictures and play sounds too, for people who do not see the big screen. */
   apart?: boolean;
+  /** Everyone against the quiz: one score for the whole room, and no ranking. */
+  together?: boolean;
   /** When each question closed, in order: tells who was there for it. Absent in older games. */
   closedAt?: number[];
   /** The game this host started afterwards, so phones can move along. */
@@ -170,6 +172,9 @@ export type RemoteView = {
   nextPin?: string;
 };
 
+/** `stars` go from 0 to 3. */
+export type TogetherScore = { right: number; asked: number; stars: number };
+
 export type TeamStanding = { team: number; score: number; players: number; rank: number };
 
 /** What a phone is allowed to know. Never contains answers before the reveal. */
@@ -224,6 +229,8 @@ export type PlayerView = {
   /** In the lobby, the standings and at the end, when playing in teams. */
   teams: TeamStanding[];
   teamCount: number;
+  /** The score of the whole room, when everyone plays together. */
+  together?: TogetherScore;
   /** When the host opened another game, after this one ended or instead of starting it. */
   nextPin?: string;
 };
