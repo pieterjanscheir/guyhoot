@@ -16,6 +16,8 @@
     "typescript/no-explicit-any": "error",
     "typescript/consistent-type-imports": "error",
     "import/no-cycle": "error",
+    // Any other way in would skip the choice next.config.ts makes, and store quizzes in the wrong place.
+    "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["./backend", "../backend", "**/lib/backend", "!@/lib/backend", "**/backend/local", "**/backend/remote"], "message": "Import from @/lib/backend." }] }],
     "unicorn/prefer-set-has": "error",
     "vitest/no-focused-tests": "error",
     "vitest/no-disabled-tests": "error",
@@ -37,6 +39,6 @@
     "vitest/no-conditional-expect": "off",
     "vitest/require-to-throw-message": "off"
   },
-  "overrides": [{ "files": ["src/lib/quiz.ts"], "rules": { "typescript/no-explicit-any": "off" } }, { "files": ["scripts/**", "e2e/**"], "rules": { "eslint/no-console": "off" } }],
+  "overrides": [{ "files": ["src/lib/backend/**", "**/*.test.ts"], "rules": { "eslint/no-restricted-imports": "off" } }, { "files": ["src/lib/quiz.ts"], "rules": { "typescript/no-explicit-any": "off" } }, { "files": ["scripts/**", "e2e/**"], "rules": { "eslint/no-console": "off" } }],
   "ignorePatterns": ["convex/_generated", ".next", "playwright-report", "test-results", "coverage"]
 }

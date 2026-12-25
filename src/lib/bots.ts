@@ -2,7 +2,7 @@
 /** Practice otters, so one person can try a whole game alone. */
 import { useEffect } from "react";
 import { randomLook } from "@/components/Otter";
-import { answerQuestion, joinGame } from "./backend";
+import { answerQuestion, joinGame } from "@/lib/backend";
 import { currentQuestion } from "./engine";
 import { place, placeText } from "./spot";
 import type { Game, Question } from "./types";

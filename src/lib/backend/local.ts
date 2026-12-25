@@ -1,5 +1,6 @@
 "use client";
 /** Backend for trying things out: localStorage, shared between tabs of one browser. */
+import { client } from "./client";
 import { useMemo, useSyncExternalStore } from "react";
 import * as engine from "../engine";
 import { newId, newPin } from "../ids";
@@ -9,6 +10,11 @@ import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, type
 import { remoteKey, thisBrowser } from "../seat";
 import { sampleQuizzes } from "../samples";
 import type { Evening, Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
+
+// Then next.config.ts should have put remote.ts here. Better no build than one that forgets every quiz.
+// CI looks for these words in what a server version ships.
+const WRONG_PLACE = "This version needs the server, not the storage of the browser.";
+if (client) throw new Error(WRONG_PLACE);
 
 const QUIZZES = "guyhoot:quizzes";
 const gameKey = (pin: string) => `guyhoot:game:${pin}`;
