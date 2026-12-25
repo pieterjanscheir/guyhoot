@@ -25,7 +25,8 @@ export function useKeptFocus() {
     const take = () => { held = keys ? document.activeElement!.closest<HTMLElement>("button") : null; };
     const key = (e: KeyboardEvent) => {
       keys = true;
-      take();
+      // While a button is switched off, a key must not make us forget it.
+      if (!lost()) take();
       // The focus now stays on the button that moves the game on: held down, it would run through the questions.
       if (held && e.repeat && e.key === "Enter") e.preventDefault();
     };
