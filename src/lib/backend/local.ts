@@ -289,6 +289,8 @@ export const shuffleGame = (pin: string) =>
   mutateGame(pin, (g) => engine.shuffle(g, Math.random));
 export const setAuto = (pin: string, auto: boolean) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
+export const setCounts = (pin: string, questionId: string, counts: boolean, _key?: string) =>
+  mutateGame(pin, (g) => engine.setCounts(g, questionId, counts));
 export const acceptAnswer = (pin: string, questionId: string, text: string, undo = false, _key?: string) =>
   mutateGame(pin, (g) => (undo ? engine.unaccept : engine.accept)(g, questionId, text));
 export const extendQuestion = (pin: string, index: number, _key?: string) =>

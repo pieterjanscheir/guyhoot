@@ -25,7 +25,7 @@ export function Result({ view, result, solo = false }: { view: PlayerView; resul
   return (
     <Centre>
       <div className="animate-pop"><Reaction look={view.me.look} mood={poll ? "thinking" : result.correct ? "right" : "wrong"} /></div>
-      <h1 id="result" className="mt-5 text-4xl font-extrabold">{poll ? (type === "cloud" ? t("Thanks for your word") : t("Thanks for voting")) : result.correct && type === "estimate" ? t("Close enough") : result.correct ? t("Spot on") : view.myAnswer ? t("Not this time") : t("Time flew by")}</h1>
+      <h1 id="result" className="mt-5 text-4xl font-extrabold">{result.off ? t("This question does not count") : poll ? (type === "cloud" ? t("Thanks for your word") : t("Thanks for voting")) : result.correct && type === "estimate" ? t("Close enough") : result.correct ? t("Spot on") : view.myAnswer ? t("Not this time") : t("Time flew by")}</h1>
       {!poll && !solo && <p className="mt-2 text-2xl font-bold text-gold">{result.points > 0 ? "+" : ""}{t("{n} shells", { n: result.points })}</p>}
       {!poll && (!result.correct || type === "estimate") && result.answers.length > 0 && <p className="mt-4 text-lg break-words">{type === "order" ? t("Right order") : t("Right answer")}: <strong>{result.answers.map(say).join(type === "order" ? " → " : ", ")}</strong></p>}
       {!poll && !result.correct && result.pictures.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-3">{result.pictures.map((src) => <img key={src} src={src} alt="" className="max-h-32 max-w-[45%] rounded-xl object-contain" />)}</div>}

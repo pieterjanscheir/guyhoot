@@ -412,3 +412,58 @@ describe("everyone together", () => {
     expect(e.summary(over)).toMatchObject({ winners: [], winningTeams: [] });
   });
 });
+
+describe("a question that turns out to be wrong", () => {
+  const quiz = quizOf(ask("1"), ask("2", { double: true }), ask("3"));
+  const first = () => round(seat(quiz, "Ann", "Bo", "Cas"), { Ann: { pick: "a", ms: 1000 }, Bo: { pick: "b" }, Cas: { pick: "a", ms: 3000 } });
+  const says = { Ann: { pick: "a", ms: 2000 }, Bo: { pick: "a", ms: 2500, hoot: true }, Cas: { pick: "b", ms: 4000, hoot: true } };
+  const second = () => round(next(first()), says);
+  const standing = (g: Game) => Object.values(g.players).map(({ name, score, streak, bestStreak, correctCount, correctMs, bigHootOn }) => ({ name, score, streak, bestStreak, correctCount, correctMs, bigHootOn }));
+  it("leaves everyone where they were, and can come back", () => {
+    const out = e.setCounts(second(), "2", false);
+    expect(standing(second())).not.toEqual(standing(first()));
+    expect(standing(out)).toEqual(standing(first()));
+    expect(e.currentQuestion(out)!.off).toBe(true);
+    const back = e.setCounts(out, "2", true);
+    expect(standing(back)).toEqual(standing(second()));
+    expect(e.currentQuestion(back)!.off).toBeUndefined();
+    // The game goes on as if it had not been asked.
+    const after = round(next(out), { Ann: { pick: "a", ms: 0 }, Bo: { pick: "a", hoot: true } });
+    expect(after.players.Ann).toMatchObject({ streak: 2, bestStreak: 2, correctCount: 2 });
+    expect(after.answers["3"]!.Bo).toMatchObject({ bigHoot: true, correct: true });
+  });
+  it("counts nowhere", () => {
+    const out = e.setCounts(second(), "2", false);
+    expect(e.playerView(out, "Ann")!.result).toMatchObject({ off: true, correct: null, points: 0, answers: [] });
+    expect(e.playerView(second(), "Ann")!.result!.off).toBeUndefined();
+    expect(e.hardQuestions(round(next(first()), {})).map((q) => q.id)).toEqual(["2"]);
+    expect(e.hardQuestions(e.setCounts(round(next(first()), {}), "2", false))).toEqual([]);
+    expect(e.together(out)).toMatchObject({ right: 2, asked: 3 });
+    expect(e.remoteView(out).question).toMatchObject({ off: true, scored: true });
+    expect(e.remoteView(second()).question!.off).toBeUndefined();
+  });
+  it("only happens to the question on the screen, once", () => {
+    const g = second();
+    expect(e.setCounts(g, "1", false)).toBe(g);
+    expect(e.setCounts(g, "2", true)).toBe(g);
+    const out = e.setCounts(g, "2", false);
+    expect(e.setCounts(out, "2", false)).toBe(out);
+    const over = e.advance(g, 0);
+    expect(e.setCounts(over, "2", false)).toBe(over);
+    const poll = round(seat(quizOf(ask("1", { type: "poll", correct: [] })), "Ann"), { Ann: { pick: "a" } });
+    expect(e.setCounts(poll, "1", false)).toBe(poll);
+    expect(e.remoteView(poll).question!.scored).toBe(false);
+  });
+  it("leaves alone who came in later, and typed answers that were wrong", () => {
+    const late = e.join(second(), { id: "Eve", name: "Eve", look }, 900_000);
+    expect(e.setCounts(late, "2", false).players.Eve).toEqual(late.players.Eve);
+    const typed = round(seat(quizOf(ask("1", { type: "text", options: [], correct: [], accepted: ["x"] })), "Ann", "Bo"), { Ann: { text: "y" } });
+    const right = e.accept(typed, "1", "y");
+    const out = e.setCounts(right, "1", false);
+    expect(out.players.Ann).toMatchObject({ score: 0, streak: 0, bestStreak: 0, correctCount: 0 });
+    expect(e.setCounts(out, "1", true).players).toEqual(right.players);
+    expect([e.accept(out, "1", "z"), e.unaccept(out, "1", "y")]).toEqual([out, out]);
+    expect(e.remoteView(right).accepted).toHaveLength(1);
+    expect([e.remoteView(out).accepted, e.remoteView(out).others]).toEqual([[], []]);
+  });
+});

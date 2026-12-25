@@ -7,7 +7,8 @@ import { useSecondsLeft } from "@/components/BubbleTimer";
 import { nextStep } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
 import { Accepted } from "@/components/Accepted";
-import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, useRemoteGame } from "@/lib/backend";
+import { Counts } from "@/components/Counts";
+import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, setCounts, useRemoteGame } from "@/lib/backend";
 import { answerText, useLanguage, useMessage, useT } from "@/lib/i18n";
 import { remoteKey } from "@/lib/seat";
 import type { RemoteView } from "@/lib/types";
@@ -95,6 +96,7 @@ function Remote({ view }: { view: RemoteView }) {
         </section>
       )}
       {question && <Accepted answers={view.accepted} disabled={busy} onUndo={(text) => void run(() => acceptAnswer(pin, question.id, text, true, remoteKey()))} />}
+      {phase === "reveal" && question?.scored && <div className="flex flex-wrap items-center gap-3">{question.off && <p className="font-bold text-gold">{t("This question does not count")}</p>}<Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts, remoteKey()))} /></div>}
       {view.upNext && <p className="break-words text-mist">{t("After this: {question}", { question: view.upNext })}</p>}
 
       <div className="sticky bottom-0 mt-auto space-y-3 bg-night pt-3 pb-2">

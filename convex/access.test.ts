@@ -3,6 +3,7 @@
 /** What strangers and broken clients can and cannot do. */
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as games from "./games";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import "./games"; // Now and not in the first test, so mutation testing sees who uses what.
@@ -40,9 +41,18 @@ describe("a stranger", () => {
       shuffle: () => t.mutation(api.games.shuffle, as),
       extend: () => t.mutation(api.games.extend, { ...as, index: -1 }),
       accept: () => t.mutation(api.games.accept, { ...as, questionId: "x", text: "x" }),
+      setCounts: () => t.mutation(api.games.setCounts, { ...as, questionId: "x", counts: false }),
+      setCalm: () => t.mutation(api.games.setCalm, { ...as, calm: true }),
+      inviteRemote: () => t.mutation(api.games.inviteRemote, { ...as, code: "a".repeat(24) }),
+      withdrawRemote: () => t.mutation(api.games.withdrawRemote, as),
       setApart: () => t.mutation(api.games.setApart, { ...as, apart: true }),
       setAuto: () => t.mutation(api.games.setAuto, { ...as, auto: true }),
     };
+    // Everything else that is open to the world. A new control has to be in one of the two lists.
+    // These ask for a player, a code, or only touch what is their own.
+    const others = ["join", "pickTeam", "leave", "answer", "cheer", "claimRemote", "create", "dropRemote", "clock"];
+    const open = Object.entries(games).filter(([, f]) => "isMutation" in f && f.isMutation && "isPublic" in f && f.isPublic).map(([name]) => name);
+    expect(open.filter((name) => !(name in attempts) && !others.includes(name))).toEqual([]);
     const before = await t.query(api.games.host, { owner, pin });
     for (const [name, attempt] of Object.entries(attempts)) await expect(attempt(), name).rejects.toThrow(/Only the host/);
     expect(await t.query(api.games.host, { owner, pin })).toEqual(before);

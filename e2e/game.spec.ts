@@ -160,6 +160,32 @@ test("teams and shuffle", async ({ room }) => {
   await expect(h.getByRole("combobox")).toHaveValue("3");
 });
 
+test("a question that turns out to be wrong", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Oops", "First?\n* yes\n- no\n\nSecond?\n* yes\n- no");
+  const ann = await room.join(await room.host(h, "Oops"), "Ann");
+  await start(h);
+  await ann.getByRole("button", { name: "Use your Big Splash" }).click();
+  await ann.getByRole("button", { name: "yes" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await h.getByRole("button", { name: "Does not count" }).click();
+  await h.getByRole("button", { name: "Take it out?" }).click();
+  await expect(h.getByText("Everyone is back where they were.")).toBeVisible();
+  await accessible(h, "a question that does not count");
+  await expect(ann.getByRole("heading", { name: "This question does not count" })).toBeVisible();
+  await expect(ann.getByText("0 🐚")).toBeVisible();
+  await h.getByRole("button", { name: "Count it after all" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await h.getByRole("button", { name: "Does not count" }).click();
+  await h.getByRole("button", { name: "Take it out?" }).click();
+  await h.getByRole("button", { name: "Standings" }).click();
+  await h.getByRole("button", { name: "Next question" }).click();
+  // The Big Splash is there again.
+  await expect(ann.getByRole("button", { name: "Use your Big Splash" })).toBeVisible();
+  await end(h);
+  await expect(h.getByText("This question does not count")).toBeVisible();
+});
+
 test("everyone together against the quiz", async ({ room }) => {
   const h = await room.open();
   await write(h, "Us", "First?\n* yes\n- no\n\nSecond?\n* yes\n- no");

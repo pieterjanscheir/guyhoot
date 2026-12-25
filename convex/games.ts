@@ -288,6 +288,13 @@ export const accept = mutation({
     change(ctx, await needDriven(ctx, pin, owner), (g) => (undo ? engine.unaccept : engine.accept)(g, questionId, text)),
 });
 
+/** Takes the question on the screen out, or back in. */
+export const setCounts = mutation({
+  args: { owner: v.string(), pin: v.string(), questionId: v.string(), counts: v.boolean() },
+  handler: async (ctx, { owner, pin, questionId, counts }) =>
+    change(ctx, await needDriven(ctx, pin, owner), (g) => engine.setCounts(g, questionId, counts)),
+});
+
 /* ---------- the host's phone ---------- */
 
 export const inviteRemote = mutation({

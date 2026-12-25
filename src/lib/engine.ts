@@ -115,7 +115,7 @@ export function average(q: Question, answers: Pick<Answer, "choices">[]): number
   return chosen.length ? chosen.reduce((sum, n) => sum + n, 0) / chosen.length : null;
 }
 
-export const isScored = (q: Pick<Question, "type">): boolean => q.type !== "poll" && q.type !== "cloud" && q.type !== "slide";
+export const isScored = (q: Pick<Question, "type" | "off">): boolean => !q.off && q.type !== "poll" && q.type !== "cloud" && q.type !== "slide";
 
 /** Answers that are typed instead of tapped. */
 export const isTyped = (q: Pick<Question, "type">): boolean => q.type === "text" || q.type === "estimate" || q.type === "cloud" || q.type === "pin";
@@ -584,6 +584,7 @@ function closeQuestion(game: Game, now: number): Game {
     if (isScored(q)) {
       const correct = verdicts[player.id]?.correct ?? false;
       next.streakBefore = player.streak;
+      next.bestBefore = player.bestStreak;
       next.streak = correct ? player.streak + 1 : 0;
       next.bestStreak = Math.max(player.bestStreak, next.streak);
       if (a && correct) {
@@ -612,7 +613,7 @@ function closeQuestion(game: Game, now: number): Game {
  */
 export function accept(game: Game, questionId: string, text: string): Game {
   const old = currentQuestion(game);
-  if (game.phase !== "reveal" || old?.id !== questionId || old.type !== "text") return game;
+  if (game.phase !== "reveal" || old?.id !== questionId || old.type !== "text" || old.off) return game;
   const q = { ...old, accepted: [...old.accepted, text] };
   const given = { ...game.answers[q.id] };
   const players = { ...game.players };
@@ -646,7 +647,7 @@ const spelling = (text: string) => normalise(text) || text.trim();
 /** Takes `accept` back, as long as the question is on the screen. */
 export function unaccept(game: Game, questionId: string, text: string): Game {
   const old = currentQuestion(game);
-  if (game.phase !== "reveal" || old?.id !== questionId) return game;
+  if (game.phase !== "reveal" || old?.id !== questionId || old.off) return game;
   const given = { ...game.answers[old.id] };
   const players = { ...game.players };
   const undone = Object.entries(given).filter(([, a]) => a.before && spelling(a.text) === spelling(text));
@@ -672,6 +673,36 @@ export function unaccept(game: Game, questionId: string, text: string): Game {
     answers: { ...game.answers, [q.id]: given },
     quiz: { ...game.quiz, questions: game.quiz.questions.map((other) => (other === old ? q : other)) },
   };
+}
+
+/**
+ * Takes the question on the screen out of the game, or back in. Out, everyone is
+ * where they were before it, and gets a Big Splash back that was used on it.
+ */
+export function setCounts(game: Game, questionId: string, counts: boolean): Game {
+  const old = currentQuestion(game);
+  if (game.phase !== "reveal" || old?.id !== questionId || !isScored({ type: old.type }) || !old.off === counts) return game;
+  const given = game.answers[old.id] ?? {};
+  const sign = counts ? 1 : -1;
+  const players = Object.fromEntries(Object.entries(game.players).map(([id, player]) => {
+    // Absent for who came in after it.
+    if (player.streakBefore === undefined) return [id, player];
+    const a = given[id];
+    const right = a?.correct === true;
+    const streak = !counts ? player.streakBefore : right ? player.streakBefore + 1 : 0;
+    const next: Player = {
+      ...player,
+      score: player.score + sign * (a?.points ?? 0),
+      correctCount: player.correctCount + (right ? sign : 0),
+      correctMs: player.correctMs + (right ? sign * a!.ms : 0),
+      streak,
+      bestStreak: Math.max(player.bestBefore ?? player.bestStreak, streak),
+      bigHootOn: a?.bigHoot ? (counts ? old.id : null) : player.bigHootOn,
+    };
+    return [id, next];
+  }));
+  const q = { ...old, off: counts ? undefined : true };
+  return { ...game, players, quiz: { ...game.quiz, questions: game.quiz.questions.map((other) => (other === old ? q : other)) } };
 }
 
 /* ---------- reading ---------- */
@@ -759,7 +790,8 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       q && revealed && q.type !== "slide"
         ? {
             correct: !isScored(q) ? null : (mine?.correct ?? false),
-            points: mine?.points ?? 0,
+            off: q.off,
+            points: q.off ? 0 : (mine?.points ?? 0),
             answers: correctLabels(q),
             note: q.note,
             pictures: q.options.flatMap((o) => (o.image && q.correct.includes(o.id) ? [o.image] : [])),
@@ -910,10 +942,10 @@ export function remoteView(game: Game): RemoteView {
     phaseEndsAt,
     players: Object.keys(game.players).length,
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
-    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note },
+    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note, off: q.off, scored: isScored({ type: q.type }) },
     waitingFor: stragglers(game),
-    others: phase === "reveal" && q?.type === "text" ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
-    accepted: phase === "reveal" && q ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],
+    others: phase === "reveal" && q?.type === "text" && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
+    accepted: phase === "reveal" && q && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],
     upNext: phase === "finished" ? undefined : quiz.questions[index + 1]?.prompt,
   };
 }

@@ -88,6 +88,7 @@ export function Round({ game }: { game: Game }) {
           ? <TypedAnswers pin={game.pin} q={q} answers={answers} reveal={phase === "reveal"} />
           : <Options q={q} answers={answers} reveal={phase === "reveal"} />}
       </div>
+      {q.off && <p role="status" className="animate-rise rounded-2xl bg-pine px-6 py-4 text-center text-2xl font-bold text-gold">{t("This question does not count")}. {t("Everyone is back where they were.")}</p>}
       {phase === "reveal" && q.note && <p className="animate-rise rounded-2xl bg-pine px-6 py-4 text-xl"><strong className="text-gold">{t("Did you know?")}</strong> {q.note}</p>}
     </main>
   );
@@ -212,12 +213,12 @@ function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; a
           {others.map((o) => (
             <li key={o.text} className="flex max-w-full items-center rounded-full bg-moss">
               <button className="min-w-0 py-1.5 pl-4 break-words hover:line-through" title={t("Hide this")} onClick={() => hide(o.key)}>{o.text}{o.count > 1 && ` ×${o.count}`}</button>
-              <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, q.id, o.text))}>✓</ConfirmButton>
+              {q.off ? <span className="w-4" /> : <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, q.id, o.text))}>✓</ConfirmButton>}
             </li>
           ))}
         </ul>
       )}
-      <Accepted answers={grouped(answers.filter((a) => a.before))} disabled={busy} onUndo={(text) => void run(() => acceptAnswer(pin, q.id, text, true))} />
+      {!q.off && <Accepted answers={grouped(answers.filter((a) => a.before))} disabled={busy} onUndo={(text) => void run(() => acceptAnswer(pin, q.id, text, true))} />}
       <ErrorText>{error}</ErrorText>
     </div>
   );

@@ -39,7 +39,7 @@ function Ladder({ game }: { game: Game }) {
       <ol className="relative" style={{ height: now.length * ROW }}>
         {now.map((row, i) => {
           const { player, rank } = row;
-          const gain = game.answers[q.id]?.[player.id]?.points ?? 0;
+          const gain = q.off ? 0 : game.answers[q.id]?.[player.id]?.points ?? 0;
           const place = settled ? i : before.indexOf(row);
           const climbed = player.previousRank === null ? 0 : player.previousRank - rank;
           return (

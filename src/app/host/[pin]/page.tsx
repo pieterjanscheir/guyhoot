@@ -16,11 +16,12 @@ import { nextStep } from "@/components/next-step";
 import { NewVersion } from "@/components/NewVersion";
 import { useSecondsLeft } from "@/components/BubbleTimer";
 import { ThemeButton } from "@/components/ThemeButton";
+import { Counts } from "@/components/Counts";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
-import { advanceGame, endGame, extendQuestion, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
+import { advanceGame, endGame, extendQuestion, serverNow, setAuto, setCounts, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
-import { GRACE_MS } from "@/lib/engine";
+import { GRACE_MS, isScored } from "@/lib/engine";
 import { play, useMusic, useMuted, useWantsMusic, useWantsReader } from "@/lib/sound";
 import { announce, canSpeak } from "@/lib/speech";
 import { useWakeLock } from "@/lib/wake-lock";
@@ -155,6 +156,7 @@ function Host({ game }: { game: Game }) {
         </span>
         {/* First, so nothing slides under a finger when it goes. */}
         {phase === "question" && <MoreTime pin={pin} index={index} />}
+        {phase === "reveal" && question && isScored({ type: question.type }) && <Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts))} />}
         {phase !== "finished" && (
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>
         )}

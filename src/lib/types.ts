@@ -30,6 +30,8 @@ export type Question = {
   spot?: Spot;
   /** Shown after the answer is revealed. On a slide, which asks nothing, the text under its title. */
   note?: string;
+  /** Only in a game: the host found something wrong with it, so it does not count. */
+  off?: boolean;
 };
 
 export type Quiz = {
@@ -63,6 +65,8 @@ export type Player = {
   bestStreak: number;
   /** The streak before the latest question, for when an answer turns out to be right after all. */
   streakBefore?: number;
+  /** The best streak before it, for when the host takes the question out. */
+  bestBefore?: number;
   correctCount: number;
   /** Total response time over correct answers, for the "quickest" award. */
   correctMs: number;
@@ -160,7 +164,7 @@ export type RemoteView = {
   phaseEndsAt: number | null;
   players: number;
   answered: number;
-  question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string } | null;
+  question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string; off?: boolean; /** Whether there are shells to win. */ scored: boolean } | null;
   /** The last one or two who have not answered. */
   waitingFor: string[];
   /** Typed answers that were wrong, so the host can still count one as right. */
@@ -216,6 +220,8 @@ export type PlayerView = {
   } | null;
   myAnswer: { choices: string[]; text: string; bigHoot: boolean } | null;
   result: {
+    /** The host took this question out: it gives nobody anything. */
+    off?: boolean;
     correct: boolean | null;
     points: number;
     answers: string[];
