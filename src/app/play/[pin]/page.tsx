@@ -38,7 +38,7 @@ export default function PlayPage() {
   if (exists === undefined || playerId === undefined) return null;
   if (!exists)
     return <Notice title={t("No game with that PIN")}><p className="mb-5">{t("Check the six digits on the big screen.")}</p><Link className="btn btn-main" href="/">{t("Try again")}</Link></Notice>;
-  if (!playerId) return <JoinForm pin={pin} onJoined={sit} />;
+  if (!playerId) return <JoinForm key={pin} pin={pin} onJoined={sit} />;
   if (view === undefined) return null;
   if (view === null)
     return <Notice title={t("You left the tree")}><p className="mb-5">{t("You are no longer in this game.")}</p><button className="btn btn-main" onClick={() => sit(null)}>{t("Join again")}</button></Notice>;
@@ -47,17 +47,13 @@ export default function PlayPage() {
 
 function JoinForm({ pin, onJoined }: { pin: string; onJoined: (id: string) => void }) {
   const t = useT();
-  const [name, setName] = useState("");
+  // Known from the start: filled in a moment later, it could replace what someone is typing.
+  const [me] = useState(rememberedMe);
+  const [name, setName] = useState(me?.name ?? "");
   const language = useLanguage();
-  const [look, setLook] = useState<Look>({ body: 0, eyes: 0, hat: 0 });
+  const [look, setLook] = useState<Look>(() => me?.look ?? randomLook());
   const { run, error, busy } = useAction();
-  useEffect(() => {
-    const me = rememberedMe();
-    setLook(me?.look ?? randomLook());
-    if (me) setName(me.name);
-  }, []);
-  const [earlier, setEarlier] = useState<string | null>(null);
-  useEffect(() => setEarlier(lastSeat(pin)), [pin]);
+  const [earlier] = useState(() => lastSeat(pin));
   const before = usePlayerGame(pin, earlier);
   const cycle = (part: keyof Look, count: number) => setLook((l) => ({ ...l, [part]: (l[part] + 1) % count }));
   return (
