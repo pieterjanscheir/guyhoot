@@ -269,7 +269,7 @@ test("a music round: a part of a song on the big screen alone", async ({ room })
   await h.getByRole("button", { name: "Cancel" }).click();
   await expect(chosen).toHaveCount(0);
   await input.setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: tone(45) });
-  await h.getByRole("slider").fill("15");
+  await h.getByRole("slider").fill("10");
   await h.getByRole("button", { name: "Use this part" }).click();
   await expect(h.getByRole("button", { name: "Remove sound" })).toBeVisible();
   const long = await chosen.getAttribute("src");

@@ -28,6 +28,8 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
   const message = useMessage();
   const typed = isTyped(question);
   const pictures = question.options.some((o) => o.image);
+  /** Below a picture there is little room left on a phone. */
+  const narrow = !pictures && !!question.image && question.options.length > 3;
   const order = question.type === "order";
   /** Several taps and then Send, instead of one tap. */
   const collect = question.multiple || order;
@@ -68,8 +70,8 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       </div>
       {question.clip && <ClipPlayer src={question.clip} playing className="mx-auto" />}
       {question.image && question.type !== "pin" && (question.slow
-        ? <SlowPicture src={question.image} startedAt={view.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[30vh]" />
-        : <img src={question.image} alt="" className="mx-auto max-h-[30vh] rounded-2xl object-contain" />)}
+        ? <SlowPicture src={question.image} startedAt={view.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[26vh]" />
+        : <img src={question.image} alt="" className="mx-auto max-h-[26vh] rounded-2xl object-contain" />)}
       {question.multiple && <p className="text-mist">{t("Pick every right answer, then send.")}</p>}
       {question.type === "pin" && <p className="text-mist">{t("Tap the right spot on the picture, then send.")}</p>}
       {order && <p className="text-mist">{t("Tap them in the right order, first one first. Tap again to take one back.")}</p>}
@@ -84,17 +86,17 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       ) : typed ? (
         <input className="field text-2xl font-bold" aria-label={t("Your answer")} placeholder={question.type === "cloud" ? t("A word or two") : t("Type your answer")} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={question.type === "cloud" ? MAX_WORD : 80} value={text} onChange={(e) => setText(e.target.value)} />
       ) : (
-        <div className={pictures ? "grid flex-1 grid-cols-2 gap-3" : "flex flex-1 flex-col gap-3"}>
+        <div className={pictures || narrow ? "grid flex-1 grid-cols-2 gap-3" : "flex flex-1 flex-col gap-3"}>
           {question.options.map((option, i) => {
             const on = picked.includes(option.id);
             return (
               <button
                 key={option.id} type="button" disabled={busy} aria-pressed={collect ? on : undefined}
                 onClick={() => tap(option.id)}
-                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap items-end gap-2" : "max-h-32 flex-1 items-center gap-4 text-left text-xl"} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
+                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap items-end gap-2" : `max-h-32 flex-1 items-center text-left ${narrow ? "gap-2" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
               >
                 {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${question.options.length > 4 ? "h-[8dvh]" : "h-[15dvh]"}`} />}
-                <Token index={i} className={pictures ? "size-9" : "size-12"} />
+                <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />
                 <span className={pictures ? "min-w-0 flex-1 self-center text-left break-words" : "min-w-0 break-words"}>{question.type === "boolean" ? message(option.text) : option.text}</span>
                 {on && (order
                   ? <span className="ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-bark text-paper" aria-label={t("number {n}", { n: picked.indexOf(option.id) + 1 })}>{picked.indexOf(option.id) + 1}</span>
