@@ -79,7 +79,8 @@ function Host({ game }: { game: Game }) {
   const { pin, phase, index, phaseEndsAt } = game;
   const question = game.quiz.questions[index];
   const slide = question?.type === "slide";
-  const { run, queue, error, busy } = useAction();
+  const action = useAction();
+  const { run, queue, error, busy } = action;
   const [muted, toggleMuted] = useMuted();
   const [music, toggleMusic] = useWantsMusic();
   useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" && !question?.clip ? "thinking" : null);
@@ -89,7 +90,7 @@ function Host({ game }: { game: Game }) {
   useBots(game);
   useWakeLock(phase !== "finished");
 
-  const next = useCallback(() => run(() => advanceGame(pin, { phase, index })), [run, pin, phase, index]);
+  const next = useCallback(() => (phase === "lobby" ? queue : run)(() => advanceGame(pin, { phase, index })), [run, queue, pin, phase, index]);
 
   // The host screen keeps time locally. On Convex the server does, and tickGame does nothing.
   useEffect(() => {
@@ -176,7 +177,7 @@ function Host({ game }: { game: Game }) {
       </header>
       {voiceWaits && canSpeak() && <button className="btn btn-main mx-auto mt-3">{t("Tap to hear the voice")}</button>}
       <ErrorText>{error}</ErrorText>
-      {phase === "lobby" && <Lobby game={game} onStart={next} busy={busy} />}
+      {phase === "lobby" && <Lobby game={game} onStart={next} action={action} />}
       {(phase === "ready" || phase === "question" || phase === "reveal") && <Round key={index} game={game} />}
       {phase === "standings" && <Standings game={game} />}
       {phase === "finished" && <Finale game={game} />}

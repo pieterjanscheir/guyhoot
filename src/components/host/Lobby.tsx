@@ -3,17 +3,17 @@ import { T, useT } from "@/lib/i18n";
 import { Otter } from "@/components/Otter";
 import { RunningGame } from "@/components/RecentGames";
 import { Token, TOKENS } from "@/components/Token";
-import { ErrorText, useAction } from "@/components/ui";
+import type { Action } from "@/components/ui";
 import { libraryLink, removePlayer, setApart, setCalm, setLength, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
 import { asking, LENGTHS, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
 import { JoinCode } from "./Room";
 import type { Game, Player } from "@/lib/types";
 
-export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void; busy: boolean }) {
+/** `action` is that of the page, so *Start* waits for the choices before it. */
+export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: Game; onStart: () => void; action: Action }) {
   const t = useT();
   const players = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
-  const { run, queue, busy: adding, error } = useAction();
   const asked = asking(game.quiz.questions);
   const lengths = LENGTHS.filter((n) => n < asked);
   const remove = (id: string) => void queue(() => removePlayer(game.pin, id));
@@ -33,7 +33,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
       <div className="flex flex-wrap items-center justify-center gap-3">
         <p className="text-xl font-bold" aria-live="polite">{t("{otters} in the water", { otters: t(players.length === 1 ? "{n} otter" : "{n} otters", { n: players.length }) })}</p>
         <button className="btn" aria-pressed={game.locked} onClick={() => queue(() => setLocked(game.pin, !game.locked))}>{game.locked ? t("Reopen the door") : t("Close the door")}</button>
-        <button className="btn" disabled={adding || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice otter")}</button>
+        <button className="btn" disabled={busy || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice otter")}</button>
         <button className="btn" onClick={() => queue(() => shuffleGame(game.pin))}>{game.shuffled ? t("Shuffled ✓") : t("Shuffle")}</button>
         <button className="btn" title={t("When it does not, a right answer earns the same however long it took")} onClick={() => queue(() => setCalm(game.pin, !game.calm))}>{game.calm ? t("Speed does not count") : t("Speed counts")}</button>
         {game.quiz.questions.some((q) => (q.image && q.type !== "pin") || q.clip) && (
@@ -56,10 +56,9 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
             {TEAM_CHOICES.map((n) => <option key={n} value={n}>{t("{n} teams", { n })}</option>)}
           </select>
         </label>
-        <button className="btn btn-main px-8 text-xl" disabled={players.length === 0 || busy} onClick={onStart}>{t("Start")}</button>
+        <button className="btn btn-main px-8 text-xl" disabled={players.length === 0} onClick={onStart}>{t("Start")}</button>
       </div>
 
-      <ErrorText>{error}</ErrorText>
       {players.length === 0
         ? <p className="mt-6 text-center text-xl text-mist">{t("The water is empty. Scan the code to be first.")}</p>
         : game.teams

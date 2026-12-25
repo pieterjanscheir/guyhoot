@@ -450,7 +450,9 @@ export const leave = mutation({
     const cheer = await findCheer(ctx, game._id, playerId);
     if (cheer) await ctx.db.delete(cheer._id);
     await ctx.db.delete(player._id);
-    await change(ctx, game, (g) => engine.closeIfEveryoneAnswered(g, Date.now()));
+    const closestAt = engine.closestWithout(game, (q) => answers.find((a) => a.question === q));
+    if (String(closestAt) !== String(game.closestAt)) await ctx.db.patch(game._id, { closestAt });
+    await change(ctx, { ...game, closestAt }, (g) => engine.closeIfEveryoneAnswered(g, Date.now()));
   },
 });
 

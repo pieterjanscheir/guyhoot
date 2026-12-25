@@ -20,3 +20,14 @@ it("gives up in the end", async () => {
   await result;
   expect(run).toHaveBeenCalledTimes(3);
 });
+
+it("waits longer after every try, up to 2.4 seconds", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  const at: number[] = [];
+  const start = Date.now();
+  const result = expect(patiently(() => { at.push(Date.now() - start); return Promise.reject(new Error("busy")); }, () => true, 6)).rejects.toThrow("busy");
+  await vi.runAllTimersAsync();
+  await result;
+  expect(at).toEqual([0, 300, 900, 1800, 3000, 4200]);
+  vi.restoreAllMocks();
+});

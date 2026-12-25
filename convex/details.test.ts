@@ -3,7 +3,7 @@
 /** Small things that mutation testing found nobody would have missed. */
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GRACE_MS, RECENT_GAMES } from "../src/lib/engine";
+import { GRACE_MS, RECENT_GAMES, together } from "../src/lib/engine";
 import { api, internal } from "./_generated/api";
 import "./games"; // Now and not in the first test, so mutation testing sees who uses what.
 import "./quizzes";
@@ -233,6 +233,24 @@ it("plays a part of a quiz, with a brainstorm in it", async () => {
   expect((await t.query(api.games.play, { pin, playerId: ann }))!.question).toMatchObject({ type: "poll", options: [{ text: "Sea" }, { text: "Zoo" }] });
   // The quiz itself stays what it was.
   expect((await t.query(api.quizzes.get, { owner, id: "many" }))!.questions).toHaveLength(6);
+});
+
+it("takes the answers of someone who leaves out of the score of the room", async () => {
+  const { t, join, game, next, settle, quiz } = await setup();
+  const guess = { id: "g", type: "estimate" as const, prompt: "How many?", options: [], correct: [], accepted: [], target: 10, seconds: 20, double: false };
+  await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, id: "one", questions: [guess, { ...guess, id: "h" }] } });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "one" });
+  await join(ann, "Ann", pin); await join(bo, "Bo", pin); await join("d".repeat(24), "Dee", pin);
+  await t.mutation(api.games.setTeams, { owner, pin, teams: 1 });
+  await next(pin); await next(pin);
+  for (const [playerId, text] of [[ann, "9"], [bo, "9"], ["d".repeat(24), "50"]] as const)
+    await t.mutation(api.games.answer, { pin, playerId, questionId: "g", choices: [], text, bigHoot: false });
+  await settle();
+  expect((await game(pin)).closestAt).toEqual([2]);
+  await t.mutation(api.games.leave, { pin, playerId: bo });
+  expect(together(await game(pin))).toEqual({ right: 1, asked: 1, stars: 3 });
+  await t.mutation(api.games.leave, { pin, playerId: "d".repeat(24) });
+  expect((await game(pin)).closestAt).toEqual([1]);
 });
 
 it("clears a game with more answers than fit in one go", async () => {

@@ -341,7 +341,16 @@ test("dragging a question to another place, and playing only some of them", asyn
   await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
   await expect(h.getByRole("button", { name: "Reopen the door" })).toBeVisible();
   await expect(h.getByLabel("How many questions")).toHaveValue("5");
-  await start(h);
+  // Start waits its turn too.
+  await h.evaluate(() => {
+    const press = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click();
+    press("Speed does not count");
+    const teams = document.querySelectorAll("select")[1]!;
+    teams.value = "2";
+    teams.dispatchEvent(new Event("change", { bubbles: true }));
+    press("Start");
+  });
+  await expect.poll(() => h.evaluate((key) => JSON.parse(localStorage.getItem(key)!), `guyhoot:game:${pin}`)).toMatchObject({ teams: 2, phase: "ready" });
   await expect(h.getByText("Question 1 of 5")).toBeVisible();
 });
 
@@ -371,6 +380,10 @@ test("nothing typed gets lost: a quick reload, and two tabs with the same quiz",
   await loser.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await expect(refused(loser)).toBeInViewport({ ratio: 1 });
   await accessible(loser, "a save that was refused");
+  // Leaving asks first.
+  loser.once("dialog", (d) => void d.dismiss());
+  await loser.getByRole("link", { name: "otterquiz" }).click();
+  await expect(loser.getByLabel("Quiz title")).toBeVisible();
   await refused(loser).click();
   await expect(loser.getByLabel("Quiz title")).toHaveValue(/^From the (phone|laptop) \(copy\)$/);
   await loser.goto("/library");

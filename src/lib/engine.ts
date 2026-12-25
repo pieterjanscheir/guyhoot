@@ -199,6 +199,11 @@ export function join(
   return { ...game, players: { ...game.players, [input.id]: player } };
 }
 
+/** What stays of `closestAt` without the answers of someone who left. */
+export function closestWithout(game: Pick<Game, "quiz" | "closestAt">, given: (question: string) => Pick<Answer, "correct"> | undefined): number[] | undefined {
+  return game.closestAt?.map((n, i) => (n > 0 && given(game.quiz.questions[i]!.id)?.correct ? n - 1 : n));
+}
+
 export function removePlayer(game: Game, playerId: string, now: number): Game {
   if (!game.players[playerId]) return game;
   const players = { ...game.players };
@@ -210,7 +215,7 @@ export function removePlayer(game: Game, playerId: string, now: number): Game {
       return [qid, rest];
     }),
   );
-  return closeIfEveryoneAnswered({ ...game, players, answers }, now);
+  return closeIfEveryoneAnswered({ ...game, players, answers, closestAt: closestWithout(game, (q) => game.answers[q]?.[playerId]) }, now);
 }
 
 /* ---------- order ---------- */

@@ -320,6 +320,7 @@ export const dutch = {
   "Answers": "Antwoorden",
   "Mark the right spot with a cross.": "Zet een kruisje op de juiste plek.",
   "Write 1 next to what comes first, then 2, and so on.": "Zet 1 bij wat eerst komt, dan 2, enzovoort.",
+  "Your last edit is not saved. Leave without it?": "Je laatste wijziging is niet bewaard. Toch weggaan?",
   "Keep mine as a copy": "Bewaar de mijne als kopie",
   "(copy)": "(kopie)",
   "Export": "Exporteren",

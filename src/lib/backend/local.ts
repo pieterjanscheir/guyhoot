@@ -244,7 +244,7 @@ export function useEvening(pin: string): Evening | undefined {
 
 const withoutMedia = (game: Game): Game => ({
   ...game,
-  quiz: { ...game.quiz, questions: game.quiz.questions.map(({ image: _image, clip: _clip, ...q }) => ({ ...q, options: q.options.map(({ image: _picture, ...o }) => o) })) },
+  quiz: { ...game.quiz, questions: game.quiz.questions.map(({ image: _image, clip: _clip, ...q }) => ({ ...q, options: q.options.map((o) => ({ id: o.id, text: engine.optionName({ options: q.options }, o) })) })) },
 });
 
 export async function createGame(quizId: string): Promise<string> {

@@ -402,6 +402,10 @@ describe("everyone together", () => {
     const seated = e.setTeams(seat(quizOf(ask("3", { type: "estimate", options: [], correct: [], target: 10 })), "Ann", "Bo", "Cas"), e.TOGETHER);
     const only = { ...seated, players: Object.fromEntries(Object.values(seated.players).map((p) => [p.id, { ...p, joinedAt: 0 }])) };
     expect(e.together(round(only, { Ann: { text: "9" }, Bo: { text: "9" }, Cas: { text: "9" } }))).toEqual({ right: 3, asked: 3, stars: 3 });
+    // Someone who leaves takes the answer along, and the chance.
+    const three = round(only, { Ann: { text: "9" }, Bo: { text: "9" }, Cas: { text: "50" } });
+    expect(e.together(e.removePlayer(three, "Bo", 1))).toEqual({ right: 1, asked: 1, stars: 3 });
+    expect(e.removePlayer(three, "Cas", 1).closestAt).toEqual([2]);
     // A game from before it was kept how many were equally close.
     expect(e.together({ ...round(only, { Ann: { text: "9" }, Bo: { text: "9" } }), closestAt: undefined })).toEqual({ right: 1, asked: 1, stars: 3 });
   });
@@ -549,6 +553,12 @@ describe("only some questions of a long quiz", () => {
   });
 });
 
+it("has one winner, also when others have shells", () => {
+  const g = round(seat(quizOf(ask("1")), "Ann", "Bo", "Cas"), { Ann: { pick: "a" }, Bo: { pick: "a", ms: 8000 } });
+  expect(g.players.Bo!.score).toBeGreaterThan(0);
+  expect(e.summary(e.endGame(g, 0)).winners).toEqual(["Ann"]);
+});
+
 it("has no winner when nobody has a shell", () => {
   const g = seat(quizOf(ask("1", { type: "poll", correct: [] })), "Ann", "Bo");
   expect(e.summary(e.endGame(g, 0))).toMatchObject({ winners: [], winningTeams: [] });
@@ -579,6 +589,8 @@ describe("voting on the words of the room", () => {
     expect(e.voteOn(g, "1", ["a", "b"], 9).quiz.questions[1]!.options).toHaveLength(2);
     expect(() => e.voteOn(g, "1", ["a", "x"], 9)).toThrow("There is nothing to choose from yet.");
     expect(e.voteOn(g, "2", keys(g), 9)).toBe(g);
+    const over = e.endGame(g, 9);
+    expect(e.voteOn(over, "1", keys(g), 9)).toBe(over);
     const other = round(seat(quizOf(ask("1")), "Ann"), { Ann: { pick: "a" } });
     expect(e.voteOn(other, "1", ["a", "b"], 9)).toBe(other);
   });
@@ -586,8 +598,8 @@ describe("voting on the words of the room", () => {
 
 it("numbers questions and not slides", () => {
   const slide = (id: string) => ask(id, { type: "slide", options: [], correct: [] });
-  const list = [slide("s"), ask("1"), slide("t"), ask("2")];
-  expect(list.map((_, i) => e.numbering(list, i))).toEqual([null, { n: 1, total: 2 }, null, { n: 2, total: 2 }]);
+  const list = [slide("s"), ask("1"), slide("t"), ask("2"), ask("3")];
+  expect(list.map((_, i) => e.numbering(list, i))).toEqual([null, { n: 1, total: 3 }, null, { n: 2, total: 3 }, { n: 3, total: 3 }]);
   expect(e.numbering(list, -1)).toBeNull();
-  expect(e.numbering(list, 4)).toBeNull();
+  expect(e.numbering(list, 5)).toBeNull();
 });

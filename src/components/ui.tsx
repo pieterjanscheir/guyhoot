@@ -58,6 +58,8 @@ export function useAction() {
   return { run, queue, error, busy, setError };
 }
 
+export type Action = ReturnType<typeof useAction>;
+
 export function ErrorText({ children }: { children: React.ReactNode }) {
   const message = useMessage();
   return children ? <p role="alert" className="font-semibold text-no">{typeof children === "string" ? message(children) : children}</p> : null;

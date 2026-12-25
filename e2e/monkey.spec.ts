@@ -4,7 +4,7 @@ import { expect, fits, start, test, write } from "./room";
 
 const LONG = "meervoudigepersoonlijkheidsstoornissen";
 const TYPED = ["Ann", "", "3,5", "-12", "😀😀", LONG.repeat(3), "<b>x</b>", "123456"];
-/** The same walk every time, so it only fails for what changed. Another number is another walk. */
+/** Mostly the same walk every time. Another number is another walk. */
 const SEED = Number(process.env.MONKEY_SEED ?? 1);
 const STEPS = Number(process.env.MONKEY_STEPS ?? 150);
 
@@ -32,6 +32,13 @@ async function poke(page: Page, roll: ReturnType<typeof dice>): Promise<string> 
   return `${tag} ${name}`;
 }
 
+/** The page for errors catches what breaks, so a script error alone does not tell. */
+async function whole(page: Page, steps: string[]) {
+  const trail = steps.slice(-12).join("\n");
+  await expect(page.locator("body"), trail).not.toContainText(/Something fell in the water|in het water gevallen/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), trail).toBeLessThanOrEqual(0);
+}
+
 for (const [name, size] of Object.entries({ laptop: { width: 1280, height: 720 }, phone: { width: 320, height: 568 } }))
   test(`a monkey on a ${name}`, async ({ room, browserName }) => {
     test.skip(browserName !== "chromium", "One monkey is enough.");
@@ -43,15 +50,23 @@ for (const [name, size] of Object.entries({ laptop: { width: 1280, height: 720 }
     for (let i = 0; i < STEPS; i++) {
       // A button that is gone or covered by now is no mistake.
       steps.push(roll(40) === 0 ? await page.reload().then(() => "reload") : await poke(page, roll).catch(() => "missed"));
+      // Every walk comes past a game with players in it.
+      if (i === 60) {
+        await page.goto("/library");
+        await page.getByRole("button", { name: /^(Host|Spelen)$/ }).and(page.locator(":enabled")).first().click();
+        await page.waitForURL(/host\/\d/);
+      }
       const pin = /host\/(\d{6})/.exec(page.url())?.[1];
-      if (pin && roll(8) === 0) {
+      if (pin && (i === 60 || roll(8) === 0)) {
         const player = await room.phone();
         await player.goto(`/play/${pin}`);
-        for (let j = 0; j < 6; j++) steps.push(`player: ${await poke(player, roll).catch(() => "missed")}`);
+        for (let j = 0; j < 6; j++) {
+          steps.push(`player: ${await poke(player, roll).catch(() => "missed")}`);
+          await whole(player, steps);
+        }
         await player.close();
       }
-      await expect(page.locator("body"), steps.slice(-12).join("\n")).not.toContainText("Something fell in the water");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), steps.slice(-12).join("\n")).toBeLessThanOrEqual(0);
+      await whole(page, steps);
     }
   });
 

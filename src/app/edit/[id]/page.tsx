@@ -10,7 +10,8 @@ import { RunningGame } from "@/components/RecentGames";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
-import { CHANGED_ELSEWHERE, MAX_QUESTIONS, duplicateQuestion, duplicateQuiz, isBlank, newQuestion } from "@/lib/quiz";
+import { CHANGED_ELSEWHERE, MAX_QUESTIONS, duplicateQuestion, isBlank, newQuestion } from "@/lib/quiz";
+import { newId } from "@/lib/ids";
 import type { Question, Quiz, QuestionType } from "@/lib/types";
 
 export default function EditPage() {
@@ -35,6 +36,8 @@ function Editor({ initial }: { initial: Quiz }) {
   /** Goes up when another device's version is taken over, so every field starts afresh. */
   const [takeovers, setTakeovers] = useState(0);
   const { run, error, busy, setError } = useAction();
+  /** Another device was first, so this version has nowhere to go. */
+  const [refused, setRefused] = useState(false);
   const latest = useRef(initial);
   const dirty = useRef(false);
   /** The stored version our edits build on. */
@@ -54,6 +57,7 @@ function Editor({ initial }: { initial: Quiz }) {
             version.current = await saveQuiz(latest.current, version.current);
           } catch (e) {
             dirty.current = true;
+            if ((e as Error).message === CHANGED_ELSEWHERE) setRefused(true);
             throw e;
           }
         }
@@ -162,11 +166,29 @@ function Editor({ initial }: { initial: Quiz }) {
 
   /** Two versions are better than a lost one. */
   const keepMine = () => run(async () => {
-    const copy = duplicateQuiz(latest.current, `${latest.current.title} ${t("(copy)")}`);
-    await saveQuiz(copy);
+    // Also when a picture failed: the rest is worth as much.
+    await picture.current.catch(() => {});
+    const id = newId();
+    for (let kept: Quiz | null = null; kept !== latest.current;) {
+      kept = latest.current;
+      await saveQuiz({ ...kept, id, title: `${kept.title} ${t("(copy)")}` });
+    }
     dirty.current = false;
-    router.push(`/edit/${copy.id}`);
+    router.push(`/edit/${id}`);
   });
+  // The browser itself only asks when the page is left for good.
+  useEffect(() => {
+    if (!refused) return;
+    const ask = (e: MouseEvent) => {
+      const link = (e.target as Element).closest?.("a[href]");
+      if (!link || link.getAttribute("href")!.startsWith("#") || !dirty.current) return;
+      if (confirm(t("Your last edit is not saved. Leave without it?"))) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener("click", ask, true);
+    return () => document.removeEventListener("click", ask, true);
+  }, [refused, t]);
 
   const undo = () => {
     insert(removed!.question, Math.min(removed!.at, quiz.questions.length));
@@ -187,7 +209,7 @@ function Editor({ initial }: { initial: Quiz }) {
       {error && (
         <div className="sticky top-2 z-20 mt-3 flex flex-wrap items-center gap-3 rounded-xl border-2 border-no bg-pine px-4 py-3">
           <div className="min-w-0 flex-1 basis-60"><ErrorText>{error}</ErrorText></div>
-          {error === CHANGED_ELSEWHERE && <button className="btn btn-main" disabled={busy} onClick={keepMine}>{t("Keep mine as a copy")}</button>}
+          {refused && <button className="btn btn-main" disabled={busy} onClick={keepMine}>{t("Keep mine as a copy")}</button>}
         </div>
       )}
       <RunningGame />
