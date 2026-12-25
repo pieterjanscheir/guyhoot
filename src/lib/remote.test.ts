@@ -23,7 +23,7 @@ it("shows the answer at once, and what comes after", () => {
   expect(e.remoteView(second)).toMatchObject({ answered: 0, phaseEndsAt: 10_000, question: { prompt: "Which bird?", answers: ["Owl"], note: "It hoots." }, upNext: undefined });
   const input = { questionId: "2", choices: [], text: "owl", bigHoot: false };
   expect(e.remoteView(e.submitAnswer(second, "Ann", input, 5000)).answered).toBe(1);
-  expect(e.remoteView({ ...game, phase: "finished", index: 0, nextPin: "654321" })).toMatchObject({ upNext: undefined, nextPin: "654321" });
+  expect(e.remoteView({ ...game, phase: "finished", index: 0 }).upNext).toBeUndefined();
 });
 
 it("never tells a player about it", () => {
@@ -56,6 +56,17 @@ it("keeps the phone for one evening", () => {
   expect(e.sameEvening({ phase: "lobby", createdAt: 0 }, 6 * HOUR - 1)).toBe(true);
   expect(e.sameEvening({ phase: "lobby", createdAt: 0 }, 6 * HOUR)).toBe(false);
   expect(e.sameEvening({ phase: "finished", createdAt: 0 }, 1)).toBe(false);
+});
+
+it("follows the host to the next game", () => {
+  const at = (pin: string, createdAt: number, extra: Partial<Game> = {}) => ({ pin, createdAt, phase: "lobby" as const, remote: key, ...extra });
+  const here = { remote: key, createdAt: 10 };
+  const next = (others: ReturnType<typeof at>[], from: Partial<Game> = {}) => e.remoteNext({ ...here, ...from }, others, 100);
+  expect(next([at("1", 5), at("2", 20), at("3", 30), at("4", 25)])).toBe("3");
+  expect(next([at("1", 5), at("2", 20), at("3", 30)], { nextPin: "1" })).toBe("1");
+  expect(next([at("1", 5), at("0", 10)])).toBeUndefined();
+  expect(next([at("2", 20, { remote: "someone else" }), at("3", 30, { phase: "finished" })], { nextPin: "3" })).toBeUndefined();
+  expect(next([at("2", 20, { remote: undefined })], { remote: undefined })).toBeUndefined();
 });
 
 it("names the next step", () => {

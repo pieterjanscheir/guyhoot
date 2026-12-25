@@ -25,6 +25,7 @@ async function allDutch(page: Page, where: string) {
 }
 
 test("a Dutch browser gets a Dutch game, from library to final screen", async ({ room }) => {
+  test.slow(); // Reads every text of fifteen screens.
   const h = await room.open();
   await h.goto("/");
   await expect(h.getByRole("heading", { name: "Wie weet het?" })).toBeVisible();

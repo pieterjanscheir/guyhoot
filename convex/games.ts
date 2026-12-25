@@ -304,9 +304,8 @@ export const remote = query({
     if (!game || game.remote !== key) return null;
     const answers = game.phase === "question" ? await loadAnswers(ctx, game) : [];
     const view = engine.remoteView(toGame(game, await loadPlayers(ctx, game._id), answers));
-    if (!view.nextPin) return view;
-    const target = await findGame(ctx, view.nextPin);
-    return target?.remote === key ? view : { ...view, nextPin: undefined };
+    if (game.phase !== "lobby" && game.phase !== "finished") return view;
+    return { ...view, nextPin: engine.remoteNext(game, await latestGames(ctx, game.owner), Date.now()) };
   },
 });
 

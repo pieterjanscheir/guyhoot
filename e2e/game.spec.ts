@@ -254,9 +254,12 @@ test("the host's phone as a remote control", async ({ room }) => {
   await p.getByRole("button", { name: "Next question" }).click();
   await expect(h.getByText("Question 2 of")).toBeVisible();
   await end(p);
-  await expect(p.getByText("The results are on the big screen")).toBeVisible();
-  // It follows the host to the next game.
-  await h.getByRole("button", { name: "Play again" }).click();
-  await p.waitForURL((url) => !url.pathname.endsWith(pin));
+  // It goes along to the round that was ready, and from there to what the host opens instead.
+  await p.waitForURL(`**/remote/${second}`);
   await expect(p.getByRole("button", { name: "Start" })).toBeDisabled();
+  await h.getByRole("button", { name: "Play again" }).click();
+  await h.waitForURL((url) => !url.pathname.endsWith(pin));
+  const third = h.url().split("/").pop()!;
+  await p.getByRole("link", { name: "Go to the other game" }).click();
+  await p.waitForURL(`**/remote/${third}`);
 });

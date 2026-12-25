@@ -329,14 +329,18 @@ export async function claimRemote(pin: string, code: string): Promise<void> {
 }
 
 export function useRemoteGame(pin: string): RemoteView | null | undefined {
-  const game = useStored<Game>(gameKey(pin));
-  const target = useStored<Game>(gameKey(game?.nextPin ?? ""));
-  return useMemo(() => {
-    if (!game) return game;
-    if (game.remote !== remoteKey()) return null;
-    const view = engine.remoteView(game);
-    return target?.remote === game.remote ? view : { ...view, nextPin: undefined };
-  }, [game, target]);
+  // A snapshot has to be a stable string, as in useRecentGames.
+  const raw = useSyncExternalStore<string | undefined>(
+    subscribe,
+    () => {
+      const game = read<Game>(gameKey(pin));
+      if (!game || game.remote !== remoteKey()) return "null";
+      const waiting = game.phase === "lobby" || game.phase === "finished";
+      return JSON.stringify({ ...engine.remoteView(game), nextPin: waiting ? engine.remoteNext(game, storedGames(), Date.now()) : undefined });
+    },
+    () => undefined,
+  );
+  return useMemo(() => (raw === undefined ? undefined : JSON.parse(raw)), [raw]);
 }
 
 /* ---------- reactions ---------- */

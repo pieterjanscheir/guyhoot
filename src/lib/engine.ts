@@ -705,10 +705,21 @@ export function claims(game: Pick<Game, "phase" | "remote" | "remoteCode" | "rem
   return true;
 }
 
+/** Where the host went on with this phone: the round that follows, or else the newest lobby or game made after this one. */
+export function remoteNext(
+  game: Pick<Game, "remote" | "nextPin" | "createdAt">,
+  others: Pick<Game, "pin" | "phase" | "remote" | "createdAt">[],
+  now: number,
+): string | undefined {
+  const mine = others.filter((o) => o.remote !== undefined && o.remote === game.remote && sameEvening(o, now));
+  const later = mine.filter((o) => o.createdAt > game.createdAt).sort((a, b) => b.createdAt - a.createdAt);
+  return (mine.find((o) => o.pin === game.nextPin) ?? later[0])?.pin;
+}
+
 /** Needs only the answers to the current question. */
 export function remoteView(game: Game): RemoteView {
   const q = currentQuestion(game);
-  const { pin, phase, index, phaseEndsAt, quiz, nextPin } = game;
+  const { pin, phase, index, phaseEndsAt, quiz } = game;
   return {
     pin,
     title: quiz.title,
@@ -720,7 +731,6 @@ export function remoteView(game: Game): RemoteView {
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
     question: q && { type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note },
     upNext: phase === "finished" ? undefined : quiz.questions[index + 1]?.prompt,
-    nextPin,
   };
 }
 
