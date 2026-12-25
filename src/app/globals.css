@@ -1,17 +1,26 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/baloo-2";
 
 @theme {
-  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-night: #0d2329;
-  --color-pine: #153239;
-  --color-moss: #21464c;
-  --color-mist: #a9c4c0;
-  --color-paper: #fbf2de;
-  --color-bark: #2a2119;
-  --color-amber: #ffb955;
-  --color-good: #8fd694;
-  --color-bad: #ff9b85;
+  --font-sans: "Baloo 2 Variable", ui-rounded, system-ui, sans-serif;
+  /* These follow the light or dark of the device; dark is further down. */
+  --color-night: #c8eeea;
+  --color-pine: #fff8ec;
+  --color-moss: #9adad3;
+  --color-mist: #6b4636;
+  --color-ink: #4a2f26;
+  --color-gold: #83480a;
+  --color-yes: #1f6b3a;
+  --color-no: #a12f2a;
+  --color-wave: #58b4bb;
+  --color-shallow: #b5e6e1;
+  --color-deep: #a3ded8;
+  /* And these are the same in both, for dark text on a light surface. */
+  --color-paper: #fff3e0;
+  --color-bark: #4a2f26;
+  --color-amber: #ffd66b;
+  --color-good: #bdebc4;
+  --color-bad: #ffd0cb;
   --animate-pop: pop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both;
   --animate-rise: rise 0.45s ease-out both;
   --animate-bob: bob 3.2s ease-in-out infinite;
@@ -29,20 +38,36 @@
   }
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-night: #1d4a50;
+    --color-pine: #143a40;
+    --color-moss: #2d656c;
+    --color-mist: #bfe0dc;
+    --color-ink: #fdf3e4;
+    --color-gold: #ffd66b;
+    --color-yes: #bdebc4;
+    --color-no: #ffc2bb;
+    --color-wave: #5fb9c0;
+    --color-shallow: #184148;
+    --color-deep: #143a40;
+  }
+}
+
 @layer base {
-  html { color-scheme: dark; background: var(--color-night); }
-  body { @apply min-h-dvh text-paper antialiased; }
+  html { color-scheme: light dark; background: var(--color-night); }
+  body { @apply min-h-dvh text-ink antialiased; }
   button:not(:disabled), select, summary { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--color-amber); outline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; }
   h1, h2, h3 { text-wrap: balance; }
 }
 
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-moss px-4 py-2 font-semibold transition hover:brightness-125 active:translate-y-px disabled:pointer-events-none disabled:opacity-45; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-moss px-4 py-2 font-semibold transition hover:brightness-110 active:translate-y-px disabled:pointer-events-none disabled:opacity-45; }
   .btn-main { @apply bg-amber text-bark hover:brightness-105; }
-  .btn-quiet { @apply bg-transparent text-mist hover:bg-moss hover:text-paper; }
+  .btn-quiet { @apply bg-transparent text-mist hover:bg-moss hover:text-ink; }
   .card { @apply rounded-2xl bg-pine p-5; }
-  .field { @apply w-full rounded-xl border-2 border-moss bg-night px-3 py-2.5 text-paper placeholder:text-mist/60 focus:border-amber focus:outline-none; }
+  .field { @apply w-full rounded-xl border-2 border-moss bg-night px-3 py-2.5 text-ink placeholder:text-mist/60 focus:border-gold focus:outline-none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

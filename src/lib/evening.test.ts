@@ -16,7 +16,7 @@ it("adds up the rounds of one evening by name", () => {
   expect(board.standings[0]!.look.body).toBe(100);
 });
 
-it("shares a rank after a tie, and leaves practice owls out", () => {
+it("shares a rank after a tie, and leaves practice otters out", () => {
   const board = evening(last, [last, game("2", HOUR, [p("Ann", 200), p("Dee", 40), p("Otis", 900, true)])]);
   expect(board.standings.map((s) => [s.rank, s.name])).toEqual([[1, "Ann"], [1, "Bo"], [3, "Dee"]]);
 });

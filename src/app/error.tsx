@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui";
 export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
   const t = useT();
   return (
-    <Notice title={t("Something fell out of the tree")}>
+    <Notice title={t("Something fell in the water")}>
       <p className="mb-5">{t("Your place in the game is kept. Try again first.")}</p>
       <div className="flex justify-center gap-3">
         <button className="btn btn-main" onClick={reset}>{t("Try again")}</button>

@@ -19,7 +19,7 @@ export function PictureBoard({ src, spot, pins = [], picked, onPick, className }
       <img src={src} alt="" draggable={false} className={`block rounded-2xl ${className}`} />
       {spot && (
         <span
-          className="pointer-events-none absolute aspect-square -translate-1/2 rounded-full border-4 border-good bg-good/30 shadow-[0_0_0_2px_#0e2327]"
+          className="pointer-events-none absolute aspect-square -translate-1/2 rounded-full border-4 border-yes bg-good/30 shadow-[0_0_0_2px_#0e2327]"
           style={{ left: `${spot.x}%`, top: `${spot.y}%`, width: `${spot.r * 2}%` }}
         />
       )}

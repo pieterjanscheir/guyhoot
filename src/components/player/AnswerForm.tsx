@@ -1,7 +1,7 @@
 "use client";
 import { useMessage, useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import { useSecondsLeft } from "@/components/MoonTimer";
+import { useSecondsLeft } from "@/components/BubbleTimer";
 import { PictureBoard } from "@/components/PictureBoard";
 import { Token } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
@@ -104,11 +104,11 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       <ErrorText>{error}</ErrorText>
       {!solo && isScored(question) && view.me.bigHootAvailable && (
         <button
-          type="button" aria-pressed={bigHoot} onClick={() => { if (!bigHoot) play("hoot"); setBigHoot(!bigHoot); }}
-          className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-amber bg-amber/20" : "border-moss"}`}
+          type="button" aria-pressed={bigHoot} onClick={() => { if (!bigHoot) play("splash"); setBigHoot(!bigHoot); }}
+          className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-gold bg-amber/20" : "border-moss"}`}
         >
-          <span className="font-bold">{bigHoot ? t("Big Hoot is on") : t("Use your Big Hoot")}</span>
-          <span className="block text-sm text-mist">{t("Once per game, before you answer. Right doubles your acorns, wrong costs 50.")}</span>
+          <span className="font-bold">{bigHoot ? t("Big Splash is on") : t("Use your Big Splash")}</span>
+          <span className="block text-sm text-mist">{t("Once per game, before you answer. Right doubles your shells, wrong costs 50.")}</span>
         </button>
       )}
     </form>

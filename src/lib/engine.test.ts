@@ -57,7 +57,7 @@ describe("a round", () => {
       const g = e.setCalm(start("Ann"), calm);
       return { ...g, players: { Ann: { ...g.players.Ann!, correctCount: 3, correctMs: 3000 } } };
     };
-    expect(e.awards(game(false)).map((a) => a.title)).toEqual(["Quickest wings"]);
+    expect(e.awards(game(false)).map((a) => a.title)).toEqual(["Quickest paws"]);
     expect(e.awards(game(true))).toEqual([]);
   });
   it("scores speed, closes when everyone answered, and keeps results hidden until then", () => {
@@ -97,7 +97,7 @@ describe("a round", () => {
     expect(g.players.Ann).toMatchObject({ score: 330, streak: 3, bigHootOn: null });
     g = e.advance(g, 80000);
     expect(g.phase).toBe("finished");
-    expect(e.awards(g).map((a) => a.title)).toEqual(["On a roll", "Quickest wings"]);
+    expect(e.awards(g).map((a) => a.title)).toEqual(["On a roll", "Quickest paws"]);
   });
 });
 
@@ -109,7 +109,7 @@ describe("Big Hoot", () => {
     g = say(g, "Ann", e.READY_MS, ["a", "b"], true);
     expect(g.answers["2"]!.Ann!.bigHoot).toBe(false);
   });
-  it("costs acorns when wrong but never below zero", () => {
+  it("costs shells when wrong but never below zero", () => {
     const g = say(open(start("Ann")), "Ann", 10000, ["b"], true);
     expect(g.players.Ann!.score).toBe(0);
     expect(g.answers["1"]!.Ann!.points).toBe(0);
@@ -292,7 +292,7 @@ describe("putting things in order", () => {
   });
 });
 
-it("a word cloud takes a word from everyone and gives no acorns", () => {
+it("a word cloud takes a word from everyone and gives no shells", () => {
   const cloud = { ...base, id: "w", type: "cloud" as const, prompt: "p" };
   let g = open(e.join(e.createGame({ ...quiz, questions: [cloud] }, "1", 0), { id: "Ann", name: "Ann", look }, 0));
   const word = (text: string) => e.answer(g, "Ann", { questionId: "w", choices: [], text, bigHoot: true }, 10000);

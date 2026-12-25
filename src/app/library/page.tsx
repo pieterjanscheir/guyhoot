@@ -78,7 +78,7 @@ export default function Library() {
                   <h2 className="text-xl font-bold break-words">{quiz.title || t("Untitled quiz")}</h2>
                   <p className="text-mist">
                     {t(quiz.questions.length === 1 ? "{n} question" : "{n} questions", { n: quiz.questions.length })}
-                    {!ready && <span className="text-amber">{t(", not finished yet")}</span>}
+                    {!ready && <span className="text-gold">{t(", not finished yet")}</span>}
                   </p>
                   {quiz.description && <p className="mt-1 break-words">{quiz.description}</p>}
                 </div>

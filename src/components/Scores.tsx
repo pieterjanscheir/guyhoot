@@ -5,7 +5,7 @@ import { MAX_NAME } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { rememberedMe, rememberMe } from "@/lib/seat";
 import { Deadline } from "./Deadline";
-import { Owl, randomLook } from "./Owl";
+import { Otter, randomLook } from "./Otter";
 import { ErrorText, useAction } from "./ui";
 
 /** Everyone who played a shared quiz alone and put their name down. Nothing while there is nobody. */
@@ -20,7 +20,7 @@ export function Scores({ share }: { share: string }) {
         {scores.map((s, i) => (
           <li key={i} className="flex items-center gap-3">
             <span className="w-6 text-right text-mist tabular-nums">{1 + scores.findIndex((o) => o.right / o.total === s.right / s.total)}</span>
-            <Owl look={s.look} className="size-9 shrink-0" />
+            <Otter look={s.look} className="size-9 shrink-0" />
             <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
             <span className="font-bold tabular-nums">{t("{n} of {total}", { n: s.right, total: s.total })}</span>
           </li>
@@ -53,7 +53,7 @@ export function AddScore({ share, right, total }: { share: string; right: number
           }}
         >
           <div className="flex items-center gap-3">
-            <Owl look={look} className="size-14 shrink-0" />
+            <Otter look={look} className="size-14 shrink-0" />
             <input className="field min-w-0 flex-1 text-xl font-bold" aria-label={t("Your name")} placeholder={t("Your name")} autoComplete="nickname" maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <button className="btn btn-main w-full" disabled={busy || !name.trim()}>{t("Put me on the list")}</button>

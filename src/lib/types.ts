@@ -64,7 +64,7 @@ export type Player = {
   correctCount: number;
   /** Total response time over correct answers, for the "quickest" award. */
   correctMs: number;
-  /** Question on which the one-per-game Big Hoot was played. */
+  /** Question on which the one-per-game Big Splash was played. */
   bigHootOn: string | null;
   /** Rank before the latest question was scored. */
   previousRank: number | null;

@@ -55,7 +55,7 @@ export const remoteKey = (): string => lasting("guyhoot:remote");
 const ME = "guyhoot:me";
 type Me = { name: string; look: Look };
 
-/** Name and owl for next time. They stay on this device. */
+/** Name and otter for next time. They stay on this device. */
 export const rememberMe = (me: Me) => remember(localStorage, ME, JSON.stringify(me));
 
 export function rememberedMe(): Me | null {

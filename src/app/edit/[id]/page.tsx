@@ -18,7 +18,7 @@ export default function EditPage() {
   const quiz = useQuiz(id);
   if (quiz === undefined) return null;
   if (quiz === null)
-    return <Notice title={t("This quiz flew away")}><Link className="btn btn-main" href="/library">{t("Back to your quizzes")}</Link></Notice>;
+    return <Notice title={t("This quiz swam away")}><Link className="btn btn-main" href="/library">{t("Back to your quizzes")}</Link></Notice>;
   return <Editor key={id} initial={quiz} />;
 }
 
@@ -214,7 +214,7 @@ function Editor({ initial }: { initial: Quiz }) {
           )}
           {problems.length > 0 && (
             <div className="mt-4 text-mist">
-              <p className="font-semibold text-paper">{t("Before you can host")}</p>
+              <p className="font-semibold text-ink">{t("Before you can host")}</p>
               <ul className="mt-1 list-disc pl-5">
                 {problems.map((p, i) => (
                   <li key={i}>

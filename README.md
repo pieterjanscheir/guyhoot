@@ -1,6 +1,6 @@
-# guyhoot
+# Otterquiz
 
-A live quiz for a room full of night owls. The host puts the quiz on a big screen; everyone else joins with a PIN and answers on their phone.
+A live quiz for a room full of otters. The host puts the quiz on a big screen; everyone else joins with a PIN and answers on their phone.
 
 ```sh
 npm install
@@ -13,16 +13,16 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 ## Playing
 
 - **Questions:** choice (one or several right), true or false, typed, estimate, put in order, poll, word cloud, and tapping the right spot on a picture. Other pictures can start blurred and slowly get sharp. An option can be a picture too, with or without a text. A slide between them asks nothing: a new round, an explanation or a picture.
-- **Points:** 100 acorns for a right answer, up to 50 more for speed and up to 50 for a streak. In an estimate the closest third scores, and the very closest gets 150.
-- **Big Hoot:** once per game, before answering. Right doubles the acorns, wrong costs 50.
+- **Points:** 100 shells for a right answer, up to 50 more for speed and up to 50 for a streak. In an estimate the closest third scores, and the very closest gets 150.
+- **Big Splash:** once per game, before answering. Right doubles the shells, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
 - **Speed:** the lobby can switch the speed bonus off, so a right answer always earns the same.
 - **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door.
 - **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.
-- **Your owl:** a phone remembers its name and owl for the next time.
-- **Next game:** when the host opens another game the same evening, everyone still on the final screen can join it with one tap, same name and owl.
-- **The whole evening:** after a second game the final screen also adds up everyone's acorns, by name.
+- **Your otter:** a phone remembers its name and otter for the next time.
+- **Next game:** when the host opens another game the same evening, everyone still on the final screen can join it with one tap, same name and otter.
+- **The whole evening:** after a second game the final screen also adds up everyone's shells, by name.
 - **Revenge:** the final screen can turn the questions most of the room got wrong into a new quiz.
 - **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
 - **Who said what:** the final screen shows per question who gave which answer.

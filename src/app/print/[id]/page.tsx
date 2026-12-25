@@ -26,7 +26,7 @@ export default function PrintPage() {
       <div className="mx-auto max-w-3xl p-6 print:max-w-none print:p-0">
         <div className="mb-8 flex flex-wrap gap-2 print:hidden">
           <button className="btn btn-main" onClick={() => print()}>{t("Print")}</button>
-          <Link className="btn text-paper" href="/library">{t("Your quizzes")}</Link>
+          <Link className="btn text-ink" href="/library">{t("Your quizzes")}</Link>
         </div>
         <h1 className="text-3xl font-extrabold break-words">{quiz.title || t("Untitled quiz")}</h1>
         <p className="mt-4 border-b border-black pb-1">{t("Name")}:</p>

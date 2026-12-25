@@ -32,7 +32,7 @@ export function NewVersion() {
   return (
     <p role="status" className="fixed inset-x-4 bottom-4 z-20 mx-auto flex max-w-md items-center justify-between gap-4 rounded-xl bg-amber px-4 py-3 font-bold text-bark">
       {t("There is a newer version of this page.")}
-      <button className="btn min-h-10 shrink-0 text-paper" onClick={() => location.reload()}>{t("Reload")}</button>
+      <button className="btn min-h-10 shrink-0 text-ink" onClick={() => location.reload()}>{t("Reload")}</button>
     </p>
   );
 }

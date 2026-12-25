@@ -2,7 +2,7 @@
 import { T, useLanguage, useMessage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Owl } from "@/components/Owl";
+import { Otter } from "@/components/Otter";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useEvening, useQuiz } from "@/lib/backend";
@@ -39,7 +39,7 @@ export function Finale({ game }: { game: Game }) {
 
   const save = () => {
     const rows: (string | number)[][] = [
-      [t("Rank"), t("Name"), ...(game.teams ? [t("Team")] : []), t("Acorns"), t("Right answers"), t("Best streak"), ...questions.map((r) => r.question.prompt)],
+      [t("Rank"), t("Name"), ...(game.teams ? [t("Team")] : []), t("Shells"), t("Right answers"), t("Best streak"), ...questions.map((r) => r.question.prompt)],
       ...ranked.map(({ player, rank }) => [
         rank, player.name, ...(game.teams ? [t(TOKENS[player.team ?? 0]!.name)] : []), player.score, player.correctCount, player.bestStreak,
         ...questions.map(({ question }) => {
@@ -53,26 +53,26 @@ export function Finale({ game }: { game: Game }) {
 
   return (
     <main className="flex-1 py-6">
-      <Leaves />
+      <Bubbles />
       <h1 className="text-center text-4xl font-extrabold sm:text-5xl">
         {winners.length === 0
           ? t("Nobody stayed for the end")
-          : <>{winners.join(" & ")} <span className="text-amber">{winners.length > 1 ? t("share the roost") : t("rules the roost")}</span></>}
+          : <>{winners.join(" & ")} <span className="text-gold">{winners.length > 1 ? t("share the crown") : t("takes the crown")}</span></>}
       </h1>
       {teams.length > 0 && (
         <div className="mx-auto mt-8 max-w-4xl">
           <Teams game={game} />
         </div>
       )}
-      <Tree ranked={ranked.slice(0, 3)} />
+      <Rocks ranked={ranked.slice(0, 3)} />
       <WholeEvening pin={game.pin} />
 
       {prizes.length > 0 && (
         <ul className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
           {prizes.map((p) => (
             <li key={p.title} className="card flex items-center gap-3">
-              <Owl look={p.player.look} className="size-14 shrink-0" />
-              <div className="min-w-0"><p className="font-bold text-amber">{message(p.title)}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{message(p.detail)}</p></div>
+              <Otter look={p.player.look} className="size-14 shrink-0" />
+              <div className="min-w-0"><p className="font-bold text-gold">{message(p.title)}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{message(p.detail)}</p></div>
             </li>
           ))}
         </ul>
@@ -133,7 +133,7 @@ function WholeEvening({ pin }: { pin: string }) {
         {night.standings.map((s) => (
           <li key={s.name} className="flex items-center gap-4 text-xl">
             <span className="w-7 text-right text-mist tabular-nums">{s.rank}</span>
-            <Owl look={s.look} className="size-11 shrink-0" />
+            <Otter look={s.look} className="size-11 shrink-0" />
             <span className="min-w-0 flex-1 truncate font-bold">{s.name}</span>
             {s.rounds < night.rounds && <span className="text-base text-mist">{t(s.rounds === 1 ? "{n} game" : "{n} games", { n: s.rounds })}</span>}
             <span className="font-bold tabular-nums">{s.score}</span>
@@ -167,15 +167,15 @@ function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
       {right.length > 0 && !rows.some(([, r]) => r.correct) && <p><T text="Nobody had {answer}" answer={<strong>{(question.type === "boolean" ? right.map(message) : right).join(question.type === "order" ? " > " : " / ")}</strong>} /></p>}
       {rows.map(([key, r]) => (
         <p key={key} className="break-words">
-          <strong className={r.correct ? "text-good" : ""}>{r.text}{r.correct && " ✓"}</strong> <span className="text-mist">{r.names.join(", ")}</span>
+          <strong className={r.correct ? "text-yes" : ""}>{r.text}{r.correct && " ✓"}</strong> <span className="text-mist">{r.names.join(", ")}</span>
         </p>
       ))}
     </div>
   );
 }
 
-/** The best three sit on branches of one tree; higher branch, higher rank. */
-function Tree({ ranked }: { ranked: ReturnType<typeof ranking> }) {
+/** The best three sit on rocks in the water; higher rock, higher rank. */
+function Rocks({ ranked }: { ranked: ReturnType<typeof ranking> }) {
   const t = useT();
   const spots = [
     { side: "left-1/2 -translate-x-1/2", top: 0, size: "size-28 sm:size-32", delay: 1.4 },
@@ -185,19 +185,23 @@ function Tree({ ranked }: { ranked: ReturnType<typeof ranking> }) {
   return (
     <div className="relative mx-auto mt-6 h-[23rem] max-w-2xl">
       <svg viewBox="0 0 600 368" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden>
-        <path d="M282 368Q292 240 290 122h20q-2 126 10 246z" fill="#6b4a30" />
-        <path d="M205 118q95 14 190 0" stroke="#6b4a30" strokeWidth="11" strokeLinecap="round" fill="none" />
-        <path d="M296 262Q220 232 70 234" stroke="#6b4a30" strokeWidth="10" strokeLinecap="round" fill="none" />
-        <path d="M304 304Q390 280 530 278" stroke="#6b4a30" strokeWidth="9" strokeLinecap="round" fill="none" />
+        <g fill="#cdb7a6" stroke="#6b4636" strokeWidth="4">
+          <path d="M55 380Q50 226 110 222h64q58 4 60 158z" />
+          <path d="M374 380Q376 272 424 268h70q54 4 58 112z" />
+          <path d="M196 380Q188 126 244 118h112q56 8 48 262z" />
+        </g>
+        <path className="fill-wave" d="M0 368Q30 340 80 346t100 0 100 0 100 0 100 0 60 4 60 18z" />
       </svg>
       {ranked.map(({ player, rank }, i) => {
         const spot = spots[i]!;
         return (
           <div key={player.id} className={`absolute w-36 text-center ${spot.side}`} style={{ top: spot.top }}>
             <div className="animate-pop" style={{ animationDelay: `${spot.delay}s` }}>
-              <Owl look={player.look} className={`mx-auto ${spot.size}`} />
-              <p className="mx-auto mt-3 truncate rounded-full bg-paper px-3 py-1 font-bold text-bark">{rank}. {player.name}</p>
-              <p className="mt-0.5 font-semibold">{t("{n} acorns", { n: player.score })}</p>
+              <Otter look={player.look} mood={rank === 1 ? "winner" : undefined} className={`mx-auto ${spot.size}`} />
+              <div className="mt-3 rounded-2xl bg-paper px-3 py-1 text-bark">
+                <p className="truncate font-bold">{rank}. {player.name}</p>
+                <p className="font-semibold">{t("{n} shells", { n: player.score })}</p>
+              </div>
             </div>
           </div>
         );
@@ -206,12 +210,12 @@ function Tree({ ranked }: { ranked: ReturnType<typeof ranking> }) {
   );
 }
 
-function Leaves() {
+function Bubbles() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-10 overflow-hidden motion-reduce:hidden">
       {Array.from({ length: 36 }, (_, i) => (
         <span
-          key={i} className="absolute top-0 h-5 w-3 animate-fall rounded-[100%_0]"
+          key={i} className="absolute top-0 size-4 animate-fall rounded-full"
           style={{
             left: `${(i * 37) % 100}%`, background: TOKENS[i % TOKENS.length]!.color,
             animationDelay: `${1.4 + (i % 12) * 0.22}s`, animationDuration: `${3.4 + (i % 5) * 0.6}s`,

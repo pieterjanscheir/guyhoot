@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Connection } from "@/components/Connection";
-import { useSecondsLeft } from "@/components/MoonTimer";
+import { useSecondsLeft } from "@/components/BubbleTimer";
 import { nextStep } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
 import { advanceGame, claimRemote, endGame, extendQuestion, useRemoteGame } from "@/lib/backend";
@@ -63,7 +63,7 @@ function Remote({ view }: { view: RemoteView }) {
       </header>
 
       {phase === "lobby" && (
-        <p className="card text-xl">{t(view.players === 1 ? "{n} owl" : "{n} owls", { n: view.players })}. {view.players === 0 ? t("Start as soon as someone is in.") : t("Start when everyone is in.")}</p>
+        <p className="card text-xl">{t(view.players === 1 ? "{n} otter" : "{n} otters", { n: view.players })}. {view.players === 0 ? t("Start as soon as someone is in.") : t("Start when everyone is in.")}</p>
       )}
       {phase === "lobby" && nextPin && <Link className="btn" href={`/remote/${nextPin}`}>{t("Go to the other game")}</Link>}
       {phase === "finished" && <h1 className="card text-2xl font-bold">{t("That was it. The results are on the big screen.")}</h1>}
@@ -71,7 +71,7 @@ function Remote({ view }: { view: RemoteView }) {
         <section className="card">
           <h1 className="text-2xl font-bold break-words">{question.prompt || t("Empty question")}</h1>
           {question.answers.length > 0 && (
-            <p className="mt-3 text-xl font-bold break-words text-amber">{(question.type === "boolean" ? question.answers.map(message) : question.answers).join(question.type === "order" ? " → " : ", ")}</p>
+            <p className="mt-3 text-xl font-bold break-words text-gold">{(question.type === "boolean" ? question.answers.map(message) : question.answers).join(question.type === "order" ? " → " : ", ")}</p>
           )}
           {question.note && <p className="mt-3 break-words">{question.note}</p>}
         </section>

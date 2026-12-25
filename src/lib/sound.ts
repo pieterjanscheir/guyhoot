@@ -56,7 +56,7 @@ function note(freq: number, at: number, length: number, volume: number, type: Os
 }
 
 const sounds = {
-  hoot: () => { note(392, 0, 0.18, 0.2, "sine", 330); note(370, 0.26, 0.5, 0.24, "sine", 277); },
+  splash: () => { note(620, 0, 0.16, 0.2, "sine", 180); note(300, 0.13, 0.12, 0.14, "sine", 720); note(420, 0.26, 0.14, 0.1, "sine", 980); },
   join: () => note(520, 0, 0.14, 0.12, "triangle", 780),
   tick: () => note(900, 0, 0.05, 0.05, "square"),
   tap: () => note(300, 0, 0.09, 0.14, "triangle", 420),

@@ -21,7 +21,7 @@ export function BorrowQuestions({ quizId, room, onAdd }: { quizId: string; room:
     <>
       <button className="btn btn-quiet mt-2 w-full" onClick={() => setOpen(true)}>{t("From another quiz")}</button>
       {open && (
-        <dialog ref={showModal} onClose={() => setOpen(false)} aria-labelledby="borrow-title" className="m-auto w-[min(44rem,94vw)] rounded-2xl bg-pine p-5 text-paper backdrop:bg-black/60">
+        <dialog ref={showModal} onClose={() => setOpen(false)} aria-labelledby="borrow-title" className="m-auto w-[min(44rem,94vw)] rounded-2xl bg-pine p-5 text-ink backdrop:bg-black/60">
           <h2 id="borrow-title" className="text-2xl font-bold">{t("From another quiz")}</h2>
           <Picker quizzes={others} room={room} onAdd={add} onCancel={() => setOpen(false)} />
         </dialog>
@@ -69,7 +69,7 @@ function Picker({ quizzes, room, onAdd, onCancel }: { quizzes: { id: string; tit
           </details>
         ))}
       </div>
-      {chosen.length > room && <p role="alert" className="mt-2 text-amber">{t("A quiz holds 100 questions, so there is room for {n} more.", { n: room })}</p>}
+      {chosen.length > room && <p role="alert" className="mt-2 text-gold">{t("A quiz holds 100 questions, so there is room for {n} more.", { n: room })}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button className="btn btn-main" disabled={chosen.length === 0 || chosen.length > room} onClick={() => onAdd(chosen)}>
           {chosen.length === 0 ? t("Add questions") : t("Add {questions}", { questions: t(chosen.length === 1 ? "{n} question" : "{n} questions", { n: chosen.length }) })}

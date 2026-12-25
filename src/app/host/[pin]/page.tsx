@@ -14,7 +14,7 @@ import { useReader } from "@/components/host/use-reader";
 import { Standings } from "@/components/host/Standings";
 import { nextStep } from "@/components/next-step";
 import { NewVersion } from "@/components/NewVersion";
-import { useSecondsLeft } from "@/components/MoonTimer";
+import { useSecondsLeft } from "@/components/BubbleTimer";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { advanceGame, endGame, extendQuestion, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
@@ -100,8 +100,8 @@ function Host({ game }: { game: Game }) {
   }, [pin, phase, phaseEndsAt]);
 
   useEffect(() => {
-    if (phase === "ready") play("hoot");
-    if (phase === "reveal") play(slide ? "hoot" : "right");
+    if (phase === "ready") play("splash");
+    if (phase === "reveal") play(slide ? "splash" : "right");
     if (phase === "finished") play("finale");
     if (phase !== "question" || phaseEndsAt === null) return;
     const ticks = [5, 4, 3, 2, 1].map((s) => {

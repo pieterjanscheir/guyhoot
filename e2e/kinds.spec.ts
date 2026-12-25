@@ -37,7 +37,7 @@ test("putting things in order, then a word cloud", async ({ room, browserName })
   await bo.getByRole("button", { name: "Send" }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
   await expect(bo.getByText("Ant → Owl → Whale")).toBeVisible();
-  await expect(bo.getByText(/acorns behind Ann/)).toBeVisible();
+  await expect(bo.getByText(/shells behind Ann/)).toBeVisible();
   await expect(h.getByText("1 got it")).toBeVisible();
   if (browserName === "chromium") await accessible(h, "right order");
 
@@ -87,7 +87,7 @@ test("extra time, a name from the dice, and answering with the keyboard", async 
   // Space moves on, also right after a click on another button.
   await h.getByRole("button", { name: "Sound on" }).click();
   await h.keyboard.press("Space");
-  await expect(h.getByText("rules the roost")).toBeVisible();
+  await expect(h.getByText("takes the crown")).toBeVisible();
   await expect(h.getByRole("button", { name: "Sound off" })).toBeVisible();
 });
 

@@ -83,7 +83,7 @@ function Done({ game, share, all, onAgain }: { game: Game; share?: string; all: 
   return (
     <Centre>
       <p className="text-xl text-mist">{scored.length === 0 ? t("That was it") : t("You got")}</p>
-      {scored.length > 0 && <h1 className="text-6xl font-extrabold text-amber">{t("{n} of {total}", { n: scored.length - missed.length, total: scored.length })}</h1>}
+      {scored.length > 0 && <h1 className="text-6xl font-extrabold text-gold">{t("{n} of {total}", { n: scored.length - missed.length, total: scored.length })}</h1>}
       {share && scored.length > 0 && <AddScore share={share} right={scored.length - missed.length} total={scored.length} />}
       {missed.length > 0 && (
         <ul className="card mt-6 space-y-3 text-left" aria-label={t("To look at again")}>

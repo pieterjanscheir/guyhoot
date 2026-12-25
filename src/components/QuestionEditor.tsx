@@ -15,9 +15,9 @@ const TYPES: { value: QuestionType; label: Text; hint: Text }[] = [
   { value: "boolean", label: "True or false", hint: "Mark the right one." },
   { value: "text", label: "Typed answer", hint: "Capitals, accents and punctuation are ignored." },
   { value: "estimate", label: "Estimate", hint: "Everyone guesses a number. The closest third scores, the closest guess scores most." },
-  { value: "poll", label: "Poll", hint: "No right answer, no acorns. Good for warming up." },
+  { value: "poll", label: "Poll", hint: "No right answer, no shells. Good for warming up." },
   { value: "order", label: "Put in order", hint: "Write them in the right order, first one first. Players see them mixed." },
-  { value: "cloud", label: "Word cloud", hint: "Everyone types a word or two. The more people type it, the bigger it gets. No acorns." },
+  { value: "cloud", label: "Word cloud", hint: "Everyone types a word or two. The more people type it, the bigger it gets. No shells." },
   { value: "pin", label: "On the picture", hint: "Add a picture and tap the right spot. Everyone taps on their phone; inside the circle is right." },
   { value: "slide", label: "Slide", hint: "Asks nothing. For a new round, some explanation or just a picture." },
 ];
@@ -120,7 +120,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
                 const right = q.correct.includes(option.id);
                 return (
                   <div key={option.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                    {q.type === "order" ? <span className="w-8 text-right text-xl font-bold text-amber">{i + 1}</span> : <Token index={i} className="size-10" />}
+                    {q.type === "order" ? <span className="w-8 text-right text-xl font-bold text-gold">{i + 1}</span> : <Token index={i} className="size-10" />}
                     <input
                       className={`field min-w-0 flex-1 ${q.type === "boolean" ? "" : "basis-[calc(100%-3.5rem)] sm:basis-0"}`} maxLength={120} value={q.type === "boolean" ? message(option.text) : option.text} aria-label={t("Option {n}", { n: i + 1 })}
                       placeholder={t("Option {n}", { n: i + 1 })}
@@ -168,7 +168,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
         {isScored(q) && (
           <label className="flex min-h-11 items-center gap-2 font-semibold">
             <input type="checkbox" className="size-5 accent-amber" checked={q.double} onChange={(e) => set({ double: e.target.checked })} />
-            {t("Double acorns")}
+            {t("Double shells")}
           </label>
         )}
       </div>}
@@ -195,7 +195,7 @@ function PictureButton({ className, label, longest, onPicked, onPicture, childre
   const { run, error, busy } = useAction();
   return (
     <>
-      <label className={`${className} has-focus-visible:outline-3 has-focus-visible:outline-amber`}>
+      <label className={`${className} has-focus-visible:outline-3 has-focus-visible:outline-gold`}>
         {busy ? (label ? "…" : t("Shrinking…")) : children}
         <input
           type="file" accept="image/*" className="sr-only" disabled={busy} aria-label={label}

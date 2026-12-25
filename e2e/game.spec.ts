@@ -14,7 +14,7 @@ test("a game, the final screen and the next game", async ({ room }) => {
   await expect(ann.getByText("Spot on")).toBeVisible();
   await expect(bo.getByText("Not this time")).toBeVisible();
   await end(h);
-  await expect(h.getByText("rules the roost")).toBeVisible();
+  await expect(h.getByText("takes the crown")).toBeVisible();
   await expect(ann.getByText("1st")).toBeVisible();
   // Who said what, per question.
   await h.getByText("How many official languages does Belgium have?").click();
@@ -25,7 +25,7 @@ test("a game, the final screen and the next game", async ({ room }) => {
   await ann.getByRole("button", { name: "Join the next game" }).click();
   await expect(ann.getByText("You’re in, Ann")).toBeVisible();
   expect(ann.url()).not.toContain(pin);
-  await expect(h.getByText("1 owl in the tree")).toBeVisible();
+  await expect(h.getByText("1 otter in the water")).toBeVisible();
   await start(h);
   await end(h);
   const night = h.getByRole("region", { name: "The whole evening" });
@@ -119,7 +119,7 @@ test("names that are taken, leaving, and closing the door", async ({ room }) => 
   await twin.getByRole("button", { name: "Take a seat" }).click();
   await expect(twin.getByText("already has that name")).toBeVisible();
   await ann.getByRole("button", { name: "Leave the game" }).click();
-  await expect(h.getByText("0 owls in the tree")).toBeVisible();
+  await expect(h.getByText("0 otters in the water")).toBeVisible();
   await h.getByRole("button", { name: "Close the door" }).click();
   await ann.getByRole("button", { name: "Take a seat" }).click();
   await expect(ann.getByText("closed the door")).toBeVisible();
@@ -130,8 +130,8 @@ test("teams and shuffle", async ({ room }) => {
   const pin = await room.host(h, BELGIUM);
   const ann = await room.join(pin, "Ann");
   await h.getByRole("combobox").selectOption("3");
-  await ann.getByRole("button", { name: /Berry/ }).click();
-  await expect(ann.locator("[aria-pressed=true]", { hasText: "Berry" })).toBeVisible();
+  await ann.getByRole("button", { name: /Starfish/ }).click();
+  await expect(ann.locator("[aria-pressed=true]", { hasText: "Starfish" })).toBeVisible();
   await h.getByRole("button", { name: "Shuffle" }).click();
   await expect(h.getByText("Shuffled")).toBeVisible();
   await h.getByRole("button", { name: "Speed counts" }).click();

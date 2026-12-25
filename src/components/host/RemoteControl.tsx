@@ -27,7 +27,7 @@ export function RemoteControl({ game }: { game: Game }) {
     <>
       <Icon name={t("Remote control")} on={!!remote} onClick={show}>📱</Icon>
       {open && (
-        <dialog ref={showModal} onClose={close} aria-label={t("Remote control")} className="m-auto w-[min(34rem,94vw)] rounded-2xl bg-pine p-5 text-paper backdrop:bg-black/60">
+        <dialog ref={showModal} onClose={close} aria-label={t("Remote control")} className="m-auto w-[min(34rem,94vw)] rounded-2xl bg-pine p-5 text-ink backdrop:bg-black/60">
           <h2 className="text-2xl font-bold">{t("Remote control")}</h2>
           {remote ? (
             <p role="status" className="mt-2 text-lg">{t("Your phone is connected. It shows every question with its answer, and moves the game on.")}</p>
@@ -36,7 +36,7 @@ export function RemoteControl({ game }: { game: Game }) {
               <p className="mt-2 text-lg">{t("Scan this with your own phone, before a player does: whoever is first sees the answers. The code works once.")}</p>
               {remoteCode && (
                 <a href={link} target="_blank" rel="noreferrer" aria-label={t("Open the remote control in a new tab")} className="mx-auto mt-4 block w-fit rounded-2xl bg-paper p-5">
-                  <QRCodeSVG aria-label={t("QR code for the remote control")} value={link} size={200} bgColor="#fbf2de" fgColor="#2a2119" />
+                  <QRCodeSVG aria-label={t("QR code for the remote control")} value={link} size={200} bgColor="#fff3e0" fgColor="#4a2f26" />
                 </a>
               )}
             </>

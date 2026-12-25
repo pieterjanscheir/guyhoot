@@ -22,7 +22,7 @@ test("separate devices play one game, and a stranger cannot host it", async ({ r
   const pin = await room.host(h, "Real");
   const [ann, bo] = [await device(browser, baseURL!), await device(browser, baseURL!)];
   await Promise.all([sit(ann, pin, "Ann"), sit(bo, pin, "Bo")]);
-  await expect(h.getByText("2 owls in the tree")).toBeVisible();
+  await expect(h.getByText("2 otters in the tree")).toBeVisible();
   const stranger = await device(browser, baseURL!);
   await stranger.goto(`/host/${pin}`);
   await expect(stranger.getByText("This game is gone")).toBeVisible();
@@ -36,7 +36,7 @@ test("separate devices play one game, and a stranger cannot host it", async ({ r
   await expect(ann.getByText("Spot on")).toHaveCount(0);
   await bo.getByRole("button", { name: "no" }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
-  await expect(bo.getByText(/acorns behind Ann/)).toBeVisible();
+  await expect(bo.getByText(/shells behind Ann/)).toBeVisible();
   await h.getByRole("button", { name: "Standings" }).click();
   await h.getByRole("button", { name: /Next/ }).click();
   await h.getByRole("button", { name: "Skip ahead" }).click();
@@ -45,7 +45,7 @@ test("separate devices play one game, and a stranger cannot host it", async ({ r
   await bo.getByLabel("Your answer").fill("fox");
   await bo.getByRole("button", { name: "Send" }).click();
   await h.getByRole("button", { name: "Final results" }).click();
-  await expect(h.getByText("Ann rules the roost")).toBeVisible();
+  await expect(h.getByText("Ann takes the crown")).toBeVisible();
   await expect(bo.getByText("2nd")).toBeVisible();
 });
 

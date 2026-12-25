@@ -3,13 +3,13 @@ import { useMessage } from "@/lib/i18n";
 import { NAME } from "@/lib/name";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Owl } from "./Owl";
+import { MASCOT, Otter, Reaction } from "./Otter";
 import { Scene } from "./Scene";
 
 export function Logo({ href = "/" }: { href?: string }) {
   return (
     <Link href={href} className="inline-flex items-center gap-2 rounded-lg text-2xl font-extrabold tracking-tight">
-      <Owl look={{ body: 7, eyes: 0, hat: 0 }} className="size-9" />
+      <Otter look={MASCOT} className="size-10" />
       {NAME.toLowerCase()}
     </Link>
   );
@@ -20,7 +20,7 @@ export function Notice({ title, children }: { title: string; children?: React.Re
     <main className="grid min-h-dvh place-items-center p-6 text-center">
       <Scene />
       <div className="animate-rise">
-        <Owl look={{ body: 1, eyes: 1, hat: 0 }} className="mx-auto mb-4 size-28" />
+        <Reaction look={MASCOT} mood="wrong" className="mb-4 size-32" />
         <h1 className="text-3xl font-bold">{title}</h1>
         <div className="mt-4 text-mist">{children}</div>
       </div>
@@ -52,7 +52,7 @@ export function useAction() {
 
 export function ErrorText({ children }: { children: React.ReactNode }) {
   const message = useMessage();
-  return children ? <p role="alert" className="font-semibold text-bad">{typeof children === "string" ? message(children) : children}</p> : null;
+  return children ? <p role="alert" className="font-semibold text-no">{typeof children === "string" ? message(children) : children}</p> : null;
 }
 
 /** Button that asks once more before doing something destructive. */

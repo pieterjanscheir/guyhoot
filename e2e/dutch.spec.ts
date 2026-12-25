@@ -58,7 +58,7 @@ test("a Dutch browser gets a Dutch game, from library to final screen", async ({
   await p.getByLabel("Je naam").fill("Lotte");
   await p.getByRole("button", { name: "Ga zitten" }).click();
   await expect(p.getByText("Je doet mee, Lotte")).toBeVisible();
-  await expect(h.getByText("1 uil in de boom")).toBeVisible();
+  await expect(h.getByText("1 otter in het water")).toBeVisible();
   await allDutch(h, "lobby");
   await allDutch(p, "phone in the lobby");
   await h.getByRole("button", { name: "Start", exact: true }).click();
@@ -74,7 +74,7 @@ test("a Dutch browser gets a Dutch game, from library to final screen", async ({
   await allDutch(h, "answer");
   await allDutch(p, "phone with the result");
   await h.getByRole("button", { name: "Tussenstand" }).click();
-  await expect(h.getByRole("heading", { name: "Tussenstand" })).toBeVisible();
+  await expect(h.getByRole("heading", { name: "Wie drijft bovenaan" })).toBeVisible();
   await allDutch(h, "standings");
   await h.getByRole("button", { name: "Spel stoppen" }).click();
   await h.getByRole("button", { name: "Nu stoppen?" }).click();

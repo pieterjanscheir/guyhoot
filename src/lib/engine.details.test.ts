@@ -69,9 +69,9 @@ describe("awards", () => {
       { Slow: { pick: "b" }, Streak: { pick: "a", ms: 5000 }, Quick: { pick: "a", ms: 2000 }, Loud: { pick: "b" } });
     expect(e.awards(g).map((a) => [a.title, a.player.name, a.detail])).toEqual([
       ["On a roll", "Streak", "3 right in a row"],
-      ["Quickest wings", "Quick", "1.5 s per right answer"],
+      ["Quickest paws", "Quick", "1.5 s per right answer"],
       // Slow had one too, for 240.
-      ["Loudest hoot", "Loud", "270 acorns from one Big Hoot"],
+      ["Biggest splash", "Loud", "270 shells from one Big Splash"],
     ]);
   });
   it("stay in the box when nobody earned them", () => {

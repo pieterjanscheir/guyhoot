@@ -3,12 +3,12 @@ import type { Language } from "./i18n";
 const NAMES: Record<Language, { first: string[]; last: string[] }> = {
   en: {
     first: ["Sleepy", "Brave", "Sly", "Quiet", "Jolly", "Mossy", "Clever", "Snowy", "Swift", "Misty", "Lucky", "Fuzzy"],
-    last: ["Acorn", "Badger", "Fox", "Hedgehog", "Moth", "Otter", "Pinecone", "Squirrel", "Toadstool", "Wren", "Hare", "Newt"],
+    last: ["Seal", "Badger", "Fox", "Hedgehog", "Moth", "Otter", "Pinecone", "Squirrel", "Toadstool", "Wren", "Hare", "Newt"],
   },
   // Only animals with "de", so every adjective ends in -e.
   nl: {
     first: ["Slaperige", "Dappere", "Sluwe", "Stille", "Vrolijke", "Koude", "Slimme", "Wilde", "Snelle", "Mistige", "Stoere", "Pluizige"],
-    last: ["Das", "Vos", "Egel", "Mot", "Otter", "Uil", "Mees", "Specht", "Haas", "Kikker", "Kever", "Mus"],
+    last: ["Das", "Vos", "Egel", "Mot", "Otter", "Bever", "Mees", "Specht", "Haas", "Kikker", "Kever", "Mus"],
   },
 };
 

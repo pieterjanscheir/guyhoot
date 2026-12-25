@@ -63,7 +63,7 @@ export function newQuiz(): Quiz {
     id: newId(),
     title: "",
     description: "",
-    emoji: "🌰",
+    emoji: "🐚",
     questions: [newQuestion()],
     updatedAt: Date.now(),
   };
@@ -181,7 +181,7 @@ export function parseQuizFile(json: string): Quiz {
     id: newId(),
     title: str(raw.title, 80),
     description: str(raw.description, 200),
-    emoji: str(raw.emoji, 8) || "🌰",
+    emoji: str(raw.emoji, 8) || "🐚",
     questions,
     updatedAt: Date.now(),
   };

@@ -1,7 +1,7 @@
 "use client";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
-import { Owl } from "@/components/Owl";
+import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, showModal, useAction } from "@/components/ui";
 import { removePlayer, setLocked } from "@/lib/backend";
 import { T, useT } from "@/lib/i18n";
@@ -12,7 +12,7 @@ export function JoinCode({ pin, size }: { pin: string; size: number }) {
   const url = `${location.origin}/play/${pin}`;
   return (
     <a href={url} target="_blank" rel="noreferrer" aria-label={t("Open the join page in a new tab")}>
-      <QRCodeSVG aria-label={t("QR code to join")} value={url} size={size} bgColor="#fbf2de" fgColor="#2a2119" />
+      <QRCodeSVG aria-label={t("QR code to join")} value={url} size={size} bgColor="#fff3e0" fgColor="#4a2f26" />
     </a>
   );
 }
@@ -26,9 +26,9 @@ export function Room({ game }: { game: Game }) {
   const players = Object.values(game.players).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
-      <button className="cursor-pointer rounded-lg font-bold tracking-wider text-paper underline decoration-dotted underline-offset-4" title={t("Let someone in, or out")} aria-label={t("PIN {pin}: let someone in, or out", { pin })} onClick={() => setOpen(true)}>{pin}</button>
+      <button className="cursor-pointer rounded-lg font-bold tracking-wider text-ink underline decoration-dotted underline-offset-4" title={t("Let someone in, or out")} aria-label={t("PIN {pin}: let someone in, or out", { pin })} onClick={() => setOpen(true)}>{pin}</button>
       {open && (
-        <dialog ref={showModal} onClose={() => setOpen(false)} aria-label={t("Who is in")} className="m-auto w-[min(44rem,94vw)] rounded-2xl bg-pine p-5 text-paper backdrop:bg-black/60">
+        <dialog ref={showModal} onClose={() => setOpen(false)} aria-label={t("Who is in")} className="m-auto w-[min(44rem,94vw)] rounded-2xl bg-pine p-5 text-ink backdrop:bg-black/60">
           <div className="flex flex-wrap items-center justify-center gap-6 rounded-2xl bg-paper p-5 text-bark">
             <div>
               <p className="text-lg"><T text="Go to {site} and enter" site={<strong>{location.host}</strong>} /></p>
@@ -40,7 +40,7 @@ export function Room({ game }: { game: Game }) {
           <ul className="mt-4 grid max-h-[40vh] gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-2">
             {players.map((p) => (
               <li key={p.id} className="flex items-center gap-3">
-                <Owl look={p.look} className="size-9 shrink-0" />
+                <Otter look={p.look} className="size-9 shrink-0" />
                 <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
                 <ConfirmButton className="btn-quiet px-2 py-1" confirm={t("Sure?")} onConfirm={() => run(() => removePlayer(pin, p.id))}>{t("Remove")}<span className="sr-only"> {p.name}</span></ConfirmButton>
               </li>

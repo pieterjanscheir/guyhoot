@@ -1,11 +1,11 @@
 "use client";
 import { useMessage, useT, type Text } from "@/lib/i18n";
-import { MoonTimer } from "@/components/MoonTimer";
+import { BubbleTimer } from "@/components/BubbleTimer";
 import { PictureBoard } from "@/components/PictureBoard";
 import { SlowPicture } from "@/components/SlowPicture";
 import { useHidden } from "./hidden";
 import { Token, TOKENS } from "@/components/Token";
-import { Owl } from "@/components/Owl";
+import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer } from "@/lib/backend";
 import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
@@ -43,7 +43,7 @@ export function Round({ game }: { game: Game }) {
     return (
       <main className="grid flex-1 place-items-center py-8 text-center">
         <div className="animate-rise">
-          {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">{t("Double acorns")}</p>}
+          {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">{t("Double shells")}</p>}
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
           <p className="mt-6 text-2xl text-mist">{t(INTRO[q.type] ?? (isMultiple(q) ? "More than one answer is right" : "One answer is right"))}</p>
         </div>
@@ -56,7 +56,7 @@ export function Round({ game }: { game: Game }) {
         <h1 className="flex-1 text-3xl font-extrabold break-words sm:text-5xl">{q.prompt}</h1>
         {phase === "question" && game.phaseEndsAt !== null && (
           <div className="shrink-0 text-center">
-            <MoonTimer startedAt={game.phaseStartedAt} endsAt={game.phaseEndsAt} className="mx-auto size-24 sm:size-32" />
+            <BubbleTimer startedAt={game.phaseStartedAt} endsAt={game.phaseEndsAt} className="mx-auto size-24 sm:size-32" />
             <p className="mt-2 font-semibold">{t("{n} of {total} in", { n: answers.length, total })}</p>
           </div>
         )}
@@ -77,7 +77,7 @@ export function Round({ game }: { game: Game }) {
           ? <TypedAnswers pin={game.pin} q={q} answers={answers} reveal={phase === "reveal"} />
           : <Options q={q} answers={answers} reveal={phase === "reveal"} />}
       </div>
-      {phase === "reveal" && q.note && <p className="animate-rise rounded-2xl bg-pine px-6 py-4 text-xl"><strong className="text-amber">{t("Did you know?")}</strong> {q.note}</p>}
+      {phase === "reveal" && q.note && <p className="animate-rise rounded-2xl bg-pine px-6 py-4 text-xl"><strong className="text-gold">{t("Did you know?")}</strong> {q.note}</p>}
     </main>
   );
 }
@@ -123,7 +123,7 @@ function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]
         const votes = answers.filter((a) => a.choices.includes(option.id)).length;
         const right = q.correct.includes(option.id);
         return (
-          <li key={option.id} className={`flex animate-rise flex-col gap-2 rounded-2xl bg-paper p-3 text-bark ${reveal && right ? "outline-6 outline-good" : ""} ${reveal && q.type !== "poll" && !right ? "opacity-60" : ""}`} style={{ animationDelay: `${i * 70}ms` }}>
+          <li key={option.id} className={`flex animate-rise flex-col gap-2 rounded-2xl bg-paper p-3 text-bark ${reveal && right ? "outline-6 outline-yes" : ""} ${reveal && q.type !== "poll" && !right ? "opacity-60" : ""}`} style={{ animationDelay: `${i * 70}ms` }}>
             {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${height}`} />}
             <div className="mt-auto flex items-center gap-3 text-xl font-bold sm:text-2xl">
               <Token index={i} className="size-10" />
@@ -171,7 +171,7 @@ function Cloud({ pin, question, answers, reveal }: { pin: string; question: stri
   return (
     <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label={t("Everyone's words")}>
       {words.map((w, i) => (
-        <li key={w.text} className="max-w-full animate-pop font-extrabold break-words" style={{ fontSize: `${1.4 + 2.6 * (w.count / most)}rem`, color: TOKENS[i % TOKENS.length]!.color, animationDelay: `${i * 40}ms` }}>
+        <li key={w.text} className="max-w-full animate-pop rounded-2xl px-4 leading-tight font-extrabold break-words text-bark" style={{ fontSize: `${1.4 + 2.6 * (w.count / most)}rem`, background: TOKENS[i % TOKENS.length]!.color, animationDelay: `${i * 40}ms` }}>
           <button className="max-w-full rounded-lg break-words hover:line-through" title={t("Hide this")} onClick={() => hide(w.key)}>{w.text}{w.count > 1 && <span className="sr-only">, {t("{n} times", { n: w.count })}</span>}</button>
         </li>
       ))}
@@ -216,13 +216,13 @@ function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; a
   );
 }
 
-/** Every owl sits where it tapped. */
+/** Every otter sits where it tapped. */
 function Pins({ q, game, reveal }: { q: Question; game: Game; reveal: boolean }) {
   const t = useT();
   const given = Object.entries(game.answers[q.id] ?? {}).flatMap(([id, a]) => {
     const player = game.players[id];
     const at = readPlace(a.text);
-    return player && at ? [{ ...at, id, right: a.correct, mark: <Owl look={player.look} className={Object.keys(game.players).length > 20 ? "size-7" : "size-12"} /> }] : [];
+    return player && at ? [{ ...at, id, right: a.correct, mark: <Otter look={player.look} className={Object.keys(game.players).length > 20 ? "size-7" : "size-12"} /> }] : [];
   });
   return (
     <div className="text-center">
@@ -232,7 +232,7 @@ function Pins({ q, game, reveal }: { q: Question; game: Game; reveal: boolean })
   );
 }
 
-/** Every owl lands on a number line; the lantern marks the true value. */
+/** Every otter lands on a number line; the post marks the true value. */
 function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boolean }) {
   const t = useT();
   if (!reveal) return <p className="text-center text-3xl text-mist">{q.unit ? t("Type your best guess in {unit}", { unit: q.unit }) : t("Type your best guess")}</p>;
@@ -250,11 +250,11 @@ function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boole
     <div>
       <p className="mx-auto w-fit animate-pop rounded-3xl bg-good px-10 py-4 text-4xl font-extrabold text-bark sm:text-5xl">{amount(target, q.unit)}</p>
       <div className="relative mt-3 h-56" aria-hidden>
-        <span className="absolute left-1/2 h-44 w-1 -translate-x-1/2 bg-good" />
-        <span className="absolute inset-x-0 top-44 h-3 rounded-full bg-[#6b4a30]" />
+        <span className="absolute left-1/2 h-44 w-1 -translate-x-1/2 bg-yes" />
+        <span className="absolute inset-x-0 top-44 h-3 rounded-full bg-wave" />
         {shown.toReversed().map(({ player, answer, value }, i) => (
           <div key={player!.id} className="absolute w-24 -translate-x-1/2 text-center" style={{ left: `${place(value)}%`, top: 176 - 68 - ((shown.length - 1 - i) % 2) * 52 }}>
-            <Owl look={player!.look} className={`mx-auto size-16 animate-pop ${answer.correct ? "" : "opacity-55"}`} />
+            <Otter look={player!.look} className={`mx-auto size-16 animate-pop ${answer.correct ? "" : "opacity-55"}`} />
           </div>
         ))}
       </div>

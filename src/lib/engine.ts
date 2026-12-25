@@ -144,7 +144,7 @@ export function join(
   if (game.phase === "finished") throw new GameError("This game is over.");
   if (game.locked) throw new GameError("The host has closed the door.");
   if (Object.keys(game.players).length >= MAX_PLAYERS)
-    throw new GameError("The tree is full.");
+    throw new GameError("The water is full.");
   const taken = Object.values(game.players).some(
     (p) => p.name.toLowerCase() === name.toLowerCase(),
   );
@@ -717,7 +717,7 @@ export function evening(
   // A finished game has been in its last phase since it ended.
   const rounds = all
     .filter((g) => g.phase === "finished" && g.phaseStartedAt <= game.phaseStartedAt && game.phaseStartedAt - g.phaseStartedAt < SAME_EVENING_MS)
-    // Trying a quiz out with practice owls is no round.
+    // Trying a quiz out with practice otters is no round.
     .filter((g) => g.players.some((p) => !p.bot))
     .sort((a, b) => a.phaseStartedAt - b.phaseStartedAt);
   const totals = new Map<string, Omit<Evening["standings"][number], "rank">>();
@@ -868,7 +868,7 @@ export function awards(
     .sort((a, b) => pace(a) - pace(b))[0];
   if (quick)
     list.push({
-      title: "Quickest wings",
+      title: "Quickest paws",
       player: quick,
       detail: `${(pace(quick) / 1000).toFixed(1)} s per right answer`,
     });
@@ -881,9 +881,9 @@ export function awards(
     .sort((a, b) => b.points - a.points)[0];
   if (brave)
     list.push({
-      title: "Loudest hoot",
+      title: "Biggest splash",
       player: brave.p,
-      detail: `${brave.points} acorns from one Big Hoot`,
+      detail: `${brave.points} shells from one Big Splash`,
     });
   return list;
 }

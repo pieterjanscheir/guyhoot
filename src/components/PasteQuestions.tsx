@@ -5,7 +5,7 @@ import { copyText } from "@/lib/copy";
 import { AI_INSTRUCTIONS, EXAMPLE, EXAMPLE_NL, parseQuizText } from "@/lib/quiz-text";
 import type { Question } from "@/lib/types";
 
-const mark = (sign: string) => <strong className="text-paper">{sign}</strong>;
+const mark = (sign: string) => <strong className="text-ink">{sign}</strong>;
 
 /** Adds many questions at once from plain text. */
 export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (questions: Question[]) => void }) {
@@ -35,7 +35,7 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
       <button className="btn btn-quiet mt-2 w-full" onClick={() => dialog.current?.showModal()}>{t("Paste questions")}</button>
       <dialog
         ref={dialog} aria-labelledby="paste-title"
-        className="m-auto max-h-[92dvh] w-[min(44rem,94vw)] overflow-y-auto rounded-2xl bg-pine p-5 text-paper backdrop:bg-black/60"
+        className="m-auto max-h-[92dvh] w-[min(44rem,94vw)] overflow-y-auto rounded-2xl bg-pine p-5 text-ink backdrop:bg-black/60"
       >
         <h2 id="paste-title" className="text-2xl font-bold">{t("Paste questions")}</h2>
         <p className="mt-1 text-mist">
@@ -51,7 +51,7 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
         />
         <div aria-live="polite">
           {messages.length > 0 && (
-            <ul className="mt-2 max-h-28 list-disc overflow-y-auto pl-5 text-amber">
+            <ul className="mt-2 max-h-28 list-disc overflow-y-auto pl-5 text-gold">
               {messages.map((p) => <li key={p}>{p}</li>)}
             </ul>
           )}

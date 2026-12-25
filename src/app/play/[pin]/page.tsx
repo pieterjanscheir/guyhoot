@@ -3,7 +3,7 @@ import { ordinal, T, useLanguage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BODIES, EYES, HATS, Owl, randomLook } from "@/components/Owl";
+import { BODIES, EYES, HATS, Otter, Reaction, randomLook } from "@/components/Otter";
 import { NewVersion } from "@/components/NewVersion";
 import { AnswerForm } from "@/components/player/AnswerForm";
 import { Review } from "@/components/player/Review";
@@ -41,7 +41,7 @@ export default function PlayPage() {
   if (!playerId) return <JoinForm key={pin} pin={pin} onJoined={sit} />;
   if (view === undefined) return null;
   if (view === null)
-    return <Notice title={t("You left the tree")}><p className="mb-5">{t("You are no longer in this game.")}</p><button className="btn btn-main" onClick={() => sit(null)}>{t("Join again")}</button></Notice>;
+    return <Notice title={t("You left the water")}><p className="mb-5">{t("You are no longer in this game.")}</p><button className="btn btn-main" onClick={() => sit(null)}>{t("Join again")}</button></Notice>;
   return <Game view={view} playerId={playerId} onLeave={() => { sit(null); void removePlayer(pin, playerId).catch(() => {}); }} />;
 }
 
@@ -58,23 +58,23 @@ function JoinForm({ pin, onJoined }: { pin: string; onJoined: (id: string) => vo
   const cycle = (part: keyof Look, count: number) => setLook((l) => ({ ...l, [part]: (l[part] + 1) % count }));
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-5">
-      <p className="text-center text-mist"><T text="Game {pin}" pin={<span className="font-bold tracking-widest text-paper">{pin}</span>} /></p>
+      <p className="text-center text-mist"><T text="Game {pin}" pin={<span className="font-bold tracking-widest text-ink">{pin}</span>} /></p>
       {earlier && before && (
-        <button className="card flex items-center gap-4 border-2 border-amber text-left" onClick={() => onJoined(earlier)}>
-          <Owl look={before.me.look} className="size-16 shrink-0" />
+        <button className="card flex items-center gap-4 border-2 border-gold text-left" onClick={() => onJoined(earlier)}>
+          <Otter look={before.me.look} className="size-16 shrink-0" />
           <span className="min-w-0">
             <span className="block truncate text-xl font-bold">{t("Carry on as {name}", { name: before.me.name })}</span>
-            <span className="text-mist">{t("Your seat and {n} acorns are still here.", { n: before.me.score })}</span>
+            <span className="text-mist">{t("Your seat and {n} shells are still here.", { n: before.me.score })}</span>
           </span>
         </button>
       )}
-      <Owl look={look} className="mx-auto size-40 animate-bob" />
+      <Otter look={look} className="mx-auto size-40 animate-bob" />
       <div className="grid grid-cols-3 gap-2">
-        <button className="btn flex-col gap-0" onClick={() => cycle("body", BODIES.length)}><span>{t("Feathers")}</span><span className="h-2 w-8 rounded-full" style={{ background: BODIES[look.body] }} /></button>
+        <button className="btn flex-col gap-0" onClick={() => cycle("body", BODIES.length)}><span>{t("Fur")}</span><span className="h-2 w-8 rounded-full" style={{ background: BODIES[look.body] }} /></button>
         <button className="btn flex-col gap-0" onClick={() => cycle("eyes", EYES.length)}><span>{t("Eyes")}</span><span className="text-xs font-normal text-mist">{t(EYES[look.eyes]!)}</span></button>
         <button className="btn flex-col gap-0" onClick={() => cycle("hat", HATS.length)}><span>{t("Extra")}</span><span className="text-xs font-normal text-mist">{t(HATS[look.hat]!)}</span></button>
       </div>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); play("hoot"); run(async () => { const id = await joinGame(pin, { name, look }); rememberMe({ name: name.trim(), look }); onJoined(id); }); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); play("splash"); run(async () => { const id = await joinGame(pin, { name, look }); rememberMe({ name: name.trim(), look }); onJoined(id); }); }}>
         <div className="flex gap-2">
           <input className="field min-w-0 flex-1 text-center text-2xl font-bold" aria-label={t("Your name")} placeholder={t("Your name")} autoComplete="nickname" maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} />
           <button type="button" className="btn px-3 text-2xl" aria-label={t("Pick a name for me")} onClick={() => { play("tap"); setName((now) => randomName(now, language)); }}>🎲</button>
@@ -104,18 +104,18 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
       <Connection />
       {(phase === "lobby" || phase === "finished") && <NewVersion />}
       <header className="flex items-center gap-3 px-4 py-3">
-        <Owl look={me.look} className="size-11" />
+        <Otter look={me.look} className="size-11" />
         <span className="min-w-0 flex-1 truncate text-lg font-bold">{me.name}</span>
         {me.team !== undefined && <Token index={me.team} className="size-8" />}
         {me.streak >= 2 && <span className="rounded-full bg-moss px-3 py-1 text-sm font-semibold">{t("{n} in a row", { n: me.streak })}</span>}
-        <span className="rounded-full bg-paper px-3 py-1 font-bold text-bark"><Counter value={me.score} /> 🌰</span>
+        <span className="rounded-full bg-paper px-3 py-1 font-bold text-bark"><Counter value={me.score} /> 🐚</span>
       </header>
       <main className="flex flex-1 flex-col px-4 pb-6">
         {phase === "lobby" && (
           <Centre>
-            <Owl look={me.look} className="mx-auto size-44 animate-bob" />
+            <Otter look={me.look} className="mx-auto size-44 animate-bob" />
             <h1 className="mt-5 text-3xl font-bold">{t("You’re in, {name}", { name: me.name })}</h1>
-            <p className="mt-2 text-lg text-mist">{t("Look for your owl on the big screen. {title} starts soon.", { title: view.title })}</p>
+            <p className="mt-2 text-lg text-mist">{t("Look for your otter on the big screen. {title} starts soon.", { title: view.title })}</p>
             {view.teamCount > 0 && <TeamPicker view={view} playerId={playerId} />}
             {view.nextPin && <><p className="mt-8 text-lg">{t("The host has opened another game.")}</p><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></>}
             <button className="btn btn-quiet mt-8" onClick={onLeave}>{t("Leave the game")}</button>
@@ -125,15 +125,15 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
           <Centre key={question.id}>
             <p className="text-mist">{t("Question {n} of {total}", { n: view.index + 1, total: view.total })}</p>
             <h1 className="mt-3 text-3xl font-bold break-words">{question.prompt}</h1>
-            {question.double && <p className="mt-4 text-xl font-bold text-amber">{t("Double acorns")}</p>}
+            {question.double && <p className="mt-4 text-xl font-bold text-gold">{t("Double shells")}</p>}
             <p className="mt-6 text-mist">{t("Options coming up…")}</p>
           </Centre>
         )}
         {phase === "question" && question && (view.myAnswer
           ? <Centre>
-              <p className="text-6xl" aria-hidden>🌙</p>
+              <Reaction look={me.look} mood="thinking" />
               <h1 className="mt-4 text-3xl font-bold">{t("Answer’s in")}</h1>
-              <p className="mt-2 text-lg text-mist">{view.myAnswer.bigHoot ? t("With a Big Hoot. Brave.") : t("Now try to look calm.")}</p>
+              <p className="mt-2 text-lg text-mist">{view.myAnswer.bigHoot ? t("With a Big Splash. Brave.") : t("Now try to look calm.")}</p>
             </Centre>
           : <AnswerForm key={question.id} view={view} question={question} onAnswer={(input) => answerQuestion(view.pin, playerId, input)} />)}
         {phase === "reveal" && question?.type === "slide" && (
@@ -145,11 +145,11 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
         {(phase === "reveal" || phase === "standings") && result && <Result view={view} result={result} />}
         {phase === "finished" && (
           <Centre>
-            <Owl look={me.look} className="mx-auto size-40 animate-bob" />
+            {me.rank === 1 && me.score > 0 ? <Reaction look={me.look} mood="winner" className="size-40" /> : <Otter look={me.look} className="mx-auto size-40 animate-bob" />}
             <p className="mt-4 text-xl text-mist">{t("You finished")}</p>
-            <h1 className="text-6xl font-extrabold text-amber">{ordinal(me.rank, language)}</h1>
-            <p className="mt-3 text-lg">{t(me.correctCount === 1 ? "{score} acorns and {right} right answer, among {owls}." : "{score} acorns and {right} right answers, among {owls}.", {
-              score: me.score, right: me.correctCount, owls: t(view.playerCount === 1 ? "{n} owl" : "{n} owls", { n: view.playerCount }),
+            <h1 className="text-6xl font-extrabold text-gold">{ordinal(me.rank, language)}</h1>
+            <p className="mt-3 text-lg">{t(me.correctCount === 1 ? "{score} shells and {right} right answer, among {otters}." : "{score} shells and {right} right answers, among {otters}.", {
+              score: me.score, right: me.correctCount, otters: t(view.playerCount === 1 ? "{n} otter" : "{n} otters", { n: view.playerCount }),
             })}</p>
             <TeamLine view={view} />
             {view.nextPin
@@ -165,7 +165,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
   );
 }
 
-/** One tap instead of a new PIN, with the same name and owl. */
+/** One tap instead of a new PIN, with the same name and otter. */
 function NextGame({ pin, me }: { pin: string; me: PlayerView["me"] }) {
   const t = useT();
   const router = useRouter();
@@ -176,7 +176,7 @@ function NextGame({ pin, me }: { pin: string; me: PlayerView["me"] }) {
   });
   return (
     <div className="mt-4 animate-pop">
-      <button className="btn btn-main min-h-14 w-full text-xl" disabled={busy} onClick={() => { play("hoot"); go(); }}>{t("Join the next game")}</button>
+      <button className="btn btn-main min-h-14 w-full text-xl" disabled={busy} onClick={() => { play("splash"); go(); }}>{t("Join the next game")}</button>
       <ErrorText>{error}</ErrorText>
       {error && <Link className="btn mt-2" href={`/play/${pin}`}>{t("Join with another name")}</Link>}
     </div>

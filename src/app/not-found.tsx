@@ -5,5 +5,5 @@ import { Notice } from "@/components/ui";
 
 export default function NotFound() {
   const t = useT();
-  return <Notice title={t("Nobody lives in this tree")}><Link className="btn btn-main" href="/">{t("Home")}</Link></Notice>;
+  return <Notice title={t("Nobody lives on this riverbank")}><Link className="btn btn-main" href="/">{t("Home")}</Link></Notice>;
 }

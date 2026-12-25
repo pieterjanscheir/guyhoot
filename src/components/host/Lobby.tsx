@@ -1,6 +1,6 @@
 "use client";
 import { T, useT } from "@/lib/i18n";
-import { Owl } from "@/components/Owl";
+import { Otter } from "@/components/Otter";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { removePlayer, setCalm, setLocked, setTeams, shuffleGame } from "@/lib/backend";
@@ -26,9 +26,9 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
       </section>
 
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <p className="text-xl font-bold" aria-live="polite">{t("{owls} in the tree", { owls: t(players.length === 1 ? "{n} owl" : "{n} owls", { n: players.length }) })}</p>
+        <p className="text-xl font-bold" aria-live="polite">{t("{otters} in the water", { otters: t(players.length === 1 ? "{n} otter" : "{n} otters", { n: players.length }) })}</p>
         <button className="btn" aria-pressed={game.locked} onClick={() => run(() => setLocked(game.pin, !game.locked))}>{game.locked ? t("Reopen the door") : t("Close the door")}</button>
-        <button className="btn" disabled={adding || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice owl")}</button>
+        <button className="btn" disabled={adding || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice otter")}</button>
         <button className="btn" onClick={() => run(() => shuffleGame(game.pin))}>{game.shuffled ? t("Shuffled ✓") : t("Shuffle")}</button>
         <button className="btn" title={t("When it does not, a right answer earns the same however long it took")} onClick={() => run(() => setCalm(game.pin, !game.calm))}>{game.calm ? t("Speed does not count") : t("Speed counts")}</button>
         <label className="flex items-center gap-2">
@@ -43,7 +43,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
 
       <ErrorText>{error}</ErrorText>
       {players.length === 0
-        ? <p className="mt-6 text-center text-xl text-mist">{t("The branches are empty. Scan the code to be first.")}</p>
+        ? <p className="mt-6 text-center text-xl text-mist">{t("The water is empty. Scan the code to be first.")}</p>
         : game.teams
           ? <div className="grid gap-4 sm:grid-flow-col sm:auto-cols-fr">
               {Array.from({ length: game.teams }, (_, team) => (
@@ -65,9 +65,9 @@ function Branch({ players, crowded, onRemove }: { players: Player[]; crowded: bo
       {players.map((p) => (
         <li key={p.id} className="animate-pop">
           <button className={`group rounded-xl p-1 text-center ${crowded ? "w-20" : "w-28"}`} title={t("Remove {name}", { name: p.name })} aria-label={t("Remove {name}", { name: p.name })} onClick={() => onRemove(p.id)}>
-            <Owl look={p.look} className={`mx-auto ${crowded ? "size-12" : "size-20"}`} />
-            <span className="block h-2 rounded-full bg-[#6b4a30]" />
-            <span className={`mt-1 block truncate font-bold ${crowded ? "text-sm" : "text-lg"} group-hover:text-bad group-hover:line-through`}>{p.name}</span>
+            <Otter look={p.look} className={`mx-auto ${crowded ? "size-12" : "size-20"}`} />
+            <span className="block h-2 rounded-full bg-wave" />
+            <span className={`mt-1 block truncate font-bold ${crowded ? "text-sm" : "text-lg"} group-hover:text-no group-hover:line-through`}>{p.name}</span>
           </button>
         </li>
       ))}
