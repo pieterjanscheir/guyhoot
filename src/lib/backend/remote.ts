@@ -1,6 +1,7 @@
 "use client";
 /** Backend on Convex. Same exports as ./local. */
 import { useQuery } from "convex/react";
+import type { Cheer } from "../cheers";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import { useEffect, useState } from "react";
@@ -299,4 +300,15 @@ export async function answerQuestion(
   input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
 ): Promise<void> {
   await mutate(api.games.answer, { pin, playerId, ...input });
+}
+
+/* ---------- reactions ---------- */
+
+export async function sendCheer(pin: string, playerId: string, kind: number): Promise<void> {
+  await mutate(api.games.cheer, { pin, playerId, kind });
+}
+
+export function useCheers(pin: string): Cheer[] | undefined {
+  const owner = useOwner();
+  return useQuery(api.games.cheers, owner ? { owner, pin } : "skip");
 }

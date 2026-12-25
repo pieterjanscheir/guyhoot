@@ -37,6 +37,8 @@ export const {
   useGameExists,
   joinGame,
   answerQuestion,
+  sendCheer,
+  useCheers,
   serverNow,
   libraryLink,
   offeredLibrary,

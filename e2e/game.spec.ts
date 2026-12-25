@@ -173,3 +173,21 @@ test("music is a choice that stays, and the app can be installed", async ({ room
     expect(response.headers()["content-type"], icon.src).toContain(icon.type);
   }
 });
+
+test("reactions from a phone fly over the big screen", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, "Belgium");
+  const p = await room.join(pin, "Ann");
+  const flying = h.locator("[data-cheers]");
+  await p.getByRole("button", { name: "Applause" }).click();
+  await expect(flying).toContainText("👏");
+  await expect(flying).toContainText("Ann");
+  // A second one right away does not count.
+  await p.getByRole("button", { name: "Heart" }).click();
+  await expect(flying).toBeEmpty();
+  await p.getByRole("button", { name: "Heart" }).click();
+  await expect(flying).toContainText("❤️");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await expect(p.getByRole("button", { name: "Applause" })).toHaveCount(0);
+});

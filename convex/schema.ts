@@ -88,6 +88,10 @@ export default defineSchema({
     joinedAt: v.number(),
   }).index("by_game", ["game", "id"]),
 
+  /** The latest reaction of each player. Apart from players, so phones do not reload for it. */
+  cheers: defineTable({ game: v.id("games"), player: v.string(), kind: v.number(), at: v.number() })
+    .index("by_game", ["game", "player"]),
+
   answers: defineTable({
     game: v.id("games"),
     question: v.string(),

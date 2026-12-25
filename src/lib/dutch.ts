@@ -81,6 +81,12 @@ export const dutch = {
   "Stay here for another round: the next game shows up by itself.": "Blijf hier voor nog een ronde: het volgende spel verschijnt vanzelf.",
   "Join the next game": "Doe mee met het volgende spel",
   "Join with another name": "Meedoen met een andere naam",
+  "Reactions on the big screen": "Reacties op het grote scherm",
+  "Applause": "Applaus",
+  "Laughing": "Lachen",
+  "Surprised": "Verbaasd",
+  "On fire": "In vuur en vlam",
+  "Heart": "Hart",
   "Your team": "Jouw team",
   "{n} in": "{n} erbij",
   "Pick every right answer, then send.": "Kies alle juiste antwoorden en verstuur ze.",
@@ -358,6 +364,8 @@ export const dutch = {
   "Copy instructions for an AI": "Kopieer instructies voor een AI",
   "Cancel": "Annuleren",
 } as const;
+
+export type Text = keyof typeof dutch;
 
 /**
  * What the rules and the server say, and the options of a true or false question.

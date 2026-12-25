@@ -4,6 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import * as engine from "../engine";
 import { newId, newPin } from "../ids";
 import { CHANGED_ELSEWHERE } from "../quiz";
+import { accepts, type Cheer } from "../cheers";
 import { sampleQuizzes } from "../samples";
 import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
 
@@ -189,7 +190,9 @@ export async function createGame(quizId: string): Promise<string> {
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(gameKey(""))) continue;
     const old = read<Game>(key);
-    if (!old || now - old.createdAt > DAY) localStorage.removeItem(key);
+    if (old && now - old.createdAt <= DAY) continue;
+    localStorage.removeItem(key);
+    localStorage.removeItem(cheersKey(key.slice(gameKey("").length)));
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
@@ -268,6 +271,25 @@ export const answerQuestion = (
   playerId: string,
   input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
 ) => mutateGame(pin, (g) => engine.answer(g, playerId, input, Date.now()));
+
+/* ---------- reactions ---------- */
+
+const cheersKey = (pin: string) => `guyhoot:cheers:${pin}`;
+type Latest = Record<string, Omit<Cheer, "player">>;
+
+/** Next to the game instead of in it, so a reaction does not rewrite a whole game. */
+export async function sendCheer(pin: string, player: string, kind: number): Promise<void> {
+  const game = read<Game>(gameKey(pin));
+  const all = read<Latest>(cheersKey(pin)) ?? {};
+  const at = Date.now();
+  if (game?.players[player] && accepts(game.phase, kind, all[player]?.at, at)) write(cheersKey(pin), { ...all, [player]: { kind, at } });
+}
+
+/** The latest reaction of everyone. */
+export function useCheers(pin: string): Cheer[] | undefined {
+  const all = useStored<Latest>(cheersKey(pin));
+  return useMemo(() => Object.entries(all ?? {}).map(([player, cheer]) => ({ player, ...cheer })), [all]);
+}
 
 export const serverNow = () => Date.now();
 

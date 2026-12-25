@@ -1,9 +1,9 @@
 "use client";
 import { Fragment, useSyncExternalStore } from "react";
-import { dutch, dutchMessages } from "./dutch";
+import { dutch, dutchMessages, type Text } from "./dutch";
 
+export type { Text };
 export type Language = "en" | "nl";
-export type Text = keyof typeof dutch;
 export type Translate = (text: Text, values?: Record<string, string | number>) => string;
 
 const KEY = "guyhoot:language";

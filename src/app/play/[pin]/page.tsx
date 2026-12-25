@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { BODIES, EYES, HATS, Owl, randomLook } from "@/components/Owl";
 import { NewVersion } from "@/components/NewVersion";
 import { AnswerForm } from "@/components/player/AnswerForm";
+import { CheerBar } from "@/components/player/CheerBar";
+import { cheerable } from "@/lib/cheers";
 import { Centre, Result, TeamLine } from "@/components/player/Result";
 import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
@@ -159,6 +161,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <Link className="btn btn-quiet mt-4" href="/">{t("Done")}</Link>
           </Centre>
         )}
+        {cheerable(phase) && <CheerBar pin={view.pin} playerId={playerId} />}
       </main>
     </div>
   );

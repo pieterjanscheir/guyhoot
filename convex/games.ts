@@ -3,6 +3,7 @@
  * store what changed. All rules live in the engine.
  */
 import { ConvexError, v } from "convex/values";
+import { accepts } from "../src/lib/cheers";
 import * as engine from "../src/lib/engine";
 import type { Answer, Game, Player, Phase } from "../src/lib/types";
 import { internal } from "./_generated/api";
@@ -44,6 +45,12 @@ const loadAnswers = (ctx: QueryCtx, game: Doc<"games">) => {
     )
     .collect();
 };
+
+const findCheer = (ctx: QueryCtx, game: Id<"games">, player: string) =>
+  ctx.db.query("cheers").withIndex("by_game", (q) => q.eq("game", game).eq("player", player)).unique();
+
+const loadCheers = (ctx: QueryCtx, game: Id<"games">) =>
+  ctx.db.query("cheers").withIndex("by_game", (q) => q.eq("game", game)).collect();
 
 function toGame(doc: Doc<"games">, players: Doc<"players">[], answers: Doc<"answers">[]): Game {
   const { _id, _creationTime, owner, ...game } = doc;
@@ -299,6 +306,8 @@ export const leave = mutation({
       .withIndex("by_player", (q) => q.eq("game", game._id).eq("player", playerId))
       .collect();
     for (const row of answers) await ctx.db.delete(row._id);
+    const cheer = await findCheer(ctx, game._id, playerId);
+    if (cheer) await ctx.db.delete(cheer._id);
     await ctx.db.delete(player._id);
     await change(ctx, game, (g) => engine.closeIfEveryoneAnswered(g, Date.now()));
   },
@@ -330,6 +339,30 @@ export const answer = mutation({
     const { bigHootOn } = after.players[playerId]!;
     if (bigHootOn !== player!.bigHootOn) await ctx.db.patch(player!._id, { bigHootOn });
     await ctx.scheduler.runAfter(0, internal.games.closeIfDone, { game: doc._id });
+  },
+});
+
+/** A reaction for the big screen. Overwrites the previous one, so a game never has more than one per player. */
+export const cheer = mutation({
+  args: { pin: v.string(), playerId: v.string(), kind: v.number() },
+  handler: async (ctx, { pin, playerId, kind }) => {
+    const game = await need(ctx, pin);
+    if (!(await findPlayer(ctx, game._id, playerId))) return;
+    const row = await findCheer(ctx, game._id, playerId);
+    const at = Date.now();
+    if (!accepts(game.phase, kind, row?.at, at)) return;
+    if (row) await ctx.db.patch(row._id, { kind, at });
+    else await ctx.db.insert("cheers", { game: game._id, player: playerId, kind, at });
+  },
+});
+
+/** Player ids are secret, so only for the host. */
+export const cheers = query({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const game = await findGame(ctx, pin);
+    if (!game || game.owner !== owner) return [];
+    return (await loadCheers(ctx, game._id)).map(({ player, kind, at }) => ({ player, kind, at }));
   },
 });
 
@@ -376,6 +409,7 @@ export const cleanUp = internalMutation({
     for (const row of answers) await ctx.db.delete(row._id);
     if (answers.length < 2000) {
       for (const row of await loadPlayers(ctx, old._id)) await ctx.db.delete(row._id);
+      for (const row of await loadCheers(ctx, old._id)) await ctx.db.delete(row._id);
       await ctx.db.delete(old._id);
     }
     await ctx.scheduler.runAfter(0, internal.games.cleanUp, {});

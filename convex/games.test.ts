@@ -342,3 +342,28 @@ it("stores and plays an order question and a word cloud", async () => {
   const done = (await t.query(api.games.host, { owner, pin }))!;
   expect(Object.values(done.answers[cloud!.id]!)[0]!.text).toBe("Cosy");
 });
+
+it("passes reactions on to the host only, one per player and never during a question", async () => {
+  const { t, pin, next, wait } = await setup();
+  const cheer = (playerId: string, kind: number) => t.mutation(api.games.cheer, { pin, playerId, kind });
+  const seen = async (by = owner) => (await t.query(api.games.cheers, { owner: by, pin })).map((c) => [c.player, c.kind]);
+  await cheer(ann, 1);
+  await cheer(ann, 2);
+  await cheer("f".repeat(24), 1);
+  await cheer(bo, 99);
+  expect(await seen()).toEqual([[ann, 1]]);
+  expect(await seen("x".repeat(48))).toEqual([]);
+  await wait(1500);
+  await cheer(ann, 2);
+  await cheer(bo, 0);
+  expect(await seen()).toEqual([[ann, 2], [bo, 0]]);
+  await next();
+  await wait(4000);
+  await cheer(ann, 3);
+  expect(await seen()).toEqual([[ann, 2], [bo, 0]]);
+  await t.mutation(api.games.leave, { pin, playerId: ann });
+  expect(await seen()).toEqual([[bo, 0]]);
+  vi.advanceTimersByTime(8 * 24 * 3600 * 1000);
+  await t.mutation(internal.games.cleanUp, {});
+  expect(await t.run((ctx) => ctx.db.query("cheers").collect())).toEqual([]);
+});

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Finale } from "@/components/host/Finale";
+import { Cheers } from "@/components/host/Cheers";
 import { Lobby } from "@/components/host/Lobby";
 import { Round } from "@/components/host/Round";
 import { Standings } from "@/components/host/Standings";
@@ -148,6 +149,7 @@ function Host({ game }: { game: Game }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4">
       <Scene />
+      <Cheers game={game} />
       <Connection />
       {(phase === "lobby" || phase === "finished") && <NewVersion />}
       <header className="flex flex-wrap items-center gap-2">
