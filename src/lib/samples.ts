@@ -72,6 +72,13 @@ export const sampleQuizzes: Quiz[] = [
 ];
 
 /** Ready to add from the library. New libraries start with the three above. */
+/** The ones written in Dutch. */
+const inDutch = new Set(["ready-oudejaar", "ready-belgie"]);
+
+/** Those in the language of the reader first. */
+export const readyMadeFor = (language: "en" | "nl"): Quiz[] =>
+  readyMadeQuizzes.toSorted((a, b) => Number(inDutch.has(b.id) === (language === "nl")) - Number(inDutch.has(a.id) === (language === "nl")));
+
 export const readyMadeQuizzes: Quiz[] = [
   {
     id: "ready-christmas",

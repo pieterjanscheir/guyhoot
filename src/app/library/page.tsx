@@ -1,5 +1,5 @@
 "use client";
-import { useT } from "@/lib/i18n";
+import { useLanguage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -12,11 +12,12 @@ import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes, useSharedIds } from "@/lib/backend";
 import { download } from "@/lib/download";
 import { normalise, quizProblems } from "@/lib/engine";
-import { readyMadeQuizzes } from "@/lib/samples";
+import { readyMadeFor } from "@/lib/samples";
 import { duplicateQuiz, newQuiz, parseQuizFile } from "@/lib/quiz";
 
 export default function Library() {
   const t = useT();
+  const language = useLanguage();
   const quizzes = useQuizzes();
   const shared = useSharedIds();
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function Library() {
   const wanted = normalise(search);
   const found = quizzes?.filter((q) => normalise(`${q.title} ${q.description}`).includes(wanted));
 
-  const missing = quizzes ? readyMadeQuizzes.filter((r) => !quizzes.some((q) => q.id === r.id)) : [];
+  const missing = quizzes ? readyMadeFor(language).filter((r) => !quizzes.some((q) => q.id === r.id)) : [];
 
   const create = () => run(async () => {
     const quiz = newQuiz();

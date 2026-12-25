@@ -367,6 +367,9 @@ export const dutch = {
   "(shown after the answer)": "(verschijnt na het antwoord)",
 
   // Pasting
+  "From another quiz": "Uit een andere quiz",
+  "Search questions": "Zoek vragen",
+  "No question with “{search}”.": "Geen vraag met “{search}”.",
   "Paste questions": "Vragen plakken",
   "One question per block, with an empty line between. {right} right, {wrong} wrong, {typed} typed answer, {estimate} estimate, {order} in order, {cloud} word cloud, {fact} fact afterwards.": "Eén vraag per blok, met een lege regel ertussen. {right} juist, {wrong} fout, {typed} getypt antwoord, {estimate} schatting, {order} op volgorde, {cloud} woordwolk, {fact} weetje achteraf.",
   "Or copy rows from a spreadsheet: question, answers, seconds, number of the right answer.": "Of kopieer rijen uit een rekenblad: vraag, antwoorden, seconden, nummer van het juiste antwoord.",

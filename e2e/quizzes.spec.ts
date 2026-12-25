@@ -202,3 +202,28 @@ test("playing a shared quiz alone, and landing on its list", async ({ room }) =>
   await p.goto(link);
   await expect(p.getByRole("region", { name: "Who played it" })).toContainText("Ann1 of 2");
 });
+
+test("questions from another quiz", async ({ room }) => {
+  const h = await room.phone();
+  await write(h, "Mix", "Mine?\n* yes\n- no");
+  await h.getByRole("button", { name: "From another quiz" }).click();
+  const dialog = h.getByRole("dialog", { name: "From another quiz" });
+  await expect(dialog.getByRole("button", { name: "Add questions" })).toBeDisabled();
+  await dialog.getByLabel("Search questions").fill("no such thing");
+  await expect(dialog.getByRole("status")).toContainText("no such thing");
+  await dialog.getByLabel("Search questions").fill("Belgium, more");
+  const boxes = dialog.getByRole("checkbox");
+  await boxes.nth(1).check();
+  await boxes.nth(0).check();
+  // What was ticked stays, also when a search hides it.
+  await dialog.getByLabel("Search questions").fill("");
+  await accessible(h, "questions from another quiz");
+  await dialog.getByRole("button", { name: "Add 2 questions" }).click();
+  await expect(dialog).toHaveCount(0);
+  const list = h.getByRole("navigation", { name: "Questions" }).locator("li");
+  await expect(list).toHaveCount(3);
+  await expect(h.getByText("Saved", { exact: true })).toBeVisible();
+  await h.reload();
+  await expect(list).toHaveCount(3);
+  await room.host(h, "Mix");
+});

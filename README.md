@@ -30,6 +30,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. Runs entirely in the browser.
 - **Dutch or English:** follows the browser; the front page has a switch. Every text lives in `src/lib/dutch.ts`, and the type checker refuses one without a translation. Quizzes stay as they were written.
+- **Question bank:** *From another quiz* in the editor copies questions out of your other quizzes.
 - **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link.
 
 The library offers ready-made quizzes (`src/lib/samples.ts`) that are not in it yet.

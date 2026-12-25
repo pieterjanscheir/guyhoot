@@ -3,6 +3,7 @@ import { useMessage, useT, type Text } from "@/lib/i18n";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BorrowQuestions } from "@/components/BorrowQuestions";
 import { PasteQuestions } from "@/components/PasteQuestions";
 import { QuestionEditor } from "@/components/QuestionEditor";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
@@ -172,6 +173,7 @@ function Editor({ initial }: { initial: Quiz }) {
           </ol>
           <button className="btn mt-3 w-full" disabled={full} onClick={() => insert(newQuestion(), at + 1)}>{full ? t("Full: {n} questions", { n: MAX_QUESTIONS }) : t("Add question")}</button>
           <PasteQuestions room={MAX_QUESTIONS - written.length} onAdd={paste} />
+          <BorrowQuestions quizId={quiz.id} room={MAX_QUESTIONS - written.length} onAdd={paste} />
         </nav>
 
         <main className="min-w-0">
