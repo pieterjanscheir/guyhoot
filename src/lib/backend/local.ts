@@ -269,7 +269,11 @@ export async function createGame(quizId: string): Promise<string> {
     write(gameKey(pin), game);
   } catch {
     // Each game has its own copy of the pictures and sounds. One that is over can do without.
-    for (const old of storedGames()) if (old.phase === "finished") write(gameKey(old.pin), withoutMedia(old));
+    for (const old of storedGames()) {
+      if (old.phase === "finished") write(gameKey(old.pin), withoutMedia(old));
+      // Opened, and left again before anyone came in.
+      if (old.phase === "lobby" && old.quiz.id === quizId && Object.keys(old.players).length === 0) localStorage.removeItem(gameKey(old.pin));
+    }
     write(gameKey(pin), game);
   }
   await bringAlong(pin);

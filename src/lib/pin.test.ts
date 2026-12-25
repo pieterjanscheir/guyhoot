@@ -59,6 +59,5 @@ it("survives a file, and leaves nothing behind in another type", () => {
   for (const bad of [null, "x", {}, { x: 1, y: 1, r: 1 }, { x: 1, y: 1, r: 1, ratio: 0 }, { x: "1", y: 1, r: 1, ratio: 1 }]) expect(load(bad).spot).toBeUndefined();
   expect(changeType(question, "choice")).toMatchObject({ image: PICTURE });
   expect(changeType(question, "choice").spot).toBeUndefined();
-  expect(changeType({ ...newQuestion(), slow: true }, "pin").slow).toBeUndefined();
   expect(isBlank({ ...newQuestion("pin"), spot: question.spot })).toBe(false);
 });

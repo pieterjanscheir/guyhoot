@@ -171,7 +171,7 @@ export type RemoteView = {
   phaseEndsAt: number | null;
   players: number;
   answered: number;
-  question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string; off?: boolean; /** Whether there are shells to win. */ scored: boolean } | null;
+  question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string; off?: boolean; /** Whether there are shells to win. */ scored: boolean; /** Where to tap, when that is the answer. */ place?: { image: string; spot: Spot } } | null;
   /** The last one or two who have not answered. */
   waitingFor: string[];
   /** Typed answers that were wrong, so the host can still count one as right. */
@@ -239,6 +239,8 @@ export type PlayerView = {
     note?: string;
     /** Of the right options, those that have one. */
     pictures: string[];
+    /** The picture of the question, sharp by now. Also for who does not see the big screen. */
+    picture?: string;
     /** The right spot on the picture, for who does not see the big screen. */
     place?: { image: string; spot: Spot };
   } | null;

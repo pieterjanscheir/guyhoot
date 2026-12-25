@@ -7,6 +7,7 @@ import { useSecondsLeft } from "@/components/BubbleTimer";
 import { nextStep } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
 import { Accepted } from "@/components/Accepted";
+import { PictureBoard } from "@/components/PictureBoard";
 import { Counts } from "@/components/Counts";
 import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, setCounts, useRemoteGame } from "@/lib/backend";
 import { answerText, useLanguage, useMessage, useT } from "@/lib/i18n";
@@ -82,6 +83,7 @@ function Remote({ view }: { view: RemoteView }) {
           {question.answers.length > 0 && (
             <p className="mt-3 text-xl font-bold break-words text-gold">{question.answers.map((text) => answerText(language, question.type, text)).join(question.type === "order" ? " → " : ", ")}</p>
           )}
+          {question.place && <div className="mt-3"><PictureBoard src={question.place.image} spot={question.place.spot} className="max-h-[30dvh]" /></div>}
           {question.note && <p className="mt-3 break-words">{question.note}</p>}
         </section>
       )}

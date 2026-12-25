@@ -404,3 +404,64 @@ test("a brainstorm: words first, then a vote on them", async ({ room }) => {
   await expect(ann.getByRole("heading", { name: "That was it" })).toBeVisible();
   await expect(h.getByText("crown")).toHaveCount(0);
 });
+
+test("a full screen at the answer fits a small projector, and phones and the remote show the picture too", async ({ room }) => {
+  const h = await room.open();
+  await h.goto("/library");
+  const paint = (w: number, height: number) => h.evaluate(([x, y]) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: x, height: y });
+    const brush = canvas.getContext("2d")!;
+    brush.fillStyle = "#58a";
+    brush.fillRect(0, 0, x!, y!);
+    return canvas.toDataURL("image/jpeg");
+  }, [w, height]);
+  const [wide, tall] = [await paint(900, 600), await paint(500, 900)];
+  const six = (image?: string) => Array.from({ length: 6 }, (_, i) => ({ id: `${i}`, text: `Option with text ${i + 1}`, image }));
+  const note = "Six options, a picture and a fact of two lines. ".repeat(4);
+  const base = { seconds: 20, double: false, options: [], correct: [], accepted: [], note, image: wide };
+  const quiz = {
+    title: "Full", description: "", emoji: "x", questions: [
+      { ...base, type: "choice", prompt: "Which of these six pictures goes with the large one?", slow: true, options: six(wide), correct: ["1"] },
+      { ...base, type: "order", prompt: "Put these six things in order", options: six() },
+      { ...base, type: "text", prompt: "What is on the picture?", accepted: ["owl"], image: tall },
+      { ...base, type: "pin", prompt: "Where is it?", image: tall, spot: { x: 50, y: 50, r: 4, ratio: 1.8 } },
+    ],
+  };
+  await h.getByLabel("Import a quiz file").setInputFiles({ name: "q.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(quiz)) });
+  const pin = await room.host(h, "Full");
+  await h.getByRole("button", { name: "Pictures and sound only here" }).click();
+  const p = await room.join(pin, "Ann");
+  await h.getByRole("button", { name: "Remote control" }).click();
+  const link = await h.getByRole("link", { name: "Open the remote control in a new tab" }).getAttribute("href");
+  const remote = await room.phone();
+  await remote.goto(link!);
+  await h.getByRole("button", { name: "Done" }).click();
+  await start(h);
+  for (let i = 0; i < 4; i++) {
+    await h.getByRole("button", { name: "Skip ahead" }).click();
+    await h.getByRole("button", { name: "Close question" }).click();
+    await expect(h.getByText("Did you know?")).toBeVisible();
+    expect(await h.evaluate(() => document.documentElement.scrollHeight - innerHeight), quiz.questions[i]!.type).toBeLessThanOrEqual(0);
+    await expect(p.getByText("Time flew by")).toBeVisible();
+    // The picture of the question, or the one with the spot. And the right option, if that has one.
+    await expect(p.getByRole("main").locator("img")).toHaveCount(i === 0 ? 2 : 1);
+    await expect(p.locator("[data-haze]")).toHaveCount(0);
+    await expect(remote.getByRole("main").locator("img")).toHaveCount(i === 3 ? 1 : 0);
+    if (i === 3) break;
+    await h.getByRole("button", { name: "Standings" }).click();
+    await h.getByRole("button", { name: "Next question" }).click();
+  }
+});
+
+test("leaving after a save that failed asks first", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Not lost", "One?\n* yes\n- no");
+  await h.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
+  await h.getByLabel("Quiz title").fill("Newer");
+  await expect(h.getByRole("alert").filter({ hasText: "storage is full" })).toBeVisible();
+  let asked = 0;
+  h.on("dialog", (d) => { asked++; void d.dismiss(); });
+  await h.getByRole("link", { name: "otterquiz" }).click();
+  expect(asked).toBe(1);
+  await expect(h.getByLabel("Quiz title")).toHaveValue("Newer");
+});

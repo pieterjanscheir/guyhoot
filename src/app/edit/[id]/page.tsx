@@ -177,8 +177,9 @@ function Editor({ initial }: { initial: Quiz }) {
     router.push(`/edit/${id}`);
   });
   // The browser itself only asks when the page is left for good.
+  const stuck = refused || error !== null;
   useEffect(() => {
-    if (!refused) return;
+    if (!stuck) return;
     const ask = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.("a[href]");
       if (!link || link.getAttribute("href")!.startsWith("#") || !dirty.current) return;
@@ -188,7 +189,7 @@ function Editor({ initial }: { initial: Quiz }) {
     };
     document.addEventListener("click", ask, true);
     return () => document.removeEventListener("click", ask, true);
-  }, [refused, t]);
+  }, [stuck, t]);
 
   const undo = () => {
     insert(removed!.question, Math.min(removed!.at, quiz.questions.length));

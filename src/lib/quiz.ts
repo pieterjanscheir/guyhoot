@@ -72,7 +72,6 @@ export function switchType(q: Question, type: QuestionType, before?: Question): 
     spot: samePicture ? before.spot : undefined,
     // The type in between may not have had these.
     double: isScored(q) ? next.double : before.double,
-    slow: q.type === "pin" && samePicture ? before.slow : next.slow,
   };
 }
 
@@ -91,7 +90,8 @@ export function changeType(q: Question, type: QuestionType): Question {
     prompt: q.prompt,
     image: q.image,
     clip: q.clip,
-    slow: type === "pin" ? undefined : q.slow,
+    // Means nothing for some types, but it should be there on the way back.
+    slow: q.slow,
     seconds: q.seconds,
     double: isScored({ type }) && q.double,
     note: q.note,

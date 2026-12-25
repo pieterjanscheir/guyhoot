@@ -52,11 +52,14 @@ describe("a game in this browser", () => {
       if (size() - (localStorage.getItem(key)?.length ?? 0) + value.length > 125_000) throw new Error("full");
       store(key, value);
     } });
+    const left = await local.createGame("heavy");
+    // Nobody came in there, so it makes way.
     const first = await local.createGame("heavy");
+    expect(localStorage.getItem(`guyhoot:game:${left}`)).toBeNull();
+    await local.joinGame(first, { name: "Ann", look });
     // One that is still going on keeps everything.
     await expect(local.createGame("heavy")).rejects.toThrow(/storage is full/);
     expect(game(first).quiz.questions[0]).toMatchObject({ image });
-    await local.joinGame(first, { name: "Ann", look });
     await step(first);
     await local.endGame(first);
     const second = await local.createGame("heavy");

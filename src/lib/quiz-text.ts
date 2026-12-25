@@ -155,9 +155,9 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
     if (mark && text!.length > limit) return `"${text!.slice(0, 30)}…" is longer than ${limit} characters.`;
     if (line === "?") cloud = true;
     else if (!mark) {
-      if (!/^(true|false|(niet )?waar|juist|fout)$/i.test(line)) return `cannot read "${line.slice(0, 40)}".`;
+      if (!/^(true|false|niet waar|(on)?waar|(on)?juist|fout)\.?$/i.test(line)) return `cannot read "${line.slice(0, 40)}".`;
       if (truth !== undefined) return "says true or false twice.";
-      truth = /^(true|waar|juist)$/i.test(line);
+      truth = /^(true|waar|juist)\.?$/i.test(line);
     } else if (mark === "+") ordered.push(text!);
     else if (mark === "=") accepted.push(text!);
     else if (mark === ">") {

@@ -29,6 +29,8 @@ export function Round({ game }: { game: Game }) {
   const answers = Object.values(game.answers[q.id] ?? {});
   const total = Object.keys(game.players).length;
   const { phase } = game;
+  /** Then the fact has to fit below the rest. */
+  const full = phase === "reveal" && !!q.note;
   const waiting = stragglers(game);
   const first = fastest(game);
   const language = useLanguage();
@@ -59,7 +61,7 @@ export function Round({ game }: { game: Game }) {
     );
 
   return (
-    <main className="flex flex-1 flex-col gap-6 py-6">
+    <main className={`flex flex-1 flex-col ${full ? "gap-4 pt-4 pb-1" : "gap-6 py-6"}`}>
       <div className="relative flex items-center gap-6">
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
         {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
@@ -77,8 +79,8 @@ export function Round({ game }: { game: Game }) {
       </div>
       <div className={`grid flex-1 items-center gap-6 ${q.image && q.type !== "pin" ? "lg:grid-cols-2" : ""}`}>
         {q.image && q.type !== "pin" && (q.slow
-          ? <SlowPicture src={q.image} startedAt={game.phaseStartedAt} seconds={q.seconds} clear={phase === "reveal"} className="max-h-[52vh]" />
-          : <img src={q.image} alt="" className="mx-auto max-h-[52vh] rounded-3xl object-contain" />)}
+          ? <SlowPicture src={q.image} startedAt={game.phaseStartedAt} seconds={q.seconds} clear={phase === "reveal"} className={full ? "max-h-[42vh]" : "max-h-[52vh]"} />
+          : <img src={q.image} alt="" className={`mx-auto rounded-3xl object-contain ${full ? "max-h-[42vh]" : "max-h-[52vh]"}`} />)}
         {q.type === "estimate"
           ? <Estimates q={q} game={game} reveal={phase === "reveal"} />
           : q.type === "pin"
@@ -145,12 +147,12 @@ function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]
         const votes = answers.filter((a) => a.choices.includes(option.id)).length;
         const right = q.correct.includes(option.id);
         return (
-          <li key={option.id} className={`flex animate-rise flex-col gap-2 rounded-2xl bg-paper p-3 text-bark ${reveal && right ? "outline-6 outline-yes" : ""} ${reveal && q.type !== "poll" && !right ? "opacity-60" : ""}`} style={{ animationDelay: `${i * 70}ms` }}>
+          <li key={option.id} className={`relative flex animate-rise flex-col gap-2 rounded-2xl bg-paper p-3 text-bark ${reveal && right ? "outline-6 outline-yes" : ""} ${reveal && q.type !== "poll" && !right ? "opacity-60" : ""}`} style={{ animationDelay: `${i * 70}ms` }}>
             {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${height}`} />}
             <div className="mt-auto flex items-center gap-3 text-xl font-bold sm:text-2xl">
               <Token index={i} className="size-10" />
               <span className="min-w-0 flex-1 break-words">{option.text}</span>
-              {reveal && right && <span className="rounded-full bg-[#2f6b45] px-3 py-0.5 text-lg text-white">{t("✓ Right")}</span>}
+              {reveal && right && <span className="absolute top-2 right-2 rounded-full bg-[#2f6b45] px-3 py-0.5 text-lg text-white">{t("✓ Right")}</span>}
               {reveal && <span className="tabular-nums" aria-label={t("{n} votes", { n: votes })}>{votes}</span>}
             </div>
           </li>

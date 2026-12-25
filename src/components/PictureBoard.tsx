@@ -17,17 +17,18 @@ export function PictureBoard({ src, spot, pins = [], picked, onPick, className }
   const picture = (
     <>
       <img src={src} alt="" draggable={false} className={`block rounded-2xl ${className}`} />
+      {pins.map((p) => <span key={p.id} className="pointer-events-none absolute -translate-1/2 animate-pop" style={{ left: `${p.x}%`, top: `${p.y}%` }}>{p.mark}</span>)}
+      {picked && (
+        <span className={`pointer-events-none absolute grid -translate-1/2 place-items-center rounded-full border-bark bg-amber ${spot ? "size-4 border-3" : "size-9 border-4"}`} style={{ left: `${picked.x}%`, top: `${picked.y}%` }}>
+          {!spot && <span className="size-1.5 rounded-full bg-bark" />}
+        </span>
+      )}
+      {/* On top, or a small one hides behind who tapped it. */}
       {spot && (
         <span
           className="pointer-events-none absolute aspect-square -translate-1/2 rounded-full border-4 border-yes bg-good/30 print:bg-transparent shadow-[0_0_0_2px_#0e2327]"
           style={{ left: `${spot.x}%`, top: `${spot.y}%`, width: `${spot.r * 2}%` }}
         />
-      )}
-      {pins.map((p) => <span key={p.id} className="pointer-events-none absolute -translate-1/2 animate-pop" style={{ left: `${p.x}%`, top: `${p.y}%` }}>{p.mark}</span>)}
-      {picked && (
-        <span className="pointer-events-none absolute grid size-9 -translate-1/2 place-items-center rounded-full border-4 border-bark bg-amber" style={{ left: `${picked.x}%`, top: `${picked.y}%` }}>
-          <span className="size-1.5 rounded-full bg-bark" />
-        </span>
       )}
     </>
   );

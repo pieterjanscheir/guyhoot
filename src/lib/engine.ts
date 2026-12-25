@@ -837,6 +837,8 @@ function nextAbove(ranked: { player: Player }[], me: Player): { name: string; ga
   return above ? { name: above.name, gap: above.score - me.score } : null;
 }
 
+const rightPlace = (q: Question) => (q.type === "pin" && q.image && q.spot ? { image: q.image, spot: q.spot } : undefined);
+
 export function playerView(game: Game, playerId: string): PlayerView | null {
   const me = game.players[playerId];
   if (!me) return null;
@@ -895,7 +897,8 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
             points: q.off ? 0 : (mine?.points ?? 0),
             answers: correctLabels(q),
             note: q.note,
-            place: q.type === "pin" && game.apart && q.image && q.spot && !q.off ? { image: q.image, spot: q.spot } : undefined,
+            picture: game.apart && q.type !== "pin" ? q.image : undefined,
+            place: game.apart && !q.off ? rightPlace(q) : undefined,
             pictures: q.options.flatMap((o) => (o.image && q.correct.includes(o.id) ? [o.image] : [])),
           }
         : null,
@@ -1055,7 +1058,7 @@ export function remoteView(game: Game): RemoteView {
     phaseEndsAt,
     players: Object.keys(game.players).length,
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
-    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note, off: q.off, scored: isScored({ type: q.type }) },
+    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note, off: q.off, scored: isScored({ type: q.type }), place: rightPlace(q) },
     waitingFor: stragglers(game),
     others: phase === "reveal" && q?.type === "text" && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
     accepted: phase === "reveal" && q && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],

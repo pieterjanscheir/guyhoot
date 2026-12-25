@@ -160,7 +160,7 @@ describe("a new question", () => {
     }
     expect(changeType(q, "boolean").options.map((o) => o.text)).toEqual(["True", "False"]);
     expect(changeType(q, "order")).toMatchObject({ image: "i", clip: "c", slow: true, double: true });
-    expect(changeType(q, "pin")).toMatchObject({ image: "i", slow: undefined });
+    expect(changeType(q, "pin")).toMatchObject({ image: "i", slow: true });
   });
 });
 
@@ -214,7 +214,7 @@ it("starts a new library in the language of the reader", () => {
 
 it("loses nothing on a walk along several types", () => {
   const start: Question = { ...newQuestion("order"), prompt: "p", image: "i", slow: true, double: true, options: ["a", "b"].map((id) => ({ id, text: id })) };
-  for (const way of [["boolean", "choice"], ["text", "poll"], ["poll"], ["pin"], ["slide", "poll", "boolean", "choice"]] as const) {
+  for (const way of [["boolean", "choice"], ["text", "poll"], ["poll"], ["pin"], ["pin", "slide"], ["slide", "poll", "boolean", "choice"]] as const) {
     const seen: Partial<Record<QuestionType, Question>> = {};
     let q = start;
     for (const type of [...way, "order"] as const) {
@@ -222,12 +222,12 @@ it("loses nothing on a walk along several types", () => {
       q = switchType(q, type, seen[type]);
     }
     expect(q.options, way.join()).toEqual(start.options);
+    expect(q.slow).toBe(true);
     if (way.length === 1) expect(q).toEqual(start);
   }
   // What was changed on the way counts.
   const plain = { ...switchType(start, "choice"), double: false };
   expect(switchType(plain, "order", start).double).toBe(false);
-  expect(switchType({ ...switchType(start, "pin"), image: "other" }, "order", start).slow).toBeUndefined();
 });
 
 it("knows every quiz of its own backup again", () => {
