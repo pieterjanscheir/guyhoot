@@ -496,3 +496,16 @@ test("a mixed round out of the other quizzes", async ({ room }) => {
   await dialog.getByLabel("Search questions").fill("no such question");
   await expect(dialog.getByRole("button", { name: /at random/ })).toBeDisabled();
 });
+
+test("a quiz as text, to change elsewhere and paste back", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Words", "How deep?\n~ 12 m\n! 30 double\n\n# Break\n> Get a drink");
+  // The same in every browser, also one that keeps its clipboard shut.
+  await h.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => void Object.assign(window, { copied: text }) } }));
+  await h.goto("/library");
+  await h.getByRole("button", { name: "More: Words" }).click();
+  await h.getByRole("button", { name: "Copy as text" }).click();
+  await expect(h.getByText("Copied, without pictures and sounds.")).toBeVisible();
+  expect(await h.evaluate(() => (window as unknown as { copied: string }).copied)).toBe("How deep?\n~ 12 m\n! 30 double\n\n# Break\n> Get a drink");
+  await accessible(h, "a quiz copied as text");
+});

@@ -10,10 +10,13 @@ import { ShareQuiz } from "@/components/ShareQuiz";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes, useSharedIds } from "@/lib/backend";
+import { copyText } from "@/lib/copy";
 import { download } from "@/lib/download";
 import { asking, normalise, quizProblems } from "@/lib/engine";
 import { readyMadeFor } from "@/lib/ready-made";
+import { asText } from "@/lib/quiz-text";
 import { duplicateQuiz, newQuiz, notYetIn, parseQuizFile } from "@/lib/quiz";
+import type { Quiz } from "@/lib/types";
 
 export default function Library() {
   const t = useT();
@@ -113,6 +116,7 @@ export default function Library() {
                   {ready && <Link className="btn btn-quiet" href={`/print/${quiz.id}`}>{t("Print")}</Link>}
                   <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz, `${quiz.title} ${t("(copy)")}`)))}>{t("Copy")}</button>
                   <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>{t("Export")}</button>
+                  <CopyAsText quiz={quiz} />
                   <ConfirmButton className="btn-quiet" disabled={busy} confirm={t("Really delete?")} onConfirm={() => run(() => deleteQuiz(quiz.id))}>{t("Delete")}</ConfirmButton>
                 </More>
               </div>
@@ -143,6 +147,24 @@ export default function Library() {
       )}
       <OtherDevice />
     </main>
+  );
+}
+
+/** To let an AI translate it or write more like it, and paste that back in the editor. */
+function CopyAsText({ quiz }: { quiz: Quiz }) {
+  const t = useT();
+  const [said, setSaid] = useState<string | null>(null);
+  const copy = async () => {
+    const { text, left } = asText(quiz.questions);
+    const copied = await copyText(text);
+    if (!copied) download(`${quiz.title || "quiz"}.txt`, text, "text/plain");
+    setSaid([copied ? t("Copied, without pictures and sounds.") : t("Saved as a file, without pictures and sounds."), ...(left > 0 ? [t("Left out: {n}.", { n: left })] : [])].join(" "));
+  };
+  return (
+    <>
+      <button className="btn btn-quiet" title={t("Paste it back with “Paste questions” in the editor, or give it to an AI")} onClick={() => void copy()}>{t("Copy as text")}</button>
+      <p role="status" className={said ? "order-last basis-full" : "sr-only"}>{said}</p>
+    </>
   );
 }
 

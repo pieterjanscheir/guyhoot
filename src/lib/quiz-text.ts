@@ -210,3 +210,36 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
     correct,
   };
 }
+
+const line = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * The other way round: questions as text that `parseQuizText` reads back. Pictures and sounds do not fit
+ * in a text, so a question that cannot do without its picture is left out.
+ */
+export function asText(questions: Question[]): { text: string; left: number } {
+  const blocks = questions.flatMap((q): string[][] => {
+    // A mark in front would make it an answer.
+    const prompt = line(q.prompt).replace(/^([*\-=~>!+]\s+)+/, "");
+    const fact = q.note && line(q.note) ? [`> ${line(q.note)}`] : [];
+    if (q.type === "slide") return prompt ? [[`# ${prompt}`, ...fact]] : [];
+    const answers = answerLines(q);
+    if (!prompt || !answers) return [];
+    return [[prompt, ...answers, ...fact, ...(q.seconds !== 20 || q.double ? [`! ${q.seconds}${q.double ? " double" : ""}`] : [])]];
+  });
+  return { text: blocks.map((lines) => lines.join("\n")).join("\n\n"), left: questions.length - blocks.length };
+}
+
+function answerLines(q: Question): string[] | null {
+  const texts = q.options.map((o) => line(o.text));
+  switch (q.type) {
+    case "slide": case "pin": return null;
+    case "cloud": return ["?"];
+    case "boolean": return [String(q.correct[0] === q.options[0]?.id)];
+    case "text": return q.accepted.map((text) => `= ${line(text)}`);
+    case "estimate": return [`~ ${q.target ?? 0}${q.unit ? ` ${line(q.unit)}` : ""}`];
+    default:
+      if (texts.some((text) => !text)) return null;
+      return q.options.map((o, i) => `${q.type === "order" ? "+" : q.correct.includes(o.id) ? "*" : "-"} ${texts[i]}`);
+  }
+}

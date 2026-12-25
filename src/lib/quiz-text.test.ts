@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
-import { quizProblems } from "./engine";
-import { newQuiz } from "./quiz";
-import { AI_INSTRUCTIONS, EXAMPLE, EXAMPLE_NL, parseQuizText } from "./quiz-text";
+import * as fc from "fast-check";
+import { normalise, quizProblems } from "./engine";
+import { newQuestion, newQuiz, TIME_CHOICES } from "./quiz";
+import { AI_INSTRUCTIONS, asText, EXAMPLE, EXAMPLE_NL, parseQuizText } from "./quiz-text";
+import { readyMadeFor } from "./ready-made";
+import type { Question } from "./types";
 
 const one = (text: string) => parseQuizText(text).questions[0]!;
 
@@ -92,4 +95,51 @@ test("things to put in order, and word clouds", () => {
   expect(questions[0]).toMatchObject({ seconds: 45, double: true });
   expect(questions[0]!.options.map((o) => o.text)).toEqual(["One", "Two", "Three"]);
   expect(problems).toHaveLength(3);
+});
+
+/** What a question asks, without the ids. */
+const gist = ({ id: _, options, correct, image: _i, clip: _c, slow: _s, ...q }: Question) => ({ ...q, note: q.note || undefined, options: options.map((o) => [o.text, correct.includes(o.id)]) });
+
+test("every ready-made quiz survives being text for a while", () => {
+  for (const quiz of [...readyMadeFor("nl"), ...readyMadeFor("en")]) {
+    const { text, left } = asText(quiz.questions);
+    const back = parseQuizText(text);
+    expect([left, back.problems, back.notes], quiz.title).toEqual([0, [], []]);
+    expect(back.questions.map(gist), quiz.title).toEqual(quiz.questions.map(gist));
+  }
+});
+
+test("so does what people type themselves", () => {
+  const words = fc.stringMatching(/^[a-zé0-9*?#!+=~>.-][a-z ,?!'.-]{0,30}[a-z?]$/);
+  const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
+  fc.assert(fc.property(
+    words, fc.uniqueArray(words, { minLength: 3, maxLength: 6, selector: (w) => normalise(w) || w }), words, fc.constantFrom(...TIME_CHOICES), fc.integer({ min: -99999, max: 99999 }),
+    (prompt, texts, note, seconds, n) => {
+      const options = texts.map((text, i) => ({ id: `${i}`, text: tidy(text) }));
+      const shared = { prompt: `Is it ${tidy(prompt)}`, note: tidy(note), seconds };
+      const questions: Question[] = [
+        { ...newQuestion("choice"), ...shared, options, correct: ["1", "2"], double: true },
+        { ...newQuestion("poll"), ...shared, options },
+        { ...newQuestion("order"), ...shared, options },
+        { ...newQuestion("estimate"), ...shared, target: n / 100, unit: "km" },
+        { ...newQuestion("cloud"), ...shared },
+        { ...newQuestion("text"), ...shared, accepted: options.map((o) => o.text) },
+      ];
+      const back = parseQuizText(asText(questions).text);
+      expect(back.problems).toEqual([]);
+      expect(back.questions.map(gist)).toEqual(questions.map(gist));
+    },
+  ));
+});
+
+test("a question that is nothing without its picture stays behind", () => {
+  const options = [{ id: "a", text: "", image: "x" }, { id: "b", text: "Yes" }];
+  const { text, left } = asText([
+    { ...newQuestion("pin"), prompt: "Where?" },
+    { ...newQuestion("choice"), prompt: "Which?", options, correct: ["b"] },
+    { ...newQuestion("choice"), prompt: "" },
+    { ...newQuestion("slide"), prompt: "" },
+    { ...newQuestion("cloud"), prompt: "- One\n word" },
+  ]);
+  expect({ text, left }).toEqual({ text: "One word\n?", left: 4 });
 });

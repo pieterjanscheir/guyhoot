@@ -78,6 +78,8 @@ false
 
 Rows copied from a spreadsheet work too: question, answers, seconds, and the number of the right answer (`2` or `1,3`), the layout of most quiz templates.
 
+*Copy as text*, under *More* in the library, goes the other way: a quiz in this format, to let an AI translate it or write more like it. Pictures and sounds stay behind.
+
 The name of the app is in `src/lib/name.ts`, and nowhere else.
 
 ## Data
