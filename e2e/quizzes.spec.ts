@@ -1,4 +1,4 @@
-import { accessible, expect, start, test, write } from "./room";
+import { accessible, expect, rules, start, test, write } from "./room";
 
 test("writing a quiz and hosting it", async ({ room }) => {
   const h = await room.open();
@@ -336,11 +336,12 @@ test("dragging a question to another place, and playing only some of them", asyn
   await expect(h.getByText("Saved", { exact: true })).toBeVisible();
   const pin = await room.host(h, "Seven");
   await room.join(pin, "Ann");
+  await rules(h);
   // One after another without waiting, as a host in a hurry does.
   await h.evaluate(() => {
     const press = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click();
     press("Add practice otter");
-    const length = document.querySelector("select")!;
+    const length = document.querySelectorAll("select")[1]!;
     length.value = "5";
     length.dispatchEvent(new Event("change", { bubbles: true }));
     press("Speed counts");
@@ -353,7 +354,7 @@ test("dragging a question to another place, and playing only some of them", asyn
   await h.evaluate(() => {
     const press = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click();
     press("Speed does not count");
-    const teams = document.querySelectorAll("select")[1]!;
+    const teams = document.querySelector("select")!;
     teams.value = "2";
     teams.dispatchEvent(new Event("change", { bubbles: true }));
     press("Start");

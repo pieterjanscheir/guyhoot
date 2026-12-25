@@ -1,4 +1,4 @@
-import { accessible, end, expect, start, test, write } from "./room";
+import { accessible, end, expect, rules, start, test, write } from "./room";
 
 const BELGIUM = "Belgium, more or less";
 
@@ -160,19 +160,23 @@ test("teams and shuffle", async ({ room }) => {
   await h.getByLabel("Play in teams").selectOption("3");
   await ann.getByRole("button", { name: /Starfish/ }).click();
   await expect(ann.locator("[aria-pressed=true]", { hasText: "Starfish" })).toBeVisible();
+  await rules(h);
   await h.getByRole("button", { name: "Shuffle" }).click();
   await expect(h.getByText("Shuffled")).toBeVisible();
   await h.getByRole("button", { name: "Speed counts" }).click();
   await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
   await h.getByRole("button", { name: "Normal time" }).click();
   await expect(h.getByRole("button", { name: "Double time" })).toBeVisible();
+  await accessible(h, "the rules in the lobby");
+  await rules(h);
+  // Out of the way, but what was chosen stays in sight.
+  await expect(h.getByText("Shuffled ✓ · Speed does not count · Double time")).toBeVisible();
   // Another round goes by the same rules.
   await start(h);
   await end(h);
   await h.getByRole("button", { name: "Play again" }).click();
   await h.waitForURL((url) => !url.pathname.endsWith(pin));
-  await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
-  await expect(h.getByRole("button", { name: "Double time" })).toBeVisible();
+  await expect(h.getByText("Shuffled ✓ · Speed does not count · Double time")).toBeVisible();
   await expect(h.getByLabel("Play in teams")).toHaveValue("3");
 });
 

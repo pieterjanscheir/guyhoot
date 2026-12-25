@@ -16,14 +16,15 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Points:** 100 shells for a right answer, up to 50 more for speed and up to 50 for a streak. With several right answers, or things to put in order, a part of it earns a part of the 100. In an estimate the closest third scores, and the very closest gets 150.
 - **Big Splash:** once per game, before answering. Right doubles the shells, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
-- **Only a part:** of a long quiz, choose in the lobby how many questions to play. Each round picks others, in the order they had.
+- **Rules:** what not every game needs is behind *Rules* in the lobby; what you chose there stays in sight.
+- **Only a part:** of a long quiz, choose there how many questions to play. Each round picks others, in the order they had.
 - **Brainstorm:** after a word cloud, *Vote on these* turns the words given most into a poll, as the next question. Hide a word first and it is left out.
 - **A wrong question:** press "Does not count" at the answer. Shells, streaks and a used Big Splash go back to what they were; one more press undoes it.
 - **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
-- **Speed:** the lobby can switch the speed bonus off, so a right answer always earns the same, and can give twice the time for every question.
+- **Speed:** *Rules* can switch the speed bonus off, so a right answer always earns the same, and can give twice the time for every question.
 - **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door. 📲 there lets a player with an empty battery carry on elsewhere, shells included.
-- **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.
+- **Shuffle:** under *Rules*, mixes questions and options for that game. Opening polls stay first.
 - **Your otter:** a phone remembers its name and otter for the next time.
 - **Next game:** when the host opens another game the same evening, everyone still on the final screen can join it with one tap, same name and otter.
 - **The whole evening:** after a second game the final screen also adds up everyone's shells, by name.

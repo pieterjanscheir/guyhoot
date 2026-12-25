@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { accessible, end, expect, start, test, write } from "./room";
+import { accessible, end, expect, rules, start, test, write } from "./room";
 
 // Colours are checked on the finished screen, not halfway through a fade.
 test.use({ reducedMotion: "reduce" } as object);
@@ -311,6 +311,7 @@ test("someone at home sees the picture and hears the sound on the phone", async 
   await expect(h.getByRole("button", { name: "Remove picture" })).toBeVisible();
   await h.getByRole("button", { name: "Host this quiz" }).click();
   await h.waitForURL(/\/host\/\d{6}/);
+  await rules(h);
   await h.getByRole("button", { name: "Pictures and sound only here" }).click();
   await expect(h.getByRole("button", { name: "Pictures and sound on phones too" })).toBeVisible();
   const ann = await room.join(h.url().split("/").pop()!, "Ann");
@@ -434,6 +435,7 @@ test("a full screen at the answer fits a small projector, and phones and the rem
   await h.getByLabel("Import a quiz file").setInputFiles({ name: "q.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(quiz)) });
   await expect(h.getByRole("heading", { name: "Full" })).toBeVisible();
   const pin = await room.host(h, "Full");
+  await rules(h);
   await h.getByRole("button", { name: "Pictures and sound only here" }).click();
   const p = await room.join(pin, "Ann");
   await h.getByRole("button", { name: "Remote control" }).click();

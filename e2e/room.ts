@@ -73,6 +73,9 @@ export async function write(h: Page, title: string, questions: string) {
 
 export const start = (h: Page) => h.getByRole("button", { name: "Start", exact: true }).click();
 
+/** The choices in the lobby that not every game needs. */
+export const rules = (h: Page) => h.getByRole("button", { name: "Rules" }).click();
+
 export async function end(h: Page) {
   await h.getByRole("button", { name: "End game" }).click();
   await h.getByRole("button", { name: "End it now?" }).click();

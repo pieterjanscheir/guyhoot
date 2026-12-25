@@ -182,6 +182,7 @@ export const dutch = {
   "Pictures and sound on phones too": "Beeld en geluid ook op telefoons",
   "For people who do not see the big screen": "Voor wie het grote scherm niet ziet",
   "Normal time": "Gewone tijd",
+  "Rules": "Spelregels",
   "Double time": "Dubbele tijd",
   "Twice as long for every question, for children or grandparents": "Dubbel zo lang voor elke vraag, voor kinderen of grootouders",
   "Speed counts": "Snelheid telt",
