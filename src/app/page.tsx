@@ -24,14 +24,14 @@ export default function Home() {
         <Logo />
         <Link prefetch={false} href="/library" className="btn">{t("Your quizzes")}</Link>
       </header>
-      <div className="grid flex-1 items-center gap-10 py-10 md:grid-cols-[1.2fr_1fr]">
+      <div className="grid flex-1 items-center gap-8 py-6 md:gap-10 md:py-10 md:grid-cols-[1.2fr_1fr]">
         <div>
-          <h1 className="text-5xl leading-[1.02] font-extrabold tracking-tight sm:text-7xl">{t("Who knows?")}<br /><span className="text-gold">{t("Otter knows.")}</span></h1>
+          <h1 className="text-4xl leading-[1.02] font-extrabold tracking-tight sm:text-7xl">{t("Who knows?")}<br /><span className="text-gold">{t("Otter knows.")}</span></h1>
           <p className="mt-5 max-w-md text-lg text-mist">{t("A live quiz on the big screen, with every phone in the room as an answer button.")}</p>
           <img src={otter.src} width={410} height={360} alt="" className="mt-6 h-auto w-full max-w-64 sm:max-w-88" />
         </div>
         <form
-          className="card space-y-4 p-7"
+          className="card space-y-4 p-7 max-md:order-first"
           onSubmit={(e) => { e.preventDefault(); if (pin.length === 6) router.push(`/play/${pin}`); }}
         >
           <label htmlFor="pin" className="block text-xl font-bold">{t("Got a PIN?")}</label>

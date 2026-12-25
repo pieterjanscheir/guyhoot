@@ -151,6 +151,9 @@ test("joining from the front page, and a PIN that does not exist", async ({ room
   const p = await room.phone();
   await p.goto("/");
   const join = p.getByRole("button", { name: "Join the game" });
+  // In view at once, also on a small phone.
+  await p.setViewportSize({ width: 360, height: 560 });
+  await expect(join).toBeInViewport({ ratio: 1 });
   await expect(join).toBeDisabled();
   await p.getByLabel("Got a PIN?").fill(`${pin.slice(0, 3)} ${pin.slice(3)}`);
   await join.click();
