@@ -109,6 +109,20 @@ test("rounds prepared in advance", async ({ room }) => {
   await expect(ann.getByText("You’re in, Ann")).toBeVisible();
 });
 
+test("starting another game while one still runs", async ({ room }) => {
+  const h = await room.open();
+  await room.host(h, BELGIUM);
+  const ann = await room.join(h.url().split("/").pop()!, "Ann");
+  await start(h);
+  const second = await room.host(h, "Winter night quiz");
+  await expect(h.getByText("is still going, with 1 otter")).toBeVisible();
+  await accessible(h, "a lobby while another game runs");
+  await h.getByRole("button", { name: "Stop it and bring everyone here" }).click();
+  await expect(h.getByText("is still going")).toHaveCount(0);
+  await ann.getByRole("button", { name: "Join the next game" }).click();
+  await ann.waitForURL(`**/play/${second}`);
+});
+
 test("names that are taken, leaving, and closing the door", async ({ room }) => {
   const h = await room.open();
   const pin = await room.host(h, BELGIUM);

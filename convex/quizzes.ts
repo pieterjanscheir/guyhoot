@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { sampleQuizzes } from "../src/lib/samples";
+import { startQuizzes } from "../src/lib/ready-made";
 import { CHANGED_ELSEWHERE } from "../src/lib/quiz";
 import type { Quiz } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
@@ -51,12 +51,12 @@ export const get = query({
 });
 
 export const seed = mutation({
-  args: { owner: v.string() },
-  handler: async (ctx, { owner }) => {
+  args: { owner: v.string(), language: v.optional(v.union(v.literal("en"), v.literal("nl"))) },
+  handler: async (ctx, { owner, language = "en" }) => {
     if (owner.length < 32) throw new ConvexError("Invalid owner.");
     if (await findOwner(ctx, owner)) return;
     await ctx.db.insert("owners", { key: owner });
-    for (const quiz of sampleQuizzes) await ctx.db.insert("quizzes", { owner, ...quiz });
+    for (const quiz of startQuizzes(language)) await ctx.db.insert("quizzes", { owner, ...quiz });
   },
 });
 

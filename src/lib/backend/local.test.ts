@@ -22,7 +22,7 @@ const step = (pin: string) => local.advanceGame(pin, game(pin));
 beforeEach(() => {
   vi.stubGlobal("localStorage", new FakeStorage());
   vi.stubGlobal("sessionStorage", new FakeStorage());
-  vi.stubGlobal("navigator", {});
+  vi.stubGlobal("navigator", { languages: ["en"],});
 });
 
 describe("a game in this browser", () => {

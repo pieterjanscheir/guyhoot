@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { quizProblems } from "./engine";
-import { changeType, duplicateQuestion, duplicateQuiz, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, notYetIn, parseQuizFile, revengeQuiz, withAccepted } from "./quiz";
-import { readyMadeQuizzes } from "./ready-made";
+import { changeType, duplicateQuestion, duplicateQuiz, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, notYetIn, parseQuizFile, revengeQuiz, switchType, withAccepted } from "./quiz";
+import { readyMadeQuizzes, startQuizzes } from "./ready-made";
 import type { Question, QuestionType } from "./types";
 
 const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate"];
@@ -184,4 +184,30 @@ it("sees the same quiz when only the order of its right answers or fields differ
   const turned = Object.fromEntries(Object.entries({ ...q, correct: ["a", "c"] }).reverse()) as Question;
   expect(notYetIn([quiz], [{ ...quiz, questions: [turned] }])).toEqual([]);
   expect(notYetIn([quiz], [{ ...quiz, questions: [{ ...q, correct: ["a", "b"] }] }])).toHaveLength(1);
+});
+
+it("brings back what was filled in when someone only looked at another type", () => {
+  const abc = ["a", "b", "c"].map((id) => ({ id, text: id }));
+  const choice: Question = { ...newQuestion("choice"), prompt: "p", options: abc, correct: ["b", "c"], image: "i" };
+  const typed = switchType(choice, "text");
+  expect(typed).toMatchObject({ type: "text", options: [], correct: [] });
+  // What both types have, such as the question itself, stays as it is now.
+  const back = switchType({ ...typed, prompt: "new" }, "choice", choice);
+  expect(back).toEqual({ ...choice, prompt: "new" });
+  expect(switchType(back, "text", { ...typed, accepted: ["x"] }).accepted).toEqual(["x"]);
+  expect(switchType(typed, "choice").options.map((o) => o.text)).toEqual(["", "", "", ""]);
+  expect(switchType(choice, "choice", typed)).toBe(choice);
+  // A poll shares its options, so one that went there is gone here too.
+  const poll = { ...switchType(choice, "poll"), options: abc.slice(0, 2) };
+  expect(switchType(poll, "choice", choice)).toMatchObject({ options: abc.slice(0, 2), correct: ["b"] });
+  expect(switchType(typed, "estimate", { ...newQuestion("estimate"), target: 5, unit: "km" })).toMatchObject({ target: 5, unit: "km" });
+  const pin = { ...newQuestion("pin"), image: "i", spot: { x: 1, y: 2, r: 10, ratio: 1 } };
+  expect(switchType(choice, "pin", pin).spot).toEqual(pin.spot);
+  expect(switchType({ ...choice, image: "other" }, "pin", pin).spot).toBeUndefined();
+});
+
+it("starts a new library in the language of the reader", () => {
+  expect(startQuizzes("nl").map((q) => q.title)).toEqual(["Ken jij je otters?", "Oudejaarsquiz", "België, min of meer"]);
+  expect(startQuizzes("en")).toHaveLength(3);
+  for (const quiz of [...startQuizzes("nl"), ...startQuizzes("en")]) expect(quizProblems(quiz), quiz.title).toEqual([]);
 });

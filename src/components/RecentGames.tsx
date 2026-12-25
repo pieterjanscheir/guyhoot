@@ -1,25 +1,33 @@
 "use client";
 import { T, useLanguage, useT, type Translate } from "@/lib/i18n";
 import Link from "next/link";
-import { useRecentGames } from "@/lib/backend";
+import { endGame, useRecentGames } from "@/lib/backend";
 import { TOKENS } from "./Token";
+import { ErrorText, useAction } from "./ui";
 import type { GameSummary } from "@/lib/types";
 
 /** Nobody returns to a game that was abandoned yesterday. */
 const STILL_GOING_MS = 6 * 60 * 60 * 1000;
 
-/** A way back for a host who closed the game tab. */
-export function RunningGame() {
+/**
+ * A way back for a host who closed the game tab. In the lobby of a next game
+ * (`lobby` is its PIN) also a way to end the one that still runs: without its
+ * host everyone in there would wait for nothing.
+ */
+export function RunningGame({ lobby }: { lobby?: string }) {
   const t = useT();
-  const open = useRecentGames()?.filter((g) => g.phase !== "finished" && Date.now() - g.createdAt < STILL_GOING_MS) ?? [];
-  const game = open.find((g) => g.phase !== "lobby") ?? open[0];
+  const { run, error, busy } = useAction();
+  const open = useRecentGames()?.filter((g) => g.phase !== "finished" && g.pin !== lobby && Date.now() - g.createdAt < STILL_GOING_MS) ?? [];
+  const game = open.find((g) => g.phase !== "lobby") ?? (lobby ? undefined : open[0]);
   if (!game) return null;
   return (
     <section className="card mt-8 flex flex-wrap items-center gap-4 border-2 border-gold" aria-label={t("Running game")}>
       <p className="mr-auto text-lg break-words">
         <T text="{title} is still going, with {otters}." title={<strong>{game.title}</strong>} otters={otters(game, t)} />
       </p>
-      <Link className="btn btn-main" href={`/host/${game.pin}`}>{t("Back to the game")}</Link>
+      <Link className={`btn ${lobby ? "" : "btn-main"}`} href={`/host/${game.pin}`}>{t("Back to the game")}</Link>
+      {lobby && <button className="btn" disabled={busy} onClick={() => run(() => endGame(game.pin))}>{t("Stop it and bring everyone here")}</button>}
+      <ErrorText>{error}</ErrorText>
     </section>
   );
 }

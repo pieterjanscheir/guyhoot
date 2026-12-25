@@ -1,5 +1,5 @@
 "use client";
-import { useMessage, useT } from "@/lib/i18n";
+import { answerText, useLanguage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnswerForm } from "@/components/player/AnswerForm";
@@ -62,7 +62,7 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
 /** `share` when the score may go on the list of a shared quiz. */
 function Done({ game, share, all, onAgain }: { game: Game; share?: string; all: Question[]; onAgain: (questions: Question[]) => void }) {
   const t = useT();
-  const message = useMessage();
+  const language = useLanguage();
   const scored = game.quiz.questions.filter(isScored);
   const missed = scored.filter((q) => !game.answers[q.id]?.me?.correct);
   return (
@@ -75,7 +75,7 @@ function Done({ game, share, all, onAgain }: { game: Game; share?: string; all: 
           {missed.map((q) => (
             <li key={q.id}>
               <p className="font-semibold break-words">{q.prompt}</p>
-              <p className="text-mist break-words">{(q.type === "boolean" ? correctLabels(q).map(message) : correctLabels(q)).join(q.type === "order" ? " → " : ", ")}</p>
+              <p className="text-mist break-words">{correctLabels(q).map((text) => answerText(language, q.type, text)).join(q.type === "order" ? " → " : ", ")}</p>
             </li>
           ))}
         </ul>

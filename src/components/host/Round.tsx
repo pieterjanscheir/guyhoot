@@ -1,5 +1,5 @@
 "use client";
-import { useLanguage, useMessage, useT, type Text } from "@/lib/i18n";
+import { useAnswerText, useLanguage, useMessage, useT, type Text } from "@/lib/i18n";
 import { Accepted } from "@/components/Accepted";
 import { BubbleTimer } from "@/components/BubbleTimer";
 import { ClipPlayer } from "@/components/ClipPlayer";
@@ -62,7 +62,7 @@ export function Round({ game }: { game: Game }) {
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
         {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
         <div className="min-w-0 flex-1 space-y-4">
-          <h1 className="text-3xl font-extrabold break-words sm:text-5xl">{q.prompt}</h1>
+          <h1 className={`font-extrabold break-words ${q.prompt.length > 120 ? "text-2xl sm:text-3xl" : "text-3xl sm:text-5xl"}`}>{q.prompt}</h1>
           {q.clip && <ClipPlayer key={q.id} src={q.clip} playing={phase === "question"} />}
         </div>
         {phase === "question" && game.phaseEndsAt !== null && (
@@ -96,8 +96,7 @@ export function Round({ game }: { game: Game }) {
 function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
   const t = useT();
   const message = useMessage();
-  // Five or six options still have to fit on a 720p projector without scrolling.
-  const tight = q.options.length > 4;
+  const tight = isTight(q);
   const language = useLanguage();
   const mean = reveal ? average(q, answers) : null;
   if (q.options.some((o) => o.image)) return <PictureOptions q={q} answers={answers} reveal={reveal} />;
@@ -127,6 +126,9 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
     </div>
   );
 }
+
+/** Many options, or long ones, still have to fit on a 720p projector without scrolling. */
+const isTight = (q: Question) => q.options.length > 4 || q.options.some((o) => o.text.length > 60);
 
 /** Side by side, and all of them on one screen. */
 function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
@@ -158,7 +160,7 @@ function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]
 function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers: Answer[]; reveal: boolean }) {
   const t = useT();
   const shown = shownOptions(q, pin);
-  const tight = q.options.length > 4;
+  const tight = isTight(q);
   return (
     <div>
       <ol className={tight ? "space-y-2" : "space-y-3"}>
@@ -240,6 +242,7 @@ function Pins({ q, game, reveal }: { q: Question; game: Game; reveal: boolean })
 /** Every otter lands on a number line; the post marks the true value. */
 function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boolean }) {
   const t = useT();
+  const say = useAnswerText("estimate");
   if (!reveal) return <p className="text-center text-3xl text-mist">{q.unit ? t("Type your best guess in {unit}", { unit: q.unit }) : t("Type your best guess")}</p>;
   const target = q.target ?? 0;
   const guesses = Object.entries(game.answers[q.id] ?? {})
@@ -253,7 +256,7 @@ function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boole
   const shown = guesses.slice(0, 8);
   return (
     <div>
-      <p className="mx-auto w-fit animate-pop rounded-3xl bg-good px-10 py-4 text-4xl font-extrabold text-bark sm:text-5xl">{amount(target, q.unit)}</p>
+      <p className="mx-auto w-fit animate-pop rounded-3xl bg-good px-10 py-4 text-4xl font-extrabold text-bark sm:text-5xl">{say(amount(target, q.unit))}</p>
       <div className="relative mt-3 h-56" aria-hidden>
         <span className="absolute left-1/2 h-44 w-1 -translate-x-1/2 bg-yes" />
         <span className="absolute inset-x-0 top-44 h-3 rounded-full bg-wave" />
@@ -265,7 +268,7 @@ function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boole
       </div>
       <ol className="flex flex-wrap justify-center gap-2 text-xl">
         {shown.map(({ player, answer, value }) => (
-          <li key={player!.id} className={`rounded-full px-4 py-1.5 ${answer.correct ? "bg-good font-bold text-bark" : "bg-moss"}`}>{player!.name}: {amount(value)}</li>
+          <li key={player!.id} className={`rounded-full px-4 py-1.5 ${answer.correct ? "bg-good font-bold text-bark" : "bg-moss"}`}>{player!.name}: {say(amount(value))}</li>
         ))}
       </ol>
       {guesses.length > shown.length && <p className="mt-2 text-center text-mist">{t("and {n} more", { n: guesses.length - shown.length })}</p>}

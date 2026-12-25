@@ -1,6 +1,6 @@
 /** Reads the big screen aloud with the voices of the device itself: nothing is sent to us or paid for. */
 import { correctLabels, currentQuestion, optionName, shownOptions } from "./engine";
-import { translate, translateMessage, type Language } from "./i18n";
+import { answerText, translate, type Language } from "./i18n";
 import type { Game, Quiz } from "./types";
 
 /** Small words that nearly every sentence has, and that the other language does not. */
@@ -24,7 +24,7 @@ export function spoken(game: Game, language: Language): string[] {
   // The voice would talk through the music.
   if (q.clip && (q.type === "slide" || game.phase === "question")) return [];
   if (q.type === "slide") return game.phase === "reveal" ? [q.prompt, q.note ?? ""].filter(Boolean) : [];
-  const inWords = (text: string) => (q.type === "boolean" ? translateMessage(language, text) : text.replace(/^🖼️ (\d)$/, (_, n: string) => translate(language, "Picture {n}", { n })));
+  const inWords = (text: string) => answerText(language, q.type, text).replace(/^🖼️ (\d)$/, (_, n: string) => translate(language, "Picture {n}", { n }));
   if (game.phase === "ready") return [q.prompt];
   if (game.phase === "question") return shownOptions(q, game.pin).map((o) => inWords(optionName(q, o)));
   if (game.phase !== "reveal") return [];

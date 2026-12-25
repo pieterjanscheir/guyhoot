@@ -10,6 +10,7 @@ import type { Score } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { newId } from "../ids";
 import type { Evening, Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
+import { currentLanguage } from "../i18n";
 import { client } from "./client";
 
 /** Anything that is not a rule telling the user no. */
@@ -137,7 +138,7 @@ export function useQuizzes(): Quiz[] | undefined {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const seed = () =>
-      void mutate(api.quizzes.seed, { owner }).catch(() => {
+      void mutate(api.quizzes.seed, { owner, language: currentLanguage() }).catch(() => {
         if (!stopped) timer = setTimeout(seed, 5000);
       });
     seed();
@@ -234,7 +235,7 @@ export const useSharedQuiz = (share: string): Quiz | null | undefined => useQuer
 
 /** Adds a quiz for someone who may never have opened their library. */
 export async function adoptQuiz(quiz: Quiz): Promise<void> {
-  await mutate(api.quizzes.seed, { owner: ownerKey() });
+  await mutate(api.quizzes.seed, { owner: ownerKey(), language: currentLanguage() });
   await saveQuiz(quiz);
 }
 

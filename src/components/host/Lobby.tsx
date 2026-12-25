@@ -1,9 +1,10 @@
 "use client";
 import { T, useT } from "@/lib/i18n";
 import { Otter } from "@/components/Otter";
+import { RunningGame } from "@/components/RecentGames";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { removePlayer, setApart, setCalm, setLocked, setTeams, shuffleGame } from "@/lib/backend";
+import { libraryLink, removePlayer, setApart, setCalm, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
 import { TEAM_CHOICES } from "@/lib/engine";
 import { JoinCode } from "./Room";
@@ -16,11 +17,13 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
   const remove = (id: string) => void run(() => removePlayer(game.pin, id));
   return (
     <main className="flex flex-1 flex-col gap-8 py-6">
+      <RunningGame lobby={game.pin} />
       <section className="flex flex-wrap items-center justify-center gap-x-12 gap-y-6 rounded-3xl bg-paper p-6 text-bark sm:p-8">
         <div className="text-center sm:text-left">
           <p className="text-xl"><T text="Go to {site} and enter" site={<strong>{location.host}</strong>} /></p>
           <p className="text-7xl font-extrabold tracking-wider tabular-nums sm:text-8xl">{game.pin.slice(0, 3)} {game.pin.slice(3)}</p>
           <p className="mt-1 text-lg">{game.quiz.emoji} {game.quiz.title}</p>
+          {!libraryLink() && <p className="mt-1">{t("Without a server only this browser can join.")}</p>}
         </div>
         <JoinCode pin={game.pin} size={168} />
       </section>

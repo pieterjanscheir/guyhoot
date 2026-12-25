@@ -5,13 +5,13 @@ import { PictureBoard } from "@/components/PictureBoard";
 import { Notice } from "@/components/ui";
 import { useQuiz } from "@/lib/backend";
 import { correctLabels, isMultiple, optionName, quizProblems, shownOptions } from "@/lib/engine";
-import { useMessage, useT } from "@/lib/i18n";
+import { answerText, useLanguage, useMessage, useT } from "@/lib/i18n";
 import type { Question } from "@/lib/types";
 
 /** The quiz on paper: a sheet to fill in, then the answers on a page of their own. */
 export default function PrintPage() {
   const t = useT();
-  const message = useMessage();
+  const language = useLanguage();
   const { id } = useParams<{ id: string }>();
   const quiz = useQuiz(id);
   if (quiz === undefined) return null;
@@ -50,7 +50,7 @@ export default function PrintPage() {
               <li key={q.id} className="break-inside-avoid break-words">
                 {numbers.get(q.id)}. {q.type === "pin"
                   ? <PictureBoard src={q.image!} spot={q.spot} className="max-h-48" />
-                  : <strong>{(q.type === "boolean" ? correctLabels(q).map(message) : correctLabels(q)).join(q.type === "order" ? " → " : ", ")}</strong>}
+                  : <strong>{correctLabels(q).map((text) => answerText(language, q.type, text)).join(q.type === "order" ? " → " : ", ")}</strong>}
                 {q.note && <span> {q.note}</span>}
               </li>
             ))}

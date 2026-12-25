@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BorrowQuestions } from "@/components/BorrowQuestions";
 import { PasteQuestions } from "@/components/PasteQuestions";
 import { QuestionEditor } from "@/components/QuestionEditor";
+import { RunningGame } from "@/components/RecentGames";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
@@ -140,12 +141,14 @@ function Editor({ initial }: { initial: Quiz }) {
       <header className="flex flex-wrap items-center gap-3">
         <Logo href="/library" />
         <span className="mr-auto text-sm text-mist" aria-live="polite">{saved ? t("Saved") : t("Saving…")}</span>
+        {problems.length > 0 && <a href="#to-do" className="py-2 underline underline-offset-4">{t("{n} to do", { n: problems.length })}</a>}
         <button
           className="btn btn-main" disabled={problems.length > 0 || busy}
           onClick={() => run(async () => { await picture.current; await flush(); router.push(`/host/${await createGame(quiz.id)}`); })}
         >{t("Host this quiz")}</button>
       </header>
       <ErrorText>{error}</ErrorText>
+      <RunningGame />
 
       <section className="mt-6 grid gap-3 sm:grid-cols-[5rem_1fr_1fr]" aria-label={t("Quiz details")}>
         <input className="field text-center text-2xl" aria-label={t("Quiz emoji")} maxLength={8} value={quiz.emoji} onChange={(e) => change({ ...quiz, emoji: e.target.value })} />
@@ -216,7 +219,7 @@ function Editor({ initial }: { initial: Quiz }) {
             <p className="card py-14 text-center text-mist">{t("Add a question to get going.")}</p>
           )}
           {problems.length > 0 && (
-            <div className="mt-4 text-mist">
+            <div id="to-do" className="mt-4 text-mist">
               <p className="font-semibold text-ink">{t("Before you can host")}</p>
               <ul className="mt-1 list-disc pl-5">
                 {problems.map((p, i) => (

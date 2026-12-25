@@ -153,10 +153,11 @@ function Host({ game }: { game: Game }) {
         <span className="mx-auto truncate text-mist">
           {phase !== "lobby" && phase !== "finished" && <><T text="Question {n} of {total}, PIN {pin}" n={index + 1} total={game.quiz.questions.length} pin={<Room game={game} />} /></>}
         </span>
+        {/* First, so nothing slides under a finger when it goes. */}
+        {phase === "question" && <MoreTime pin={pin} index={index} />}
         {phase !== "finished" && (
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>
         )}
-        {phase === "question" && <MoreTime pin={pin} index={index} />}
         {phase !== "finished" && !muted && <Icon name={music ? t("Music on") : t("Music off")} on={music} onClick={toggleMusic}>🎵</Icon>}
         {phase !== "finished" && !muted && canSpeak() && <Icon name={reader ? t("Reading aloud") : t("Not reading aloud")} on={reader} onClick={() => { toggleReader(); if (!reader) announce(game, language); }}>🗣️</Icon>}
         {phase !== "finished" && <RemoteControl game={game} />}

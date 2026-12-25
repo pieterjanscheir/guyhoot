@@ -8,7 +8,7 @@ import { nextStep } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
 import { Accepted } from "@/components/Accepted";
 import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, useRemoteGame } from "@/lib/backend";
-import { useMessage, useT } from "@/lib/i18n";
+import { answerText, useLanguage, useMessage, useT } from "@/lib/i18n";
 import { remoteKey } from "@/lib/seat";
 import type { RemoteView } from "@/lib/types";
 import { useWakeLock } from "@/lib/wake-lock";
@@ -43,7 +43,7 @@ export default function RemotePage() {
 
 function Remote({ view }: { view: RemoteView }) {
   const t = useT();
-  const message = useMessage();
+  const language = useLanguage();
   const router = useRouter();
   const { run, error, busy } = useAction();
   const { pin, phase, index, total, question, nextPin } = view;
@@ -72,7 +72,7 @@ function Remote({ view }: { view: RemoteView }) {
         <section className="card">
           <h1 className="text-2xl font-bold break-words">{question.prompt || t("Empty question")}</h1>
           {question.answers.length > 0 && (
-            <p className="mt-3 text-xl font-bold break-words text-gold">{(question.type === "boolean" ? question.answers.map(message) : question.answers).join(question.type === "order" ? " → " : ", ")}</p>
+            <p className="mt-3 text-xl font-bold break-words text-gold">{question.answers.map((text) => answerText(language, question.type, text)).join(question.type === "order" ? " → " : ", ")}</p>
           )}
           {question.note && <p className="mt-3 break-words">{question.note}</p>}
         </section>

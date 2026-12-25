@@ -101,3 +101,39 @@ test("choosing another language counts everywhere, also after a refresh", async 
   await expect(h.getByRole("heading", { name: "Who knows?" })).toBeVisible();
   await expect(h.locator("html")).toHaveAttribute("lang", "en");
 });
+
+test("numbers the Belgian way, on the big screen and on a phone", async ({ room }) => {
+  const h = await room.open();
+  await h.goto("/library");
+  await expect(h.getByRole("heading", { name: "Oudejaarsquiz" })).toBeVisible();
+  await h.getByRole("button", { name: "Nieuwe quiz" }).click();
+  await h.getByLabel("Titel van de quiz").fill("Getallen");
+  await h.getByLabel("Vraag", { exact: true }).fill("Hoeveel?");
+  await h.getByRole("button", { name: "Schatting" }).click();
+  await h.getByLabel("Juiste waarde").fill("1.500,5");
+  await expect(h.getByText("Gelezen als")).toHaveCount(0);
+  await h.getByLabel("Juiste waarde").fill("1.500");
+  await expect(h.getByText("Gelezen als 1500")).toBeVisible();
+  // Only having a look at another type loses nothing.
+  await h.getByRole("button", { name: "Peiling" }).click();
+  await h.getByRole("button", { name: "Schatting" }).click();
+  await expect(h.getByLabel("Juiste waarde")).toHaveValue("1500");
+  await h.getByRole("button", { name: "Speel deze quiz" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  const p = await room.phone();
+  await p.goto(`/play/${h.url().split("/").pop()}`);
+  await p.getByLabel("Je naam").fill("Lotte");
+  await p.getByRole("button", { name: "Ga zitten" }).click();
+  await h.getByRole("button", { name: "Start", exact: true }).click();
+  await p.getByLabel("Je schatting").fill("veel");
+  await expect(p.getByText("Dat is geen getal")).toBeVisible();
+  await expect(p.getByRole("button", { name: "Versturen" })).toBeDisabled();
+  await p.getByLabel("Je schatting").fill("1499,5");
+  await p.getByRole("button", { name: "Onder nul" }).click();
+  await expect(p.getByLabel("Je schatting")).toHaveValue("-1499,5");
+  await p.getByRole("button", { name: "Onder nul" }).click();
+  await accessible(p, "a number on a phone");
+  await p.getByRole("button", { name: "Versturen" }).click();
+  await expect(h.getByText("Lotte: 1499,5")).toBeVisible();
+  await expect(p.getByText("Dichtbij genoeg")).toBeVisible();
+});

@@ -37,6 +37,26 @@ export const isBlank = (q: Question): boolean =>
   !q.spot &&
   ![q.prompt, q.note ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
 
+/**
+ * Like `changeType`, and back to a type brings back what was filled in for it.
+ * `before` is the question as it last was with that type.
+ */
+export function switchType(q: Question, type: QuestionType, before?: Question): Question {
+  const next = changeType(q, type);
+  if (next === q || !before) return next;
+  // Options that came along from another type may have changed since.
+  const options = LISTS.has(q.type) && LISTS.has(type) ? next.options : before.options;
+  return {
+    ...next,
+    options,
+    correct: before.correct.filter((id) => options.some((o) => o.id === id)),
+    accepted: before.accepted,
+    target: before.target,
+    unit: before.unit,
+    spot: before.image === q.image ? before.spot : undefined,
+  };
+}
+
 /** Types with options of your own. */
 const LISTS = new Set<QuestionType>(["choice", "poll", "order"]);
 

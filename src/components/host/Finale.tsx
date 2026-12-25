@@ -1,5 +1,5 @@
 "use client";
-import { T, useLanguage, useMessage, useT } from "@/lib/i18n";
+import { useAnswerText, T, useLanguage, useMessage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Otter } from "@/components/Otter";
@@ -172,13 +172,14 @@ function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
     groups.set(key, group);
   }
   const rows = [...groups].sort(([, a], [, b]) => Number(b.correct) - Number(a.correct) || b.names.length - a.names.length);
+  const say = useAnswerText(question.type);
   const right = correctLabels(question);
   return (
     <div className="mt-2 mb-1 space-y-1.5 border-l-4 border-moss pl-3">
-      {right.length > 0 && !rows.some(([, r]) => r.correct) && <p><T text="Nobody had {answer}" answer={<strong>{(question.type === "boolean" ? right.map(message) : right).join(question.type === "order" ? " > " : " / ")}</strong>} /></p>}
+      {right.length > 0 && !rows.some(([, r]) => r.correct) && <p><T text="Nobody had {answer}" answer={<strong>{right.map(say).join(question.type === "order" ? " > " : " / ")}</strong>} /></p>}
       {rows.map(([key, r]) => (
         <p key={key} className="break-words">
-          <strong className={r.correct ? "text-yes" : ""}>{r.text}{r.correct && " ✓"}</strong> <span className="text-mist">{r.names.join(", ")}</span>
+          <strong className={r.correct ? "text-yes" : ""}>{say(r.text)}{r.correct && " ✓"}</strong> <span className="text-mist">{r.names.join(", ")}</span>
         </p>
       ))}
     </div>

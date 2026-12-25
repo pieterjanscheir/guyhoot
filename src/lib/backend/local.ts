@@ -8,7 +8,8 @@ import { CHANGED_ELSEWHERE } from "../quiz";
 import { accepts, type Cheer } from "../cheers";
 import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, type Score, type ScoreEntry } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
-import { sampleQuizzes } from "../samples";
+import { currentLanguage, useLanguage } from "../i18n";
+import { startQuizzes } from "../ready-made";
 import type { Evening, Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
 
 // Then next.config.ts should have put remote.ts here. Better no build than one that forgets every quiz.
@@ -93,16 +94,17 @@ function mutateGame(pin: string, change: (game: Game) => Game): Promise<void> {
 
 /* ---------- quizzes ---------- */
 
-const loadQuizzes = () => read<Quiz[]>(QUIZZES) ?? sampleQuizzes;
+const loadQuizzes = () => read<Quiz[]>(QUIZZES) ?? startQuizzes(currentLanguage());
 
 export function useQuizzes(): Quiz[] | undefined {
   const stored = useStored<Quiz[]>(QUIZZES);
+  const language = useLanguage();
   return useMemo(
     () =>
       stored === undefined
         ? undefined
-        : [...(stored ?? sampleQuizzes)].sort((a, b) => b.updatedAt - a.updatedAt),
-    [stored],
+        : [...(stored ?? startQuizzes(language))].sort((a, b) => b.updatedAt - a.updatedAt),
+    [stored, language],
   );
 }
 

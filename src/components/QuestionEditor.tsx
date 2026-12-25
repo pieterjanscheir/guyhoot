@@ -3,10 +3,12 @@ import { useMessage, useT, type Text } from "@/lib/i18n";
 import { compressImage } from "@/lib/download";
 import { isScored } from "@/lib/engine";
 import { newId } from "@/lib/ids";
-import { changeType, MAX_ACCEPTED, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
+import { switchType, MAX_ACCEPTED, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
 import { MAX_SPOT, MIN_SPOT } from "@/lib/spot";
 import type { Question, QuestionType } from "@/lib/types";
+import { useRef } from "react";
 import { ClipInput } from "./ClipInput";
+import { NumberInput } from "./NumberInput";
 import { PictureBoard } from "./PictureBoard";
 import { Token } from "./Token";
 import { ConfirmButton, ErrorText, useAction } from "./ui";
@@ -38,6 +40,8 @@ export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, t
   // By id: the options may have changed while a picture was being shrunk.
   const setOptionPicture = (id: string, image: string | undefined) =>
     onChange((now) => ({ ...now, options: now.options.map((o) => (o.id === id ? { ...o, image } : o)) }));
+  /** What was filled in for the other types, for who only wanted to look. */
+  const earlier = useRef<Partial<Record<QuestionType, Question>>>({});
   const slide = q.type === "slide";
   const type = TYPES.find((one) => one.value === q.type)!;
 
@@ -54,7 +58,10 @@ export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, t
           <button
             key={one.value} aria-pressed={one.value === q.type}
             className={`btn ${one.value === q.type ? "btn-main" : ""}`}
-            onClick={() => onChange((now) => changeType(now, one.value))}
+            onClick={() => onChange((now) => {
+              earlier.current[now.type] = now;
+              return switchType(now, one.value, earlier.current[one.value]);
+            })}
           >{t(one.label)}</button>
         ))}
       </div>
@@ -100,11 +107,8 @@ export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, t
         <p className="mb-3 text-mist">{t(type.hint)}</p>
         {q.type === "estimate" && (
           <div className="flex gap-2">
-            <input
-              className="field" type="number" step="any" aria-label={t("True value")} placeholder="366" defaultValue={q.target ?? ""}
-              onChange={(e) => set({ target: e.target.value === "" ? undefined : e.target.valueAsNumber })}
-            />
-            <input className="field" aria-label={t("Unit")} placeholder={t("Unit, like km (optional)")} maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
+            <NumberInput label={t("True value")} placeholder="366" initial={q.target} onChange={(target) => set({ target })} />
+            <input className="field min-w-0 flex-1 self-start" aria-label={t("Unit")} placeholder={t("Unit, like km (optional)")} maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
           </div>
         )}
         <div className="space-y-2">

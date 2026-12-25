@@ -2,13 +2,16 @@
 import { bool, choice, cloud, estimate, order, poll, sampleQuizzes, text } from "./samples";
 import type { Quiz } from "./types";
 
-/** Ready to add from the library. New libraries start with the three above. */
 /** The ones written in Dutch. */
 const inDutch = new Set(["ready-otters-nl", "ready-oudejaar", "ready-belgie"]);
 
 /** Those in the language of the reader first. */
 export const readyMadeFor = (language: "en" | "nl"): Quiz[] =>
   readyMadeQuizzes.toSorted((a, b) => Number(inDutch.has(b.id) === (language === "nl")) - Number(inDutch.has(a.id) === (language === "nl")));
+
+/** What a new library starts with. */
+export const startQuizzes = (language: "en" | "nl"): Quiz[] =>
+  language === "nl" ? readyMadeQuizzes.filter((q) => inDutch.has(q.id)) : sampleQuizzes;
 
 export const readyMadeQuizzes: Quiz[] = [
   {

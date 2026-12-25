@@ -240,7 +240,7 @@ it("names everything that is missing in a quiz", () => {
   expect(problems(ask("1", { type: "estimate" }))).toEqual(["Question 1: fill in the true value."]);
   expect(problems(ask("1", { type: "estimate", target: Number.NaN }))).toEqual(["Question 1: fill in the true value."]);
   expect(problems(ask("1", { options: options.slice(0, 1) }))).toEqual(["Question 1: needs at least two options."]);
-  expect(problems(ask("1", { options: [...options, { id: "d", text: " " }] }))).toEqual(["Question 1: fill in every option."]);
+  expect(problems(ask("1", { options: [...options, { id: "d", text: " " }] }))).toEqual(["Question 1: fill in every option, or remove the empty ones."]);
   expect(problems(ask("1", { correct: [] }))).toEqual(["Question 1: mark a right answer."]);
   expect(problems(ask("1", { correct: [], type: "poll" }))).toEqual([]);
   expect(() => e.createGame(quizOf(ask("1", { correct: [] })), "1", 0)).toThrow(/mark a right answer/);

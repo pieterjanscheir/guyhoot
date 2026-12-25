@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useSyncExternalStore } from "react";
 import { dutch, dutchMessages, type Text } from "./dutch";
+import type { QuestionType } from "./types";
 
 export type { Text };
 export type Language = "en" | "nl";
@@ -15,6 +16,9 @@ export function pickLanguage(chosen: string | null, wanted: readonly string[]): 
   return wanted.map((l) => l.slice(0, 2).toLowerCase()).find((l) => l === "en" || l === "nl") as Language | undefined ?? "en";
 }
 
+/** In the browser only. */
+export const currentLanguage = (): Language => pickLanguage(localStorage.getItem(KEY), navigator.languages);
+
 export function useLanguage(): Language {
   return useSyncExternalStore(
     (l) => {
@@ -25,7 +29,7 @@ export function useLanguage(): Language {
         window.removeEventListener("storage", l);
       };
     },
-    () => pickLanguage(localStorage.getItem(KEY), navigator.languages),
+    currentLanguage,
     () => "en",
   );
 }
@@ -68,6 +72,17 @@ export function useT(): Translate {
 export function useMessage(): (message: string) => string {
   const language = useLanguage();
   return (message) => translateMessage(language, message);
+}
+
+/** An answer as the rules write it, in the words of the reader: Juist, 3,5 km. */
+export function answerText(language: Language, type: QuestionType, text: string): string {
+  if (type === "boolean") return translateMessage(language, text);
+  return type === "estimate" && language === "nl" ? text.replace(/^(-?[\d\u202f]+)\.(?=\d)/, "$1,") : text;
+}
+
+export function useAnswerText(type: QuestionType): (text: string) => string {
+  const language = useLanguage();
+  return (text) => answerText(language, type, text);
 }
 
 /** A sentence with something else than plain text in it: `<T text="Game {pin}" pin={<b>1</b>} />`. */

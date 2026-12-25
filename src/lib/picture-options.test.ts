@@ -19,7 +19,7 @@ const played = () => {
 it("needs a text or a picture", () => {
   expect(e.quizProblems(quiz)).toEqual([]);
   const without = { ...flags, options: flags.options.map(({ id, text }) => ({ id, text })) };
-  expect(e.quizProblems({ ...quiz, questions: [without] }).map((p) => p.message)).toEqual(["Question 1: fill in every option."]);
+  expect(e.quizProblems({ ...quiz, questions: [without] }).map((p) => p.message)).toEqual(["Question 1: fill in every option, or remove the empty ones."]);
   expect(isBlank({ ...newQuestion(), options: [{ id: "a", text: "", image }] })).toBe(false);
 });
 
@@ -33,7 +33,7 @@ it("calls a picture without a text by its place", () => {
 
 it("needs a text next to pictures to put in order, as their place is the answer", () => {
   const order = (text: string): Question => ({ ...flags, type: "order", correct: [], options: ["a", "b", "c"].map((id) => ({ id, text: text && text + id, image: image + id })) });
-  expect(e.quizProblems({ ...quiz, questions: [order("")] })[0]!.message).toBe("Question 1: fill in every option.");
+  expect(e.quizProblems({ ...quiz, questions: [order("")] })[0]!.message).toBe("Question 1: fill in every option, or remove the empty ones.");
   expect(e.quizProblems({ ...quiz, questions: [order("x")] })).toEqual([]);
 });
 
