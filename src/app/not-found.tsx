@@ -1,6 +1,9 @@
+"use client";
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { Notice } from "@/components/ui";
 
 export default function NotFound() {
-  return <Notice title="Nobody lives in this tree"><Link className="btn btn-main" href="/">Home</Link></Notice>;
+  const t = useT();
+  return <Notice title={t("Nobody lives in this tree")}><Link className="btn btn-main" href="/">{t("Home")}</Link></Notice>;
 }

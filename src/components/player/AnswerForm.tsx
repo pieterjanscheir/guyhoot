@@ -1,4 +1,5 @@
 "use client";
+import { useMessage, useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useSecondsLeft } from "@/components/MoonTimer";
 import { Token } from "@/components/Token";
@@ -16,9 +17,11 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
   onAnswer: (input: Input) => Promise<unknown>;
   solo?: boolean;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [bigHoot, setBigHoot] = useState(false);
+  const message = useMessage();
   const typed = isTyped(question);
   const order = question.type === "order";
   /** Several taps and then Send, instead of one tap. */
@@ -56,18 +59,18 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
     <form className="flex flex-1 animate-rise flex-col gap-4" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
       <div className="flex items-start gap-3">
         <h1 className="flex-1 text-2xl font-bold break-words">{question.prompt}</h1>
-        {view.phaseEndsAt !== null && <span className={`rounded-full px-3 py-1 text-xl font-extrabold tabular-nums ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={`${seconds} seconds left`}>{seconds}</span>}
+        {view.phaseEndsAt !== null && <span className={`rounded-full px-3 py-1 text-xl font-extrabold tabular-nums ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>{seconds}</span>}
       </div>
-      {question.multiple && <p className="text-mist">Pick every right answer, then send.</p>}
-      {order && <p className="text-mist">Tap them in the right order, first one first. Tap again to take one back.</p>}
+      {question.multiple && <p className="text-mist">{t("Pick every right answer, then send.")}</p>}
+      {order && <p className="text-mist">{t("Tap them in the right order, first one first. Tap again to take one back.")}</p>}
 
       {question.type === "estimate" ? (
         <label className="flex items-center gap-3 text-2xl font-bold">
-          <input className="field text-3xl font-extrabold" type="number" step="any" aria-label="Your estimate" placeholder="Your guess" autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+          <input className="field text-3xl font-extrabold" type="number" step="any" aria-label={t("Your estimate")} placeholder={t("Your guess")} autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
           {question.unit}
         </label>
       ) : typed ? (
-        <input className="field text-2xl font-bold" aria-label="Your answer" placeholder={question.type === "cloud" ? "A word or two" : "Type your answer"} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={question.type === "cloud" ? MAX_WORD : 80} value={text} onChange={(e) => setText(e.target.value)} />
+        <input className="field text-2xl font-bold" aria-label={t("Your answer")} placeholder={question.type === "cloud" ? t("A word or two") : t("Type your answer")} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={question.type === "cloud" ? MAX_WORD : 80} value={text} onChange={(e) => setText(e.target.value)} />
       ) : (
         <div className="flex flex-1 flex-col gap-3">
           {question.options.map((option, i) => {
@@ -79,9 +82,9 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
                 className={`flex min-h-16 max-h-32 flex-1 items-center gap-4 rounded-2xl p-3 text-left text-xl font-bold transition active:scale-[.98] ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
               >
                 <Token index={i} className="size-12" />
-                <span className="min-w-0 break-words">{option.text}</span>
+                <span className="min-w-0 break-words">{question.type === "boolean" ? message(option.text) : option.text}</span>
                 {on && (order
-                  ? <span className="ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-bark text-paper" aria-label={`number ${picked.indexOf(option.id) + 1}`}>{picked.indexOf(option.id) + 1}</span>
+                  ? <span className="ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-bark text-paper" aria-label={t("number {n}", { n: picked.indexOf(option.id) + 1 })}>{picked.indexOf(option.id) + 1}</span>
                   : <span className="ml-auto pr-2" aria-hidden>✓</span>)}
               </button>
             );
@@ -89,7 +92,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
         </div>
       )}
       {(collect || typed) && (
-        <button className="btn btn-main min-h-14 text-xl" disabled={busy || (typed ? !text.trim() : order ? picked.length < question.options.length : picked.length === 0)}>Send</button>
+        <button className="btn btn-main min-h-14 text-xl" disabled={busy || (typed ? !text.trim() : order ? picked.length < question.options.length : picked.length === 0)}>{t("Send")}</button>
       )}
       <ErrorText>{error}</ErrorText>
       {!solo && isScored(question) && view.me.bigHootAvailable && (
@@ -97,8 +100,8 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
           type="button" aria-pressed={bigHoot} onClick={() => { if (!bigHoot) play("hoot"); setBigHoot(!bigHoot); }}
           className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-amber bg-amber/20" : "border-moss"}`}
         >
-          <span className="font-bold">{bigHoot ? "Big Hoot is on" : "Use your Big Hoot"}</span>
-          <span className="block text-sm text-mist">Once per game, before you answer. Right doubles your acorns, wrong costs 50.</span>
+          <span className="font-bold">{bigHoot ? t("Big Hoot is on") : t("Use your Big Hoot")}</span>
+          <span className="block text-sm text-mist">{t("Once per game, before you answer. Right doubles your acorns, wrong costs 50.")}</span>
         </button>
       )}
     </form>

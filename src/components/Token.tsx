@@ -1,5 +1,6 @@
+import { useT, type Text } from "@/lib/i18n";
 /** The six woodland tokens that mark answer options: shape and colour together. */
-export const TOKENS = [
+export const TOKENS: { name: Text; color: string }[] = [
   { name: "Acorn", color: "#e9935a" },
   { name: "Feather", color: "#6cc5bb" },
   { name: "Berry", color: "#ec8fa6" },
@@ -19,13 +20,14 @@ const shapes = [
 ];
 
 export function Token({ index, className = "size-11" }: { index: number; className?: string }) {
+  const t = useT();
   const token = TOKENS[index % TOKENS.length]!;
   return (
     <span
       className={`grid shrink-0 place-items-center rounded-full ${className}`}
       style={{ background: token.color, color: token.color }}
     >
-      <svg viewBox="0 0 32 32" className="size-[68%]" role="img" aria-label={token.name}>
+      <svg viewBox="0 0 32 32" className="size-[68%]" role="img" aria-label={t(token.name)}>
         {shapes[index % shapes.length]}
       </svg>
     </span>

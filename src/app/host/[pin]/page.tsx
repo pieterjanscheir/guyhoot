@@ -1,4 +1,5 @@
 "use client";
+import { T, useT, type Text } from "@/lib/i18n";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,15 +20,16 @@ import { Connection } from "@/components/Connection";
 import type { Game } from "@/lib/types";
 
 export default function HostPage() {
+  const t = useT();
   const { pin } = useParams<{ pin: string }>();
   const game = useHostGame(pin);
   if (game === undefined) return null;
   if (game === null)
-    return <Notice title="This game is gone"><Link className="btn btn-main" href="/library">Back to your quizzes</Link></Notice>;
+    return <Notice title={t("This game is gone")}><Link className="btn btn-main" href="/library">{t("Back to your quizzes")}</Link></Notice>;
   return <Host game={game} />;
 }
 
-const NEXT: Record<Game["phase"], string | null> = {
+const NEXT: Record<Game["phase"], Text | null> = {
   lobby: null,
   ready: "Skip ahead",
   question: "Close question",
@@ -42,10 +44,11 @@ function Countdown({ endsAt }: { endsAt: number }) {
 
 /** Has its own guard, so it never swallows the click that moves the game on. */
 function MoreTime({ pin, index }: { pin: string; index: number }) {
+  const t = useT();
   const { run, error, busy } = useAction();
   return (
     <>
-      <button className="btn btn-quiet" title="Give everyone 10 seconds more" disabled={busy} onClick={() => run(() => extendQuestion(pin, index))}>+10 seconds</button>
+      <button className="btn btn-quiet" title={t("Give everyone 10 seconds more")} disabled={busy} onClick={() => run(() => extendQuestion(pin, index))}>{t("+10 seconds")}</button>
       <ErrorText>{error}</ErrorText>
     </>
   );
@@ -58,6 +61,7 @@ function letGo(e: MouseEvent) {
 
 /** Hidden where the browser cannot do it, such as on an iPhone. */
 function FullScreen() {
+  const t = useT();
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
     const look = () => setOn(document.fullscreenEnabled ? document.fullscreenElement !== null : null);
@@ -67,10 +71,11 @@ function FullScreen() {
   }, []);
   if (on === null) return null;
   const toggle = () => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
-  return <button className="btn btn-quiet" aria-pressed={on} onClick={toggle}>Full screen</button>;
+  return <button className="btn btn-quiet" aria-pressed={on} onClick={toggle}>{t("Full screen")}</button>;
 }
 
 function Host({ game }: { game: Game }) {
+  const t = useT();
   const { pin, phase, index, phaseEndsAt } = game;
   const slide = game.quiz.questions[index]?.type === "slide";
   const { run, error, busy } = useAction();
@@ -143,19 +148,19 @@ function Host({ game }: { game: Game }) {
       <header className="flex flex-wrap items-center gap-2">
         <Logo />
         <span className="mx-auto truncate text-mist">
-          {phase !== "lobby" && phase !== "finished" && <>Question {index + 1} of {game.quiz.questions.length}, PIN <strong className="tracking-wider text-paper">{pin}</strong></>}
+          {phase !== "lobby" && phase !== "finished" && <><T text="Question {n} of {total}, PIN {pin}" n={index + 1} total={game.quiz.questions.length} pin={<strong className="tracking-wider text-paper">{pin}</strong>} /></>}
         </span>
         {phase !== "finished" && (
-          <button className="btn btn-quiet" aria-pressed={!!game.auto} title="Moves on by itself, so the host can play along" onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? "Autopilot on" : "Autopilot off"}</button>
+          <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>
         )}
         {phase === "question" && <MoreTime pin={pin} index={index} />}
-        {phase !== "finished" && !muted && <button className="btn btn-quiet" aria-pressed={music} onClick={toggleMusic}>{music ? "Music on" : "Music off"}</button>}
+        {phase !== "finished" && !muted && <button className="btn btn-quiet" aria-pressed={music} onClick={toggleMusic}>{music ? t("Music on") : t("Music off")}</button>}
         <FullScreen />
-        <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? "Sound off" : "Sound on"}</button>
+        <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? t("Sound off") : t("Sound on")}</button>
         {phase !== "finished" && phase !== "lobby" && (
-          <ConfirmButton className="btn-quiet" confirm="End it now?" onConfirm={() => run(() => endGame(pin))}>End game</ConfirmButton>
+          <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => run(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}
-        {label && <button className="btn btn-main" onClick={next} disabled={busy}>{label}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
+        {label && <button className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>
       <ErrorText>{error}</ErrorText>
       {phase === "lobby" && <Lobby game={game} onStart={next} busy={busy} />}

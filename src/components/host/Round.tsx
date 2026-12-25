@@ -1,11 +1,12 @@
 "use client";
+import { useMessage, useT, type Text } from "@/lib/i18n";
 import { MoonTimer } from "@/components/MoonTimer";
 import { Token, TOKENS } from "@/components/Token";
 import { Owl } from "@/components/Owl";
 import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
 import type { Answer, Game, Question } from "@/lib/types";
 
-const INTRO: Partial<Record<Question["type"], string>> = {
+const INTRO: Partial<Record<Question["type"], Text>> = {
   text: "Get ready to type",
   estimate: "The closest guess wins",
   poll: "Just a poll, vote as you like",
@@ -14,6 +15,7 @@ const INTRO: Partial<Record<Question["type"], string>> = {
 };
 
 export function Round({ game }: { game: Game }) {
+  const t = useT();
   const q = currentQuestion(game)!;
   const answers = Object.values(game.answers[q.id] ?? {});
   const total = Object.keys(game.players).length;
@@ -34,9 +36,9 @@ export function Round({ game }: { game: Game }) {
     return (
       <main className="grid flex-1 place-items-center py-8 text-center">
         <div className="animate-rise">
-          {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">Double acorns</p>}
+          {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">{t("Double acorns")}</p>}
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
-          <p className="mt-6 text-2xl text-mist">{INTRO[q.type] ?? (isMultiple(q) ? "More than one answer is right" : "One answer is right")}</p>
+          <p className="mt-6 text-2xl text-mist">{t(INTRO[q.type] ?? (isMultiple(q) ? "More than one answer is right" : "One answer is right"))}</p>
         </div>
       </main>
     );
@@ -48,7 +50,7 @@ export function Round({ game }: { game: Game }) {
         {phase === "question" && game.phaseEndsAt !== null && (
           <div className="shrink-0 text-center">
             <MoonTimer startedAt={game.phaseStartedAt} endsAt={game.phaseEndsAt} className="mx-auto size-24 sm:size-32" />
-            <p className="mt-2 font-semibold">{answers.length} of {total} in</p>
+            <p className="mt-2 font-semibold">{t("{n} of {total} in", { n: answers.length, total })}</p>
           </div>
         )}
       </div>
@@ -64,12 +66,14 @@ export function Round({ game }: { game: Game }) {
           ? <TypedAnswers q={q} answers={answers} reveal={phase === "reveal"} />
           : <Options q={q} answers={answers} reveal={phase === "reveal"} />}
       </div>
-      {phase === "reveal" && q.note && <p className="animate-rise rounded-2xl bg-pine px-6 py-4 text-xl"><strong className="text-amber">Did you know?</strong> {q.note}</p>}
+      {phase === "reveal" && q.note && <p className="animate-rise rounded-2xl bg-pine px-6 py-4 text-xl"><strong className="text-amber">{t("Did you know?")}</strong> {q.note}</p>}
     </main>
   );
 }
 
 function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
+  const t = useT();
+  const message = useMessage();
   // Five or six options still have to fit on a 720p projector without scrolling.
   const tight = q.options.length > 4;
   return (
@@ -85,9 +89,9 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
             )}
             <div className={`relative flex items-center gap-4 px-4 font-bold ${tight ? "min-h-14 py-1 text-xl sm:text-2xl" : "min-h-18 py-2 text-2xl sm:text-3xl"} ${faded ? "opacity-60" : ""}`}>
               <Token index={i} className={tight ? "size-10" : "size-13"} />
-              <span className="min-w-0 flex-1 break-words">{option.text}</span>
-              {reveal && right && <span className="rounded-full bg-[#2f6b45] px-4 py-1 text-lg text-white">✓ Right</span>}
-              {reveal && <span className="tabular-nums" aria-label={`${votes} votes`}>{votes}</span>}
+              <span className="min-w-0 flex-1 break-words">{q.type === "boolean" ? message(option.text) : option.text}</span>
+              {reveal && right && <span className="rounded-full bg-[#2f6b45] px-4 py-1 text-lg text-white">{t("✓ Right")}</span>}
+              {reveal && <span className="tabular-nums" aria-label={t("{n} votes", { n: votes })}>{votes}</span>}
             </div>
           </li>
         );
@@ -98,6 +102,7 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
 
 /** Mixed while everyone thinks; then the right order, each with its place. */
 function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers: Answer[]; reveal: boolean }) {
+  const t = useT();
   const shown = shownOptions(q, pin);
   const tight = q.options.length > 4;
   return (
@@ -111,22 +116,23 @@ function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers:
           </li>
         ))}
       </ol>
-      {reveal && <p className="mt-4 text-center text-2xl">{answers.filter((a) => a.correct).length} got it</p>}
+      {reveal && <p className="mt-4 text-center text-2xl">{t("{n} got it", { n: answers.filter((a) => a.correct).length })}</p>}
     </div>
   );
 }
 
 /** Bigger means more people typed it. Nothing shows before the end, so nobody copies. */
 function Cloud({ answers, reveal }: { answers: Answer[]; reveal: boolean }) {
-  if (!reveal) return <p className="text-center text-3xl text-mist">Type a word on your phone</p>;
+  const t = useT();
+  if (!reveal) return <p className="text-center text-3xl text-mist">{t("Type a word on your phone")}</p>;
   const words = grouped(answers).slice(0, 40);
-  if (words.length === 0) return <p className="text-center text-3xl text-mist">Nobody found a word</p>;
+  if (words.length === 0) return <p className="text-center text-3xl text-mist">{t("Nobody found a word")}</p>;
   const most = words[0]!.count;
   return (
-    <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label="Everyone's words">
+    <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label={t("Everyone's words")}>
       {words.map((w, i) => (
         <li key={w.text} className="max-w-full animate-pop font-extrabold break-words" style={{ fontSize: `${1.4 + 2.6 * (w.count / most)}rem`, color: TOKENS[i % TOKENS.length]!.color, animationDelay: `${i * 40}ms` }}>
-          {w.text}{w.count > 1 && <span className="sr-only">, {w.count} times</span>}
+          {w.text}{w.count > 1 && <span className="sr-only">, {t("{n} times", { n: w.count })}</span>}
         </li>
       ))}
     </ul>
@@ -146,14 +152,15 @@ function grouped(answers: Answer[]): { text: string; count: number }[] {
 }
 
 function TypedAnswers({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
-  if (!reveal) return <p className="text-center text-3xl text-mist">Type your answer on your phone</p>;
+  const t = useT();
+  if (!reveal) return <p className="text-center text-3xl text-mist">{t("Type your answer on your phone")}</p>;
   const others = grouped(answers.filter((a) => !a.correct)).slice(0, 8);
   return (
     <div className="text-center">
       <p className="inline-block animate-pop rounded-3xl bg-good px-10 py-5 text-4xl font-extrabold text-bark sm:text-5xl">{q.accepted[0]}</p>
-      <p className="mt-4 text-2xl">{answers.filter((a) => a.correct).length} got it</p>
+      <p className="mt-4 text-2xl">{t("{n} got it", { n: answers.filter((a) => a.correct).length })}</p>
       {others.length > 0 && (
-        <ul className="mt-6 flex flex-wrap justify-center gap-2 text-xl" aria-label="Other answers">
+        <ul className="mt-6 flex flex-wrap justify-center gap-2 text-xl" aria-label={t("Other answers")}>
           {others.map((o) => <li key={o.text} className="max-w-full rounded-full bg-moss px-4 py-1.5 break-words">{o.text}{o.count > 1 && ` ×${o.count}`}</li>)}
         </ul>
       )}
@@ -163,7 +170,8 @@ function TypedAnswers({ q, answers, reveal }: { q: Question; answers: Answer[]; 
 
 /** Every owl lands on a number line; the lantern marks the true value. */
 function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boolean }) {
-  if (!reveal) return <p className="text-center text-3xl text-mist">Type your best guess{q.unit ? ` in ${q.unit}` : ""}</p>;
+  const t = useT();
+  if (!reveal) return <p className="text-center text-3xl text-mist">{q.unit ? t("Type your best guess in {unit}", { unit: q.unit }) : t("Type your best guess")}</p>;
   const target = q.target ?? 0;
   const guesses = Object.entries(game.answers[q.id] ?? {})
     .map(([id, a]) => ({ player: game.players[id], answer: a, value: Number(a.text), off: Math.abs(Number(a.text) - target) }))
@@ -191,7 +199,7 @@ function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boole
           <li key={player!.id} className={`rounded-full px-4 py-1.5 ${answer.correct ? "bg-good font-bold text-bark" : "bg-moss"}`}>{player!.name}: {amount(value)}</li>
         ))}
       </ol>
-      {guesses.length > shown.length && <p className="mt-2 text-center text-mist">and {guesses.length - shown.length} more</p>}
+      {guesses.length > shown.length && <p className="mt-2 text-center text-mist">{t("and {n} more", { n: guesses.length - shown.length })}</p>}
     </div>
   );
 }

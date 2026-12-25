@@ -1,12 +1,23 @@
-const FIRST = ["Sleepy", "Brave", "Sly", "Quiet", "Jolly", "Mossy", "Clever", "Snowy", "Swift", "Misty", "Lucky", "Fuzzy"];
-const LAST = ["Acorn", "Badger", "Fox", "Hedgehog", "Moth", "Otter", "Pinecone", "Squirrel", "Toadstool", "Wren", "Hare", "Newt"];
+import type { Language } from "./i18n";
+
+const NAMES: Record<Language, { first: string[]; last: string[] }> = {
+  en: {
+    first: ["Sleepy", "Brave", "Sly", "Quiet", "Jolly", "Mossy", "Clever", "Snowy", "Swift", "Misty", "Lucky", "Fuzzy"],
+    last: ["Acorn", "Badger", "Fox", "Hedgehog", "Moth", "Otter", "Pinecone", "Squirrel", "Toadstool", "Wren", "Hare", "Newt"],
+  },
+  // Only animals with "de", so every adjective ends in -e.
+  nl: {
+    first: ["Slaperige", "Dappere", "Sluwe", "Stille", "Vrolijke", "Koude", "Slimme", "Wilde", "Snelle", "Mistige", "Stoere", "Pluizige"],
+    last: ["Das", "Vos", "Egel", "Mot", "Otter", "Uil", "Mees", "Specht", "Haas", "Kikker", "Kever", "Mus"],
+  },
+};
 
 const pick = (list: string[], random: () => number) => list[Math.floor(random() * list.length)]!;
 
 /** A friendly name for whoever has no inspiration, never the same twice in a row. */
-export function randomName(now = "", random = Math.random): string {
+export function randomName(now = "", language: Language = "en", random = Math.random): string {
   let name: string;
-  do name = `${pick(FIRST, random)} ${pick(LAST, random)}`;
+  do name = `${pick(NAMES[language].first, random)} ${pick(NAMES[language].last, random)}`;
   while (name === now);
   return name;
 }

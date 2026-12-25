@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -15,6 +16,7 @@ import { readyMadeQuizzes } from "@/lib/samples";
 import { duplicateQuiz, newQuiz, parseQuizFile } from "@/lib/quiz";
 
 export default function Library() {
+  const t = useT();
   const quizzes = useQuizzes();
   const shared = useSharedIds();
   const router = useRouter();
@@ -37,15 +39,15 @@ export default function Library() {
     <main className="mx-auto max-w-5xl px-5 py-6">
       <Scene />
       <NewVersion />
-      <header className="flex items-center justify-between"><Logo /><Link href="/" className="btn btn-quiet">Join a game</Link></header>
+      <header className="flex items-center justify-between"><Logo /><Link href="/" className="btn btn-quiet">{t("Join a game")}</Link></header>
       <OfferedLibrary />
       <RunningGame />
       <div className="mt-10 mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-4xl font-extrabold tracking-tight">Your quizzes</h1>
-        <button className="btn" disabled={busy || !quizzes} onClick={() => file.current?.click()}>Import</button>
-        <button className="btn btn-main" onClick={create} disabled={busy || !quizzes}>New quiz</button>
+        <h1 className="mr-auto text-4xl font-extrabold tracking-tight">{t("Your quizzes")}</h1>
+        <button className="btn" disabled={busy || !quizzes} onClick={() => file.current?.click()}>{t("Import")}</button>
+        <button className="btn btn-main" onClick={create} disabled={busy || !quizzes}>{t("New quiz")}</button>
         <input
-          ref={file} type="file" accept="application/json,.json" hidden aria-label="Import a quiz file"
+          ref={file} type="file" accept="application/json,.json" hidden aria-label={t("Import a quiz file")}
           onChange={(e) => {
             const picked = e.target.files?.[0];
             e.target.value = "";
@@ -56,14 +58,14 @@ export default function Library() {
       <ErrorText>{error}</ErrorText>
       {quizzes?.length === 0 && (
         <div className="card py-14 text-center">
-          <p className="text-xl font-bold">No quizzes yet</p>
-          <p className="mt-1 text-mist">Start with one question. You can add the rest later.</p>
+          <p className="text-xl font-bold">{t("No quizzes yet")}</p>
+          <p className="mt-1 text-mist">{t("Start with one question. You can add the rest later.")}</p>
         </div>
       )}
       {quizzes && (quizzes.length > 6 || search) && (
-        <input className="field mb-4" type="search" aria-label="Search your quizzes" placeholder="Search your quizzes" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="field mb-4" type="search" aria-label={t("Search your quizzes")} placeholder={t("Search your quizzes")} value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
-      {quizzes && quizzes.length > 0 && found?.length === 0 && <p className="text-mist" role="status">No quiz with “{search}”.</p>}
+      {quizzes && quizzes.length > 0 && found?.length === 0 && <p className="text-mist" role="status">{t("No quiz with “{search}”.", { search })}</p>}
       <ul className="grid gap-4 md:grid-cols-2">
         {found?.map((quiz) => {
           const ready = quizProblems(quiz).length === 0;
@@ -72,10 +74,10 @@ export default function Library() {
               <div className="flex gap-4">
                 <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-moss text-3xl" aria-hidden>{quiz.emoji}</span>
                 <div className="min-w-0">
-                  <h2 className="text-xl font-bold break-words">{quiz.title || "Untitled quiz"}</h2>
+                  <h2 className="text-xl font-bold break-words">{quiz.title || t("Untitled quiz")}</h2>
                   <p className="text-mist">
-                    {quiz.questions.length} {quiz.questions.length === 1 ? "question" : "questions"}
-                    {!ready && <span className="text-amber">, not finished yet</span>}
+                    {t(quiz.questions.length === 1 ? "{n} question" : "{n} questions", { n: quiz.questions.length })}
+                    {!ready && <span className="text-amber">{t(", not finished yet")}</span>}
                   </p>
                   {quiz.description && <p className="mt-1 break-words">{quiz.description}</p>}
                 </div>
@@ -84,13 +86,13 @@ export default function Library() {
                 <button
                   className="btn btn-main" disabled={!ready || busy}
                   onClick={() => run(async () => router.push(`/host/${await createGame(quiz.id)}`))}
-                >Host</button>
-                <Link className="btn" href={`/edit/${quiz.id}`}>Edit</Link>
-                {ready && <Link className="btn btn-quiet" href={`/practice/${quiz.id}`}>Practise</Link>}
-                <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz)))}>Copy</button>
+                >{t("Host")}</button>
+                <Link className="btn" href={`/edit/${quiz.id}`}>{t("Edit")}</Link>
+                {ready && <Link className="btn btn-quiet" href={`/practice/${quiz.id}`}>{t("Practise")}</Link>}
+                <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz)))}>{t("Copy")}</button>
                 {(ready || shared.includes(quiz.id)) && <ShareQuiz quiz={quiz} shared={shared.includes(quiz.id)} />}
-                <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>Export</button>
-                <ConfirmButton className="btn-quiet" disabled={busy} confirm="Really delete?" onConfirm={() => run(() => deleteQuiz(quiz.id))}>Delete</ConfirmButton>
+                <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>{t("Export")}</button>
+                <ConfirmButton className="btn-quiet" disabled={busy} confirm={t("Really delete?")} onConfirm={() => run(() => deleteQuiz(quiz.id))}>{t("Delete")}</ConfirmButton>
               </div>
             </li>
           );
@@ -98,13 +100,13 @@ export default function Library() {
       </ul>
       {missing.length > 0 && (
         <section className="mt-10">
-          <h2 className="mb-3 text-2xl font-bold">Ready-made quizzes</h2>
+          <h2 className="mb-3 text-2xl font-bold">{t("Ready-made quizzes")}</h2>
           <ul className="space-y-2">
             {missing.map((quiz) => (
               <li key={quiz.id} className="flex items-center gap-4 rounded-xl bg-pine px-4 py-3">
                 <span className="text-2xl" aria-hidden>{quiz.emoji}</span>
-                <span className="min-w-0 flex-1"><span className="block font-bold">{quiz.title}</span><span className="text-mist">{quiz.questions.length} questions. {quiz.description}</span></span>
-                <button className="btn shrink-0" aria-label={`Add ${quiz.title}`} disabled={busy} onClick={() => run(() => saveQuiz(quiz, quiz.updatedAt))}>Add</button>
+                <span className="min-w-0 flex-1"><span className="block font-bold">{quiz.title}</span><span className="text-mist">{t("{n} questions", { n: quiz.questions.length })}. {quiz.description}</span></span>
+                <button className="btn shrink-0" aria-label={t("Add {title}", { title: quiz.title })} disabled={busy} onClick={() => run(() => saveQuiz(quiz, quiz.updatedAt))}>{t("Add")}</button>
               </li>
             ))}
           </ul>

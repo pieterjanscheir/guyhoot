@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import { useEffect, useId, useState } from "react";
 import { serverNow } from "@/lib/backend";
 
@@ -19,12 +20,13 @@ export function MoonTimer({ startedAt, endsAt, className = "size-28" }: {
   endsAt: number;
   className?: string;
 }) {
+  const t = useT();
   const id = useId();
   const seconds = useSecondsLeft(endsAt);
   const gone = Math.min(1, Math.max(0, (serverNow() - startedAt) / (endsAt - startedAt)));
   const urgent = seconds <= 5;
   return (
-    <div className={`relative ${className}`} role="timer" aria-label={`${seconds} seconds left`}>
+    <div className={`relative ${className}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>
       <svg viewBox="0 0 100 100" className="size-full">
         <defs><clipPath id={id}><circle cx="50" cy="50" r="46" /></clipPath></defs>
         <circle cx="50" cy="50" r="46" fill={urgent ? "#ff9b85" : "#ffe3ad"} />

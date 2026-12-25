@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import type { Quiz } from "@/lib/types";
 
 /** Where a shared link leads: take a copy, or try it first. */
 export default function SharedQuiz() {
+  const t = useT();
   const { share } = useParams<{ share: string }>();
   const quiz = useSharedQuiz(share);
   const router = useRouter();
@@ -21,7 +23,7 @@ export default function SharedQuiz() {
   if (practising) return <Practice quiz={practising} />;
   if (quiz === undefined) return null;
   if (quiz === null)
-    return <Notice title="This quiz is not shared any more"><Link className="btn btn-main" href="/">To the front page</Link></Notice>;
+    return <Notice title={t("This quiz is not shared any more")}><Link className="btn btn-main" href="/">{t("To the front page")}</Link></Notice>;
   const add = () => run(async () => {
     await adoptQuiz(duplicateQuiz(quiz, quiz.title));
     router.push("/library");
@@ -32,15 +34,15 @@ export default function SharedQuiz() {
       <Logo />
       <main className="card my-auto text-center">
         <p className="text-6xl" aria-hidden>{quiz.emoji}</p>
-        <h1 className="mt-4 text-3xl font-extrabold break-words">{quiz.title || "Untitled quiz"}</h1>
+        <h1 className="mt-4 text-3xl font-extrabold break-words">{quiz.title || t("Untitled quiz")}</h1>
         {quiz.description && <p className="mt-2 text-lg break-words">{quiz.description}</p>}
-        <p className="mt-2 text-mist">{quiz.questions.length} {quiz.questions.length === 1 ? "question" : "questions"}, shared with you</p>
+        <p className="mt-2 text-mist">{t("{questions}, shared with you", { questions: t(quiz.questions.length === 1 ? "{n} question" : "{n} questions", { n: quiz.questions.length }) })}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button className="btn btn-main" disabled={busy} onClick={add}>Add to my quizzes</button>
-          {quizProblems(quiz).length === 0 && <button className="btn" disabled={busy} onClick={() => setPractising(quiz)}>Practise alone</button>}
+          <button className="btn btn-main" disabled={busy} onClick={add}>{t("Add to my quizzes")}</button>
+          {quizProblems(quiz).length === 0 && <button className="btn" disabled={busy} onClick={() => setPractising(quiz)}>{t("Practise alone")}</button>}
         </div>
         <ErrorText>{error}</ErrorText>
-        <p className="mt-4 text-sm text-mist">You get your own copy to host and change.</p>
+        <p className="mt-4 text-sm text-mist">{t("You get your own copy to host and change.")}</p>
       </main>
     </div>
   );

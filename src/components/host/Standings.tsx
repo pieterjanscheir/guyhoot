@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { Owl } from "@/components/Owl";
 import { Token } from "@/components/Token";
@@ -13,6 +14,7 @@ const SHOWN_WITH_TEAMS = 4;
 const ROW = 68;
 
 export function Standings({ game }: { game: Game }) {
+  const t = useT();
   const q = currentQuestion(game)!;
   const now = ranking(game).slice(0, game.teams ? SHOWN_WITH_TEAMS : SHOWN);
   const before = [...now].sort((a, b) => (a.player.previousRank ?? 999) - (b.player.previousRank ?? 999));
@@ -25,7 +27,7 @@ export function Standings({ game }: { game: Game }) {
   const top = Math.max(1, now[0]?.player.score ?? 1);
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 py-8">
-      <h1 className="mb-6 text-5xl font-extrabold">Pecking order</h1>
+      <h1 className="mb-6 text-5xl font-extrabold">{t("Pecking order")}</h1>
       <Teams game={game} />
       <ol className="relative" style={{ height: now.length * ROW }}>
         {now.map((row, i) => {
@@ -41,8 +43,8 @@ export function Standings({ game }: { game: Game }) {
                 <p className="flex items-baseline gap-3">
                   <span className="truncate text-2xl font-bold">{player.name}</span>
                   {player.team !== undefined && <Token index={player.team} className="size-6 self-center" />}
-                  {settled && climbed > 0 && game.index > 0 && <span className="shrink-0 animate-pop text-good">up {climbed}</span>}
-                  {player.streak >= 3 && <span className="shrink-0 text-mist">{player.streak} in a row</span>}
+                  {settled && climbed > 0 && game.index > 0 && <span className="shrink-0 animate-pop text-good">{t("up {n}", { n: climbed })}</span>}
+                  {player.streak >= 3 && <span className="shrink-0 text-mist">{t("{n} in a row", { n: player.streak })}</span>}
                 </p>
                 <div className="mt-1 h-2.5 rounded-full bg-[#6b4a30] transition-[width] duration-700" style={{ width: `${8 + (player.score / top) * 92}%` }} />
               </div>

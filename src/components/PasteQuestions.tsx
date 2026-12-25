@@ -1,20 +1,27 @@
 "use client";
+import { T, useLanguage, useMessage, useT } from "@/lib/i18n";
 import { useRef, useState } from "react";
 import { copyText } from "@/lib/copy";
-import { AI_INSTRUCTIONS, EXAMPLE, parseQuizText } from "@/lib/quiz-text";
+import { AI_INSTRUCTIONS, EXAMPLE, EXAMPLE_NL, parseQuizText } from "@/lib/quiz-text";
 import type { Question } from "@/lib/types";
+
+const mark = (sign: string) => <strong className="text-paper">{sign}</strong>;
 
 /** Adds many questions at once from plain text. */
 export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (questions: Question[]) => void }) {
+  const t = useT();
+  const language = useLanguage();
+  const message = useMessage();
+  const instructions = language === "nl" ? AI_INSTRUCTIONS.replace("[LANGUAGE]", "Dutch") : AI_INSTRUCTIONS;
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
   const [copied, setCopied] = useState<boolean | null>(null);
   const { questions, problems, notes } = parseQuizText(text);
 
   const messages = [
-    ...(questions.length > room ? [`A quiz holds 100 questions, so there is room for ${room} more.`] : []),
-    ...problems,
-    ...notes,
+    ...(questions.length > room ? [t("A quiz holds 100 questions, so there is room for {n} more.", { n: room })] : []),
+    ...problems.map(message),
+    ...notes.map(message),
   ];
 
   const add = () => {
@@ -25,18 +32,21 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
 
   return (
     <>
-      <button className="btn btn-quiet mt-2 w-full" onClick={() => dialog.current?.showModal()}>Paste questions</button>
+      <button className="btn btn-quiet mt-2 w-full" onClick={() => dialog.current?.showModal()}>{t("Paste questions")}</button>
       <dialog
         ref={dialog} aria-labelledby="paste-title"
         className="m-auto max-h-[92dvh] w-[min(44rem,94vw)] overflow-y-auto rounded-2xl bg-pine p-5 text-paper backdrop:bg-black/60"
       >
-        <h2 id="paste-title" className="text-2xl font-bold">Paste questions</h2>
+        <h2 id="paste-title" className="text-2xl font-bold">{t("Paste questions")}</h2>
         <p className="mt-1 text-mist">
-          One question per block, with an empty line between. <strong className="text-paper">*</strong> right, <strong className="text-paper">-</strong> wrong, <strong className="text-paper">=</strong> typed answer, <strong className="text-paper">~</strong> estimate, <strong className="text-paper">+</strong> in order, <strong className="text-paper">?</strong> word cloud, <strong className="text-paper">&gt;</strong> fact afterwards.
+          <T
+            text="One question per block, with an empty line between. {right} right, {wrong} wrong, {typed} typed answer, {estimate} estimate, {order} in order, {cloud} word cloud, {fact} fact afterwards."
+            right={mark("*")} wrong={mark("-")} typed={mark("=")} estimate={mark("~")} order={mark("+")} cloud={mark("?")} fact={mark(">")}
+          />
         </p>
         <textarea
-          className="field mt-4 h-72 font-mono text-base" aria-label="Questions as text" spellCheck={false}
-          placeholder={EXAMPLE} value={text} onChange={(e) => setText(e.target.value)}
+          className="field mt-4 h-72 font-mono text-base" aria-label={t("Questions as text")} spellCheck={false}
+          placeholder={language === "nl" ? EXAMPLE_NL : EXAMPLE} value={text} onChange={(e) => setText(e.target.value)}
         />
         <div aria-live="polite">
           {messages.length > 0 && (
@@ -47,19 +57,19 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
         </div>
         {copied === false && (
           <label className="mt-4 block">
-            <span className="mb-1 block font-semibold">Copy these instructions by hand</span>
-            <textarea className="field h-32 font-mono text-base" readOnly value={AI_INSTRUCTIONS} onFocus={(e) => e.target.select()} />
+            <span className="mb-1 block font-semibold">{t("Copy these instructions by hand")}</span>
+            <textarea className="field h-32 font-mono text-base" readOnly value={instructions} onFocus={(e) => e.target.select()} />
           </label>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           <button className="btn btn-main" disabled={questions.length === 0 || questions.length > room} onClick={add}>
-            {questions.length === 0 ? "Add questions" : `Add ${questions.length} ${questions.length === 1 ? "question" : "questions"}`}
+            {questions.length === 0 ? t("Add questions") : t("Add {questions}", { questions: t(questions.length === 1 ? "{n} question" : "{n} questions", { n: questions.length }) })}
           </button>
           <button
             className="btn"
-            onClick={async () => setCopied(await copyText(AI_INSTRUCTIONS))}
-          >{copied ? "Copied, paste it into your assistant" : "Copy instructions for an AI"}</button>
-          <button className="btn btn-quiet ml-auto" onClick={() => dialog.current?.close()}>Cancel</button>
+            onClick={async () => setCopied(await copyText(instructions))}
+          >{copied ? t("Copied, paste it into your assistant") : t("Copy instructions for an AI")}</button>
+          <button className="btn btn-quiet ml-auto" onClick={() => dialog.current?.close()}>{t("Cancel")}</button>
         </div>
       </dialog>
     </>

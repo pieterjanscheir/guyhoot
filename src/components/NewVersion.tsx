@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { VERSION } from "@/lib/version";
 
@@ -10,6 +11,7 @@ const PATIENCE_MS = 5 * 60 * 1000;
  * wants to reload with ten seconds on the clock.
  */
 export function NewVersion() {
+  const t = useT();
   const [old, setOld] = useState(false);
   useEffect(() => {
     let looked = Date.now();
@@ -29,8 +31,8 @@ export function NewVersion() {
   if (!old) return null;
   return (
     <p role="status" className="fixed inset-x-4 bottom-4 z-20 mx-auto flex max-w-md items-center justify-between gap-4 rounded-xl bg-amber px-4 py-3 font-bold text-bark">
-      There is a newer version of this page.
-      <button className="btn min-h-10 shrink-0 text-paper" onClick={() => location.reload()}>Reload</button>
+      {t("There is a newer version of this page.")}
+      <button className="btn min-h-10 shrink-0 text-paper" onClick={() => location.reload()}>{t("Reload")}</button>
     </p>
   );
 }

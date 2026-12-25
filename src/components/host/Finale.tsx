@@ -1,4 +1,5 @@
 "use client";
+import { T, useMessage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Owl } from "@/components/Owl";
@@ -12,18 +13,18 @@ import { Teams } from "./Teams";
 import type { Answer, Game, Question } from "@/lib/types";
 
 export function Finale({ game }: { game: Game }) {
+  const t = useT();
   const router = useRouter();
   const { run, error, busy } = useAction();
+  const message = useMessage();
   const ranked = ranking(game);
   const questions = report(game);
   const hard = hardQuestions(game);
   const prizes = awards(game);
   const teams = teamRanking(game);
-  const headline = winningLine(
-    teams.length > 0
-      ? teams.filter((t) => t.rank === 1).map((t) => `Team ${TOKENS[t.team]!.name}`)
-      : ranked.filter((r) => r.rank === 1).map((r) => r.player.name),
-  );
+  const winners = teams.length > 0
+    ? teams.filter((other) => other.rank === 1).map((winner) => t("Team {name}", { name: t(TOKENS[winner.team]!.name) }))
+    : ranked.filter((r) => r.rank === 1).map((r) => r.player.name);
 
   const revenge = () => run(async () => {
     const quiz = revengeQuiz(game.quiz, hard);
@@ -33,12 +34,12 @@ export function Finale({ game }: { game: Game }) {
 
   const save = () => {
     const rows: (string | number)[][] = [
-      ["Rank", "Name", ...(game.teams ? ["Team"] : []), "Acorns", "Right answers", "Best streak", ...questions.map((r) => r.question.prompt)],
+      [t("Rank"), t("Name"), ...(game.teams ? [t("Team")] : []), t("Acorns"), t("Right answers"), t("Best streak"), ...questions.map((r) => r.question.prompt)],
       ...ranked.map(({ player, rank }) => [
-        rank, player.name, ...(game.teams ? [TOKENS[player.team ?? 0]!.name] : []), player.score, player.correctCount, player.bestStreak,
+        rank, player.name, ...(game.teams ? [t(TOKENS[player.team ?? 0]!.name)] : []), player.score, player.correctCount, player.bestStreak,
         ...questions.map(({ question }) => {
           const a = game.answers[question.id]?.[player.id];
-          return a ? given(question, a) : "";
+          return a ? given(question, a, message) : "";
         }),
       ]),
     ];
@@ -48,7 +49,11 @@ export function Finale({ game }: { game: Game }) {
   return (
     <main className="flex-1 py-6">
       <Leaves />
-      <h1 className="text-center text-4xl font-extrabold sm:text-5xl">{headline.who} <span className="text-amber">{headline.does}</span></h1>
+      <h1 className="text-center text-4xl font-extrabold sm:text-5xl">
+        {winners.length === 0
+          ? t("Nobody stayed for the end")
+          : <>{winners.join(" & ")} <span className="text-amber">{winners.length > 1 ? t("share the roost") : t("rules the roost")}</span></>}
+      </h1>
       {teams.length > 0 && (
         <div className="mx-auto mt-8 max-w-4xl">
           <Teams game={game} />
@@ -61,23 +66,23 @@ export function Finale({ game }: { game: Game }) {
           {prizes.map((p) => (
             <li key={p.title} className="card flex items-center gap-3">
               <Owl look={p.player.look} className="size-14 shrink-0" />
-              <div className="min-w-0"><p className="font-bold text-amber">{p.title}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{p.detail}</p></div>
+              <div className="min-w-0"><p className="font-bold text-amber">{message(p.title)}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{message(p.detail)}</p></div>
             </li>
           ))}
         </ul>
       )}
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <button className="btn btn-main" disabled={busy} onClick={() => run(async () => router.push(`/host/${await createGame(game.quiz.id)}`))}>Play again</button>
-        {hard.length > 0 && <button className="btn" disabled={busy} onClick={revenge}>Make a quiz of the {hard.length === 1 ? "hardest question" : `${hard.length} hardest`}</button>}
-        <button className="btn" onClick={save}>Download results</button>
-        <Link className="btn" href="/library">Your quizzes</Link>
+        <button className="btn btn-main" disabled={busy} onClick={() => run(async () => router.push(`/host/${await createGame(game.quiz.id)}`))}>{t("Play again")}</button>
+        {hard.length > 0 && <button className="btn" disabled={busy} onClick={revenge}>{hard.length === 1 ? t("Make a quiz of the hardest question") : t("Make a quiz of the {n} hardest", { n: hard.length })}</button>}
+        <button className="btn" onClick={save}>{t("Download results")}</button>
+        <Link className="btn" href="/library">{t("Your quizzes")}</Link>
       </div>
       <ErrorText>{error}</ErrorText>
 
       <div className="mx-auto mt-10 grid max-w-5xl items-start gap-5 lg:grid-cols-2">
         <section className="card">
-          <h2 className="mb-3 text-2xl font-bold">Everyone</h2>
+          <h2 className="mb-3 text-2xl font-bold">{t("Everyone")}</h2>
           <ol className="space-y-1.5">
             {ranked.map(({ player, rank }) => (
               <li key={player.id} className="flex gap-3 text-lg"><span className="w-7 text-right text-mist tabular-nums">{rank}</span><span className="flex flex-1 items-center gap-2 truncate">{player.name}{player.team !== undefined && <Token index={player.team} className="size-6" />}</span><span className="font-bold tabular-nums">{player.score}</span></li>
@@ -85,7 +90,7 @@ export function Finale({ game }: { game: Game }) {
           </ol>
         </section>
         <section className="card">
-          <h2 className="mb-3 text-2xl font-bold">Question by question</h2>
+          <h2 className="mb-3 text-2xl font-bold">{t("Question by question")}</h2>
           <ol className="space-y-3">
             {questions.map(({ question, present, answered, correct, averageMs }) => (
               <li key={question.id}>
@@ -93,8 +98,8 @@ export function Finale({ game }: { game: Game }) {
                   <summary className="cursor-pointer rounded-lg">
                     <span className="font-semibold break-words">{question.prompt}</span>
                 <span className="block text-mist">
-                  {!isScored(question) ? `${answered} ${question.type === "poll" ? "votes" : "words"}` : `${correct} of ${present} right`}
-                  {averageMs !== null && `, ${(averageMs / 1000).toFixed(1)} s on average`}
+                  {!isScored(question) ? t(question.type === "poll" ? "{n} votes" : "{n} words", { n: answered }) : t("{n} of {total} right", { n: correct, total: present })}
+                  {averageMs !== null && `, ${t("{s} s on average", { s: (averageMs / 1000).toFixed(1) })}`}
                 </span>
                 </summary>
                 <WhoSaidWhat game={game} question={question} />
@@ -109,20 +114,21 @@ export function Finale({ game }: { game: Game }) {
 }
 
 /** What someone answered, in words. */
-function given(q: Question, a: Answer): string {
+function given(q: Question, a: Answer, message: (text: string) => string): string {
   if (isTyped(q)) return a.text;
   // The order they tapped matters only here.
   if (q.type === "order") return a.choices.map((id) => q.options.find((o) => o.id === id)?.text).join(" > ");
-  return q.options.filter((o) => a.choices.includes(o.id)).map((o) => o.text).join(" / ");
+  return q.options.filter((o) => a.choices.includes(o.id)).map((o) => (q.type === "boolean" ? message(o.text) : o.text)).join(" / ");
 }
 
 /** Everyone who gave the same answer together, right answers first. */
 function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
+  const message = useMessage();
   const groups = new Map<string, { text: string; correct: boolean; names: string[] }>();
   for (const [id, a] of Object.entries(game.answers[question.id] ?? {})) {
     const player = game.players[id];
     if (!player) continue;
-    const text = given(question, a);
+    const text = given(question, a, message);
     // Two options may read the same, and "Bat" and "bat" are one answer.
     const key = isTyped(question) ? normalise(text) || text : (question.type === "order" ? a.choices : a.choices.toSorted()).join();
     const group = groups.get(key) ?? { text, correct: a.correct === true, names: [] };
@@ -133,7 +139,7 @@ function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
   const right = correctLabels(question);
   return (
     <div className="mt-2 mb-1 space-y-1.5 border-l-4 border-moss pl-3">
-      {right.length > 0 && !rows.some(([, r]) => r.correct) && <p>Nobody had <strong>{right.join(question.type === "order" ? " > " : " / ")}</strong></p>}
+      {right.length > 0 && !rows.some(([, r]) => r.correct) && <p><T text="Nobody had {answer}" answer={<strong>{(question.type === "boolean" ? right.map(message) : right).join(question.type === "order" ? " > " : " / ")}</strong>} /></p>}
       {rows.map(([key, r]) => (
         <p key={key} className="break-words">
           <strong className={r.correct ? "text-good" : ""}>{r.text}{r.correct && " ✓"}</strong> <span className="text-mist">{r.names.join(", ")}</span>
@@ -143,13 +149,9 @@ function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
   );
 }
 
-function winningLine(winners: string[]): { who: string; does: string } {
-  if (winners.length === 0) return { who: "Nobody stayed for the end", does: "" };
-  return { who: winners.join(" & "), does: winners.length > 1 ? "share the roost" : "rules the roost" };
-}
-
 /** The best three sit on branches of one tree; higher branch, higher rank. */
 function Tree({ ranked }: { ranked: ReturnType<typeof ranking> }) {
+  const t = useT();
   const spots = [
     { side: "left-1/2 -translate-x-1/2", top: 0, size: "size-28 sm:size-32", delay: 1.4 },
     { side: "right-[62%]", top: 130, size: "size-22 sm:size-26", delay: 0.8 },
@@ -170,7 +172,7 @@ function Tree({ ranked }: { ranked: ReturnType<typeof ranking> }) {
             <div className="animate-pop" style={{ animationDelay: `${spot.delay}s` }}>
               <Owl look={player.look} className={`mx-auto ${spot.size}`} />
               <p className="mx-auto mt-3 truncate rounded-full bg-paper px-3 py-1 font-bold text-bark">{rank}. {player.name}</p>
-              <p className="mt-0.5 font-semibold">{player.score} acorns</p>
+              <p className="mt-0.5 font-semibold">{t("{n} acorns", { n: player.score })}</p>
             </div>
           </div>
         );

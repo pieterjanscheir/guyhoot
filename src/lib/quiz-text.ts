@@ -11,7 +11,7 @@ import type { Question } from "./types";
  *   - Antwerp           wrong option (only wrong ones: a poll)
  *   = Bruxelles         accepted typed answer, one per line
  *   ~ 828 m             estimate, with an optional unit
- *   true / false        true or false
+ *   true / false        true or false, also "waar" / "niet waar"
  *   + First             things to put in order, first one first
  *   ?                   word cloud: everyone types a word
  *   > Shown after the answer
@@ -45,6 +45,35 @@ Put these planets in order, closest to the Sun first.
 + Jupiter
 
 This evening in one word?
+?`;
+
+export const EXAMPLE_NL = `Wat is de hoofdstad van België?
+* Brussel
+- Antwerpen
+- Gent
+> Brussel telt 19 gemeenten.
+
+Een uil kan zijn kop helemaal ronddraaien.
+niet waar
+
+Welk dier slaapt ondersteboven?
+= vleermuis
+= een vleermuis
+
+Hoe hoog is het Atomium?
+~ 102 m
+
+Lekkerste op pizza?
+- Champignons
+- Ananas
+- Extra kaas
+
+Zet deze planeten op volgorde, dichtst bij de zon eerst.
++ Venus
++ Mars
++ Jupiter
+
+Deze avond in één woord?
 ?`;
 
 /** Hand this to an AI assistant and paste back what it writes. */
@@ -117,9 +146,9 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
     if (mark && text!.length > limit) return `"${text!.slice(0, 30)}…" is longer than ${limit} characters.`;
     if (line === "?") cloud = true;
     else if (!mark) {
-      if (!/^(true|false)$/i.test(line)) return `cannot read "${line.slice(0, 40)}".`;
+      if (!/^(true|false|(niet )?waar|juist|fout)$/i.test(line)) return `cannot read "${line.slice(0, 40)}".`;
       if (truth !== undefined) return "says true or false twice.";
-      truth = line.toLowerCase() === "true";
+      truth = /^(true|waar|juist)$/i.test(line);
     } else if (mark === "+") ordered.push(text!);
     else if (mark === "=") accepted.push(text!);
     else if (mark === ">") {
@@ -134,7 +163,7 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
       estimate = value;
       if (unsure) remark(`"${text}" is read as ${amount(value.target, value.unit)}.`);
     } else if (mark === "!") {
-      double = /\bdouble\b/i.test(text!);
+      double = /\b(double|dubbel)\b/i.test(text!);
       const wanted = /\d+/.exec(text!)?.[0];
       if (wanted) seconds = TIME_CHOICES.find((t) => t >= Number(wanted)) ?? TIME_CHOICES.at(-1)!;
     } else options.push({ text: text!, right: mark === "*" });

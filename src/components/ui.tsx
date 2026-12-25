@@ -1,4 +1,5 @@
 "use client";
+import { useMessage } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Owl } from "./Owl";
@@ -49,7 +50,8 @@ export function useAction() {
 }
 
 export function ErrorText({ children }: { children: React.ReactNode }) {
-  return children ? <p role="alert" className="font-semibold text-bad">{children}</p> : null;
+  const message = useMessage();
+  return children ? <p role="alert" className="font-semibold text-bad">{typeof children === "string" ? message(children) : children}</p> : null;
 }
 
 /** Button that asks once more before doing something destructive. */

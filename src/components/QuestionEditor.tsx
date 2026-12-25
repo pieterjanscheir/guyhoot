@@ -1,4 +1,5 @@
 "use client";
+import { useMessage, useT, type Text } from "@/lib/i18n";
 import { compressImage } from "@/lib/download";
 import { isScored } from "@/lib/engine";
 import { newId } from "@/lib/ids";
@@ -7,7 +8,7 @@ import type { Question, QuestionType } from "@/lib/types";
 import { Token } from "./Token";
 import { ErrorText, useAction } from "./ui";
 
-const TYPES: { value: QuestionType; label: string; hint: string }[] = [
+const TYPES: { value: QuestionType; label: Text; hint: Text }[] = [
   { value: "choice", label: "Choice", hint: "Mark one or more right answers." },
   { value: "boolean", label: "True or false", hint: "Mark the right one." },
   { value: "text", label: "Typed answer", hint: "Capitals, accents and punctuation are ignored." },
@@ -25,10 +26,12 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
   onPicture: (done: Promise<void>) => void;
   toolbar: React.ReactNode;
 }) {
+  const t = useT();
+  const message = useMessage();
   const { run, error, busy } = useAction();
   const set = (patch: Partial<Question>) => onChange((now) => ({ ...now, ...patch }));
   const slide = q.type === "slide";
-  const type = TYPES.find((t) => t.value === q.type)!;
+  const type = TYPES.find((one) => one.value === q.type)!;
 
   const toggle = (id: string) => {
     if (q.type === "boolean") return set({ correct: [id] });
@@ -38,28 +41,28 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
   return (
     <div className="card space-y-5">
       {toolbar}
-      <div role="group" aria-label="Question type" className="flex flex-wrap gap-2">
-        {TYPES.map((t) => (
+      <div role="group" aria-label={t("Question type")} className="flex flex-wrap gap-2">
+        {TYPES.map((one) => (
           <button
-            key={t.value} aria-pressed={t.value === q.type}
-            className={`btn ${t.value === q.type ? "btn-main" : ""}`}
-            onClick={() => onChange((now) => changeType(now, t.value))}
-          >{t.label}</button>
+            key={one.value} aria-pressed={one.value === q.type}
+            className={`btn ${one.value === q.type ? "btn-main" : ""}`}
+            onClick={() => onChange((now) => changeType(now, one.value))}
+          >{t(one.label)}</button>
         ))}
       </div>
 
       <label className="block">
-        <span className="mb-1 block font-semibold">{slide ? "Title" : "Question"}</span>
+        <span className="mb-1 block font-semibold">{slide ? t("Title") : t("Question")}</span>
         <textarea
           className="field text-xl font-semibold" rows={2} maxLength={240} value={q.prompt}
-          placeholder={slide ? "Round two" : "What do you want to ask?"} onChange={(e) => set({ prompt: e.target.value })}
+          placeholder={slide ? t("Round two") : t("What do you want to ask?")} onChange={(e) => set({ prompt: e.target.value })}
         />
       </label>
 
       <div className="flex flex-wrap items-center gap-3">
-        {q.image && <img src={q.image} alt="Chosen for this question" className="max-h-40 rounded-xl" />}
+        {q.image && <img src={q.image} alt={t("Chosen for this question")} className="max-h-40 rounded-xl" />}
         <label className="btn has-focus-visible:outline-3 has-focus-visible:outline-amber">
-          {busy ? "Shrinking…" : q.image ? "Replace picture" : "Add picture"}
+          {busy ? t("Shrinking…") : q.image ? t("Replace picture") : t("Add picture")}
           <input
             type="file" accept="image/*" className="sr-only" disabled={busy}
             onChange={(e) => {
@@ -73,20 +76,20 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
             }}
           />
         </label>
-        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined })}>Remove picture</button>}
+        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined })}>{t("Remove picture")}</button>}
         <ErrorText>{error}</ErrorText>
       </div>
 
-      {q.type === "cloud" || slide ? <p className="text-mist">{type.hint}</p> : <fieldset>
-        <legend className="font-semibold">{q.type === "order" ? "In the right order" : q.type === "text" ? "Accepted answers" : q.type === "estimate" ? "True value" : "Options"}</legend>
-        <p className="mb-3 text-mist">{type.hint}</p>
+      {q.type === "cloud" || slide ? <p className="text-mist">{t(type.hint)}</p> : <fieldset>
+        <legend className="font-semibold">{q.type === "order" ? t("In the right order") : q.type === "text" ? t("Accepted answers") : q.type === "estimate" ? t("True value") : t("Options")}</legend>
+        <p className="mb-3 text-mist">{t(type.hint)}</p>
         {q.type === "estimate" && (
           <div className="flex gap-2">
             <input
-              className="field" type="number" step="any" aria-label="True value" placeholder="366" defaultValue={q.target ?? ""}
+              className="field" type="number" step="any" aria-label={t("True value")} placeholder="366" defaultValue={q.target ?? ""}
               onChange={(e) => set({ target: e.target.value === "" ? undefined : e.target.valueAsNumber })}
             />
-            <input className="field" aria-label="Unit" placeholder="Unit, like km (optional)" maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
+            <input className="field" aria-label={t("Unit")} placeholder={t("Unit, like km (optional)")} maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
           </div>
         )}
         <div className="space-y-2">
@@ -94,12 +97,12 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
             ? q.accepted.map((answer, i) => (
                 <div key={i} className="flex gap-2">
                   <input
-                    className="field" maxLength={80} value={answer} aria-label={`Accepted answer ${i + 1}`}
-                    placeholder={i === 0 ? "The answer shown on screen" : "Another spelling"}
+                    className="field" maxLength={80} value={answer} aria-label={t("Accepted answer {n}", { n: i + 1 })}
+                    placeholder={i === 0 ? t("The answer shown on screen") : t("Another spelling")}
                     onChange={(e) => set({ accepted: q.accepted.with(i, e.target.value) })}
                   />
                   {q.accepted.length > 1 && (
-                    <button className="btn btn-quiet" aria-label={`Remove answer ${i + 1}`} onClick={() => set({ accepted: q.accepted.toSpliced(i, 1) })}>Remove</button>
+                    <button className="btn btn-quiet" aria-label={t("Remove answer {n}", { n: i + 1 })} onClick={() => set({ accepted: q.accepted.toSpliced(i, 1) })}>{t("Remove")}</button>
                   )}
                 </div>
               ))
@@ -109,19 +112,19 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
                   <div key={option.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     {q.type === "order" ? <span className="w-8 text-right text-xl font-bold text-amber">{i + 1}</span> : <Token index={i} className="size-10" />}
                     <input
-                      className="field min-w-0 flex-1" maxLength={120} value={option.text} aria-label={`Option ${i + 1}`}
-                      placeholder={`Option ${i + 1}`}
+                      className="field min-w-0 flex-1" maxLength={120} value={q.type === "boolean" ? message(option.text) : option.text} aria-label={t("Option {n}", { n: i + 1 })}
+                      placeholder={t("Option {n}", { n: i + 1 })}
                       onChange={(e) => set({ options: q.options.with(i, { ...option, text: e.target.value }) })}
                     />
                     {(q.type === "choice" || q.type === "boolean") && (
                       <button
                         aria-pressed={right} onClick={() => toggle(option.id)}
                         className={`btn w-24 ${right ? "!bg-good !text-bark" : ""}`}
-                      >{right ? "✓ Right" : "Wrong"}</button>
+                      >{right ? t("✓ Right") : t("Wrong")}</button>
                     )}
                     {q.type !== "boolean" && q.options.length > 2 && (
                       <button
-                        className="btn btn-quiet px-3" aria-label={`Remove option ${i + 1}`}
+                        className="btn btn-quiet px-3" aria-label={t("Remove option {n}", { n: i + 1 })}
                         onClick={() => set({ options: q.options.toSpliced(i, 1), correct: q.correct.filter((c) => c !== option.id) })}
                       >✕</button>
                     )}
@@ -130,30 +133,30 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
               })}
         </div>
         {q.type === "text" && q.accepted.length < 10 && (
-          <button className="btn mt-3" onClick={() => set({ accepted: [...q.accepted, ""] })}>Add another spelling</button>
+          <button className="btn mt-3" onClick={() => set({ accepted: [...q.accepted, ""] })}>{t("Add another spelling")}</button>
         )}
         {(q.type === "choice" || q.type === "poll" || q.type === "order") && q.options.length < MAX_OPTIONS && (
-          <button className="btn mt-3" onClick={() => set({ options: [...q.options, { id: newId(), text: "" }] })}>Add option</button>
+          <button className="btn mt-3" onClick={() => set({ options: [...q.options, { id: newId(), text: "" }] })}>{t("Add option")}</button>
         )}
       </fieldset>}
 
       {!slide && <div className="flex flex-wrap items-end gap-5">
         <label>
-          <span className="mb-1 block font-semibold">Time</span>
+          <span className="mb-1 block font-semibold">{t("Time")}</span>
           <select className="field" value={q.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })}>
-            {TIME_CHOICES.map((s) => <option key={s} value={s}>{s} seconds</option>)}
+            {TIME_CHOICES.map((s) => <option key={s} value={s}>{t("{n} seconds", { n: s })}</option>)}
           </select>
         </label>
         {isScored(q) && (
           <label className="flex min-h-11 items-center gap-2 font-semibold">
             <input type="checkbox" className="size-5 accent-amber" checked={q.double} onChange={(e) => set({ double: e.target.checked })} />
-            Double acorns
+            {t("Double acorns")}
           </label>
         )}
       </div>}
 
       <label className="block">
-        <span className="mb-1 block font-semibold">{slide ? "Text" : "Did you know?"} <span className="font-normal text-mist">{slide ? "(optional)" : "(shown after the answer)"}</span></span>
+        <span className="mb-1 block font-semibold">{slide ? t("Text") : t("Did you know?")} <span className="font-normal text-mist">{slide ? t("(optional)") : t("(shown after the answer)")}</span></span>
         <input className="field" maxLength={240} value={q.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
       </label>
     </div>

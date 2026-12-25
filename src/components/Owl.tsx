@@ -1,8 +1,9 @@
+import type { Text } from "@/lib/i18n";
 import type { Look } from "@/lib/types";
 
 export const BODIES = ["#d98f4e", "#5fa8a0", "#d9798f", "#8b9be0", "#9db35c", "#c9b18a", "#7d8f99", "#e0b23f"];
-export const EYES = ["Awake", "Sleepy", "Wink", "Startled"];
-export const HATS = ["No hat", "Beanie", "Bow tie", "Leaf", "Headphones", "Party hat", "Glasses", "Scarf"];
+export const EYES: Text[] = ["Awake", "Sleepy", "Wink", "Startled"];
+export const HATS: Text[] = ["No hat", "Beanie", "Bow tie", "Leaf", "Headphones", "Party hat", "Glasses", "Scarf"];
 
 export function randomLook(): Look {
   const pick = (n: number) => Math.floor(Math.random() * n);
