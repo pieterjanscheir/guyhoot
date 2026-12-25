@@ -37,7 +37,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Read aloud:** 🗣️ on the host screen reads each question, its options and the answer, in the language of the quiz, with the voices of the device. After a refresh the browser wants one tap first.
 - **On paper:** *Print*, under *More* in the library, makes a sheet to fill in, with the answers on a page of their own.
 - **Question bank:** *From another quiz* in the editor copies questions out of your other quizzes.
-- **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link.
+- **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link, if you want until a day you choose.
 
 The library offers ready-made quizzes (`src/lib/samples.ts`) that are not in it yet.
 

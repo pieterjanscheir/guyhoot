@@ -5,7 +5,7 @@ import * as engine from "../engine";
 import { newId, newPin } from "../ids";
 import { CHANGED_ELSEWHERE } from "../quiz";
 import { accepts, type Cheer } from "../cheers";
-import { addScore, cleanScore, publicScores, type Score, type ScoreEntry } from "../scores";
+import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, type Score, type ScoreEntry } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { sampleQuizzes } from "../samples";
 import type { Evening, Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
@@ -143,21 +143,34 @@ export function shareQuiz(id: string): Promise<string> {
 export function unshareQuiz(id: string): Promise<void> {
   return exclusive(SHARES, () => {
     const all = Object.entries(read<Shares>(SHARES) ?? {});
-    for (const [share, quiz] of all) if (quiz === id) localStorage.removeItem(scoresKey(share));
+    for (const [share, quiz] of all) if (quiz === id) for (const key of [scoresKey(share), closesKey(share)]) localStorage.removeItem(key);
     write(SHARES, Object.fromEntries(all.filter(([, quiz]) => quiz !== id)));
   });
 }
 
 const scoresKey = (share: string) => `guyhoot:scores:${share}`;
+const closesKey = (share: string) => `guyhoot:closes:${share}`;
 
 export function saveScore(share: string, score: Score): Promise<void> {
   return exclusive(scoresKey(share), () => {
     const clean = cleanScore(score);
     if (!clean) throw new Error("That score cannot be right.");
     if (!read<Shares>(SHARES)?.[share]) throw new Error("This quiz is not shared any more.");
+    if ((read<number>(closesKey(share)) ?? Infinity) <= Date.now()) throw new Error(LIST_CLOSED);
     write(scoresKey(share), addScore(read<ScoreEntry[]>(scoresKey(share)) ?? [], { ...clean, player: thisBrowser(), at: Date.now() }));
   });
 }
+
+export function setCloses(id: string, at: number | null): Promise<void> {
+  return exclusive(SHARES, () => {
+    const share = Object.entries(read<Shares>(SHARES) ?? {}).find(([, quiz]) => quiz === id)?.[0];
+    if (!share) throw new Error("This quiz is not shared any more.");
+    if (at !== null && !possibleDeadline(at, Date.now())) throw new Error("Pick a day in the next month.");
+    write(closesKey(share), at);
+  });
+}
+
+export const useCloses = (share: string): number | null | undefined => useStored<number>(closesKey(share));
 
 export function useScores(share: string): Score[] | undefined {
   const all = useStored<ScoreEntry[]>(scoresKey(share));

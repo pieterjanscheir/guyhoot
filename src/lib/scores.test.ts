@@ -1,8 +1,16 @@
 import { expect, it } from "vitest";
-import { addScore, cleanScore, MAX_SCORES, publicScores, type ScoreEntry } from "./scores";
+import { addScore, cleanScore, endOfDay, MAX_SCORES, possibleDeadline, publicScores, type ScoreEntry } from "./scores";
 
 const look = { body: 0, eyes: 0, hat: 0 };
 const entry = (player: string, right: number, at: number, total = 10): ScoreEntry => ({ player, name: player, look, right, total, at });
+
+it("closes at the end of a day in the next month", () => {
+  const now = new Date(2026, 11, 25, 13, 46).getTime();
+  expect(endOfDay(now, 0)).toBe(new Date(2026, 11, 25, 23, 59, 59, 999).getTime());
+  expect(endOfDay(now, 7)).toBe(new Date(2027, 0, 1, 23, 59, 59, 999).getTime());
+  expect([0, 27].every((n) => possibleDeadline(endOfDay(now, n), now))).toBe(true);
+  expect([now, now - 1, now + 0.5, NaN, endOfDay(now, 30)].some((at) => possibleDeadline(at, now))).toBe(false);
+});
 
 it("ranks by share of right answers, then by who was first", () => {
   const all = [entry("a", 5, 3), entry("b", 9, 2), entry("c", 5, 1), entry("d", 4, 4, 4)].reduce(addScore, []);

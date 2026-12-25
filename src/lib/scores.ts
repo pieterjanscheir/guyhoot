@@ -8,6 +8,19 @@ export type ScoreEntry = Score & { player: string; at: number };
 
 export const MAX_SCORES = 100;
 
+export const LIST_CLOSED = "The list is closed.";
+const DAY = 24 * 60 * 60 * 1000;
+
+/** The last moment of a day, on the clock of whoever asks. Not a multiple of 24 hours: the clock changes twice a year. */
+export function endOfDay(now: number, daysLater: number): number {
+  const day = new Date(now);
+  day.setDate(day.getDate() + daysLater);
+  return day.setHours(23, 59, 59, 999);
+}
+
+/** Names are kept for a month, so a later deadline would lose the first ones. */
+export const possibleDeadline = (at: number, now: number) => Number.isInteger(at) && at > now && at < now + 30 * DAY;
+
 const share = (s: Score) => s.right / s.total;
 /** Best first; who got there first stays above. */
 const byRank = (a: ScoreEntry, b: ScoreEntry) => share(b) - share(a) || a.at - b.at;

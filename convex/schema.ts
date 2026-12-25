@@ -37,6 +37,8 @@ export default defineSchema({
     owner: v.string(),
     /** Part of the link that lets others copy this quiz. Absent when it is not shared. */
     share: v.optional(v.string()),
+    /** After this moment the list under the link takes no more scores. */
+    closes: v.optional(v.number()),
     ...quizFields,
   })
     .index("by_owner", ["owner", "id"])

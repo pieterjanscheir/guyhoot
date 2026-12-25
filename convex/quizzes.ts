@@ -5,7 +5,7 @@ import type { Quiz } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { addScore as ranked, cleanScore, publicScores } from "../src/lib/scores";
+import { addScore as ranked, cleanScore, LIST_CLOSED, possibleDeadline, publicScores } from "../src/lib/scores";
 import { look, quizFields } from "./schema";
 
 const MAX_QUIZZES = 200;
@@ -14,7 +14,7 @@ const STORED = /^(https:\/\/|http:\/\/127\.0\.0\.1:\d+\/)/;
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 
 /** What the owner wrote, without what the server keeps next to it. */
-export function toQuiz({ _id, _creationTime, owner, share, ...quiz }: Doc<"quizzes">): Quiz {
+export function toQuiz({ _id, _creationTime, owner, share, closes, ...quiz }: Doc<"quizzes">): Quiz {
   return quiz;
 }
 
@@ -73,7 +73,7 @@ export const save = mutation({
     const existing = await findQuiz(ctx, owner, quiz.id);
     if (existing && base !== undefined && existing.updatedAt > base) throw new ConvexError(CHANGED_ELSEWHERE);
     const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
-    const doc = { owner, share: existing?.share, ...quiz, updatedAt };
+    const doc = { owner, share: existing?.share, closes: existing?.closes, ...quiz, updatedAt };
     if (existing) {
       await ctx.db.replace(existing._id, doc);
       return updatedAt;
@@ -109,13 +109,31 @@ export const addScore = mutation({
   handler: async (ctx, { share: code, player, ...score }) => {
     const clean = cleanScore(score);
     if (!clean || !/^[0-9a-f]{24}$/.test(player)) throw new ConvexError("That score cannot be right.");
-    if (!(await findShared(ctx, code))) throw new ConvexError("This quiz is not shared any more.");
+    const quiz = await findShared(ctx, code);
+    if (!quiz) throw new ConvexError("This quiz is not shared any more.");
+    if (quiz.closes !== undefined && quiz.closes <= Date.now()) throw new ConvexError(LIST_CLOSED);
     const before = await loadScores(ctx, code);
     const entry = { share: code, player, ...clean, at: Date.now() };
     const after = ranked(before, entry);
     if (after === before) return;
     for (const row of before) if (!after.includes(row)) await ctx.db.delete(row._id);
     if (after.includes(entry)) await ctx.db.insert("scores", entry);
+  },
+});
+
+/** For anyone with the link. Null when there is no deadline. */
+export const closes = query({
+  args: { share: v.string() },
+  handler: async (ctx, { share: code }) => (await findShared(ctx, code))?.closes ?? null,
+});
+
+export const setCloses = mutation({
+  args: { owner: v.string(), id: v.string(), at: v.union(v.number(), v.null()) },
+  handler: async (ctx, { owner, id, at }) => {
+    const quiz = await findQuiz(ctx, owner, id);
+    if (!quiz?.share) throw new ConvexError("This quiz is not shared any more.");
+    if (at !== null && !possibleDeadline(at, Date.now())) throw new ConvexError("Pick a day in the next month.");
+    await ctx.db.patch(quiz._id, { closes: at ?? undefined });
   },
 });
 
@@ -148,7 +166,7 @@ export const unshare = mutation({
     const quiz = await findQuiz(ctx, owner, id);
     if (!quiz?.share) return;
     await forgetScores(ctx, quiz.share);
-    await ctx.db.patch(quiz._id, { share: undefined });
+    await ctx.db.patch(quiz._id, { share: undefined, closes: undefined });
   },
 });
 

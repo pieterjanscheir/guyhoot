@@ -321,6 +321,10 @@ export const dutch = {
   "Without a server the link only works in this browser.": "Zonder server werkt de link alleen in deze browser.",
   "Link to this quiz": "Link naar deze quiz",
   "Copy link": "Link kopiëren",
+  "New scores count until the end of": "Nieuwe scores tellen tot het einde van",
+  "No deadline": "Geen einddatum",
+  "Your score counts until the end of {day}.": "Je score telt tot het einde van {day}.",
+  "The list closed at the end of {day}. You can still practise.": "De lijst is gesloten sinds het einde van {day}. Oefenen kan nog altijd.",
   "Stop sharing": "Niet meer delen",
 
   // Editor
@@ -426,6 +430,8 @@ export const dutchMessages: Record<string, string> = {
   "False": "Niet waar",
   "The server did not respond as expected. Try again.": "De server reageerde niet zoals verwacht. Probeer het opnieuw.",
   "That score cannot be right.": "Die score kan niet kloppen.",
+  "The list is closed.": "De lijst is gesloten.",
+  "Pick a day in the next month.": "Kies een dag in de komende maand.",
   "This quiz is not shared any more.": "Deze quiz wordt niet meer gedeeld.",
   "Something went wrong.": "Er ging iets mis.",
   "Pick a name first.": "Kies eerst een naam.",

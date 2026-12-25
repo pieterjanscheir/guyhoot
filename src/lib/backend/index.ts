@@ -22,6 +22,8 @@ export const {
   adoptQuiz,
   saveScore,
   useScores,
+  setCloses,
+  useCloses,
   useHostGame,
   useRecentGames,
   useEvening,

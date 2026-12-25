@@ -197,8 +197,18 @@ describe("scores under a shared quiz", () => {
     await local.saveScore(share, { name: "Ann", look, right: 5, total: 7 });
     await local.saveScore(share, { name: "Ann", look, right: 4, total: 7 });
     expect(stored()).toMatchObject([{ name: "Ann", right: 5 }]);
+    await expect(local.setCloses("sample-winter", null)).rejects.toThrow(/not shared/);
+    await expect(local.setCloses("sample-belgium", 1)).rejects.toThrow(/next month/);
+    await local.setCloses("sample-belgium", Date.now() + 5);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await expect(local.saveScore(share, { name: "Ann", look, right: 6, total: 7 })).rejects.toThrow(/closed/);
+    await local.setCloses("sample-belgium", null);
+    await local.saveScore(share, { name: "Ann", look, right: 6, total: 7 });
+    expect(stored()).toMatchObject([{ name: "Ann", right: 6 }]);
+    await local.setCloses("sample-belgium", Date.now() + 5000);
     await local.unshareQuiz("sample-belgium");
     expect(stored()).toBeNull();
+    expect(localStorage.getItem(`guyhoot:closes:${share}`)).toBeNull();
   });
 });
 

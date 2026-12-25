@@ -3,6 +3,7 @@ import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { Deadline } from "@/components/Deadline";
 import { Practice } from "@/components/Practice";
 import { Scene } from "@/components/Scene";
 import { Scores } from "@/components/Scores";
@@ -44,6 +45,7 @@ export default function SharedQuiz() {
         </div>
         <ErrorText>{error}</ErrorText>
         <p className="mt-4 text-sm text-mist">{t("You get your own copy to host and change.")}</p>
+        <Deadline share={share} />
         <Scores share={share} />
       </main>
     </div>

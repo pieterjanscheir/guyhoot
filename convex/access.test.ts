@@ -210,6 +210,34 @@ describe("a shared quiz", () => {
     expect(await t.run((ctx) => ctx.db.query("scores").collect())).toEqual([]);
   });
 
+  it("takes scores until the deadline, which only the owner sets", async () => {
+    const { t, quiz } = await setup();
+    const set = (at: number | null, by = owner) => t.mutation(api.quizzes.setCloses, { owner: by, id: quiz.id, at });
+    const closes = () => t.query(api.quizzes.closes, { share: code });
+    const add = () => t.mutation(api.quizzes.addScore, { share: code, player: "a".repeat(24), name: "Ann", look: { body: 0, eyes: 0, hat: 0 }, right: 5, total: 7 });
+    const hour = 3600 * 1000;
+    await expect(set(Date.now() + hour)).rejects.toThrow(/not shared/);
+    await t.mutation(api.quizzes.share, { owner, id: quiz.id, proposal: code });
+    expect(await closes()).toBeNull();
+    await expect(set(Date.now() + hour, stranger)).rejects.toThrow(/not shared/);
+    await expect(set(Date.now())).rejects.toThrow(/next month/);
+    const at = Date.now() + hour;
+    await set(at);
+    // Editing keeps it, and the quiz itself says nothing about it.
+    await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Better" } });
+    expect(await closes()).toBe(at);
+    expect(await t.query(api.quizzes.shared, { share: code })).not.toHaveProperty("closes");
+    await add();
+    vi.advanceTimersByTime(hour);
+    await expect(add()).rejects.toThrow(/closed/);
+    await set(null);
+    await add();
+    await set(Date.now() + hour);
+    await t.mutation(api.quizzes.unshare, { owner, id: quiz.id });
+    await t.mutation(api.quizzes.share, { owner, id: quiz.id, proposal: code });
+    expect(await closes()).toBeNull();
+  });
+
   it("can be read with the link, until the owner stops sharing", async () => {
     const { t, quiz } = await setup();
     const share = (proposal: string, by = owner) => t.mutation(api.quizzes.share, { owner: by, id: quiz.id, proposal });

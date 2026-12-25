@@ -210,6 +210,12 @@ export async function saveScore(share: string, score: Score): Promise<void> {
   await mutate(api.quizzes.addScore, { share, player: thisBrowser(), ...score });
 }
 
+export async function setCloses(id: string, at: number | null): Promise<void> {
+  await mutate(api.quizzes.setCloses, { owner: ownerKey(), id, at });
+}
+
+export const useCloses = (share: string): number | null | undefined => useQuery(api.quizzes.closes, { share });
+
 export const useScores = (share: string): Score[] | undefined => useQuery(api.quizzes.scores, { share });
 
 /** Which of my quizzes have a link. */

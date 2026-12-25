@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { libraryLink, shareQuiz, unshareQuiz } from "@/lib/backend";
 import { copyText } from "@/lib/copy";
 import type { Quiz } from "@/lib/types";
+import { ChooseDeadline } from "./Deadline";
 import { Scores } from "./Scores";
 import { ErrorText, showModal, useAction } from "./ui";
 
@@ -32,6 +33,7 @@ export function ShareQuiz({ quiz, shared }: { quiz: Quiz; shared: boolean }) {
         <p className="mt-1">{t("Whoever opens this link can practise the quiz and take a copy. They see the answers, and cannot change yours. Whoever plays it alone can put their score on a list here.")}</p>
         {!libraryLink() && <p className="mt-2 text-amber">{t("Without a server the link only works in this browser.")}</p>}
         <input ref={field} className="field mt-4" readOnly aria-label={t("Link to this quiz")} value={link} onFocus={(e) => e.target.select()} />
+        <ChooseDeadline quizId={quiz.id} share={link.split("/").pop()!} />
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             className="btn btn-main"

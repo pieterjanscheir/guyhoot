@@ -209,6 +209,22 @@ test("playing a shared quiz alone, and landing on its list", async ({ room }) =>
   await expect(p.getByRole("button", { name: "Put me on the list" })).toHaveCount(0);
   await p.goto(link);
   await expect(p.getByRole("region", { name: "Who played it" })).toContainText("Ann1 of 2");
+
+  // With a deadline, the list closes by itself.
+  const until = h.getByLabel("New scores count until the end of");
+  await until.selectOption({ index: 1 });
+  await expect(p.getByText(/^Your score counts until the end of/)).toBeVisible();
+  await accessible(h, "sharing with a deadline");
+  await p.clock.setFixedTime(Date.now() + 2 * 24 * 3600 * 1000);
+  await p.reload();
+  await expect(p.getByText(/^The list closed at the end of/)).toBeVisible();
+  await p.getByRole("button", { name: "Practise alone" }).click();
+  await say("yes", "Next question");
+  await say("yes", "See how you did");
+  await expect(p.getByText(/^The list closed at the end of/)).toBeVisible();
+  await expect(p.getByRole("button", { name: "Put me on the list" })).toHaveCount(0);
+  await until.selectOption("No deadline");
+  await expect(p.getByRole("button", { name: "Put me on the list" })).toBeVisible();
 });
 
 test("questions from another quiz", async ({ room }) => {

@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { saveScore, useScores } from "@/lib/backend";
+import { saveScore, serverNow, useCloses, useScores } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { rememberedMe, rememberMe } from "@/lib/seat";
+import { Deadline } from "./Deadline";
 import { Owl, randomLook } from "./Owl";
 import { ErrorText, useAction } from "./ui";
 
@@ -34,11 +35,12 @@ export function AddScore({ share, right, total }: { share: string; right: number
   const [name, setName] = useState(() => rememberedMe()?.name ?? "");
   const [look] = useState(() => rememberedMe()?.look ?? randomLook());
   const [done, setDone] = useState(false);
+  const closed = (useCloses(share) ?? Infinity) <= serverNow();
   const { run, error, busy } = useAction();
   useEffect(() => setDone(false), [right, total]);
   return (
     <div className="card mt-6">
-      {!done && (
+      {!done && !closed && (
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -59,6 +61,7 @@ export function AddScore({ share, right, total }: { share: string; right: number
         </form>
       )}
       <ErrorText>{error}</ErrorText>
+      <Deadline share={share} />
       <Scores share={share} />
     </div>
   );
