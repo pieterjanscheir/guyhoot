@@ -227,3 +227,18 @@ test("questions from another quiz", async ({ room }) => {
   await expect(list).toHaveCount(3);
   await room.host(h, "Mix");
 });
+
+test("a quiz on paper keeps the answers on another page", async ({ room, browserName }) => {
+  const h = await room.phone();
+  await write(h, "Paper", "Bird?\n* owl\n- ant\n\nHow far?\n~ 12 km\n\nSort\n+ one\n+ two\n+ three");
+  await h.goto("/library");
+  await h.getByRole("listitem").filter({ hasText: "Paper" }).first().getByRole("link", { name: "Print" }).click();
+  await expect(h.getByRole("heading", { name: "3. Sort" })).toBeVisible();
+  await expect(h.getByText("one → two → three")).toBeVisible();
+  await accessible(h, "on paper");
+  if (browserName !== "chromium") return;
+  await h.emulateMedia({ media: "print" });
+  await expect(h.getByRole("button", { name: "Print" })).toBeHidden();
+  const pdf = (await h.pdf({ format: "A4" })).toString("latin1");
+  expect(pdf.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(2);
+});
