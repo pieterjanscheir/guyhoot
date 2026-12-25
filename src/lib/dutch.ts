@@ -488,6 +488,8 @@ export const dutch = {
 
   // Pasting
   "From another quiz": "Uit een andere quiz",
+  "Tick {n} at random": "Kruis er {n} willekeurig aan",
+  "{n} ticked": "{n} aangekruist",
   "Search questions": "Zoek vragen",
   "No question with “{search}”.": "Geen vraag met “{search}”.",
   "Paste questions": "Vragen plakken",

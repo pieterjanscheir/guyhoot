@@ -478,3 +478,21 @@ test("a ready-made quiz back from a backup is not offered again, and an added on
   await expect(quiz).toBeVisible();
   await expect(add).toHaveCount(0);
 });
+
+test("a mixed round out of the other quizzes", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Mix", "One?\n* yes\n- no");
+  await h.getByRole("button", { name: "From another quiz" }).click();
+  const dialog = h.getByRole("dialog", { name: "From another quiz" });
+  await dialog.getByRole("button", { name: "Tick 5 at random" }).click();
+  await expect(dialog.getByText(/ ticked$/).first()).toBeVisible();
+  await dialog.getByRole("button", { name: "Tick 5 at random" }).click();
+  await accessible(h, "ticked at random");
+  await dialog.getByRole("button", { name: "Add 10 questions" }).click();
+  const strip = h.getByRole("navigation", { name: "Questions" }).getByRole("listitem");
+  await expect(strip).toHaveCount(11);
+  // Only out of what the search shows, and no more than there are.
+  await h.getByRole("button", { name: "From another quiz" }).click();
+  await dialog.getByLabel("Search questions").fill("no such question");
+  await expect(dialog.getByRole("button", { name: /at random/ })).toBeDisabled();
+});

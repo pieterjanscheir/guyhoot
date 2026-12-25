@@ -30,6 +30,15 @@ export function BorrowQuestions({ quizId, room, onAdd }: { quizId: string; room:
   );
 }
 
+/** How many at a time. Press again for more. */
+const RANDOM = 5;
+
+/** Most quizzes are folded in, so say where the ticked ones are. */
+function Ticked({ n }: { n: number }) {
+  const t = useT();
+  return n > 0 && <span className="ml-2 inline-block rounded-full bg-amber px-2 py-0.5 text-sm text-bark">{t("{n} ticked", { n })}</span>;
+}
+
 function Picker({ quizzes, room, onAdd, onCancel }: { quizzes: { id: string; title: string; emoji: string; questions: Question[] }[]; room: number; onAdd: (questions: Question[]) => void; onCancel: () => void }) {
   const t = useT();
   const [search, setSearch] = useState("");
@@ -48,14 +57,19 @@ function Picker({ quizzes, room, onAdd, onCancel }: { quizzes: { id: string; tit
     .filter(({ questions }) => questions.length > 0);
   const chosen = picked.flatMap((key) => all.flatMap(({ questions }) => questions.filter((q) => q.key === key))).map((q) => q.question);
   const toggle = (key: string) => setPicked((now) => (now.includes(key) ? now.filter((k) => k !== key) : [...now, key]));
+  /** Out of what is on the list, so a search also works for "five about music". */
+  const free = shown.flatMap(({ questions }) => questions).filter(({ key, question }) => question.type !== "slide" && !picked.includes(key));
+  const draw = Math.min(RANDOM, free.length, room - chosen.length);
+  const surprise = () => setPicked([...picked, ...free.map(({ key }) => ({ key, at: Math.random() })).toSorted((a, b) => a.at - b.at).slice(0, draw).map(({ key }) => key)]);
   return (
     <>
       <input className="field mt-3" type="search" aria-label={t("Search questions")} placeholder={t("Search questions")} value={search} onChange={(e) => setSearch(e.target.value)} />
-      <div className="mt-3 max-h-[50dvh] space-y-2 overflow-y-auto">
+      <button className="btn mt-3" disabled={draw <= 0} onClick={surprise}>🎲 {t("Tick {n} at random", { n: Math.max(draw, 1) })}</button>
+      <div className="mt-3 max-h-[45dvh] space-y-2 overflow-y-auto">
         {shown.length === 0 && <p role="status" className="text-mist">{t("No question with “{search}”.", { search })}</p>}
         {shown.map(({ quiz, questions }) => (
           <details key={quiz.id} open={wanted !== "" || quizzes.length === 1} className="rounded-xl bg-night px-4 py-3">
-            <summary className="rounded-lg font-bold break-words">{quiz.emoji} {quiz.title || t("Untitled quiz")}</summary>
+            <summary className="rounded-lg font-bold break-words">{quiz.emoji} {quiz.title || t("Untitled quiz")}<Ticked n={questions.filter(({ key }) => picked.includes(key)).length} /></summary>
             <ul className="mt-2">
               {questions.map(({ key, question }) => (
                 <li key={key}>

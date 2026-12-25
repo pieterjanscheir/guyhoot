@@ -48,7 +48,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Scores:** a poll with only numbers as options, such as 1 to 5, also shows the average.
 - **Backup:** *Download all quizzes* in the library makes one file. Importing it brings back what is gone.
 - **On paper:** *Print*, under *More* in the library, makes a sheet to fill in, with the answers on a page of their own.
-- **Question bank:** *From another quiz* in the editor copies questions out of your other quizzes.
+- **Question bank:** *From another quiz* in the editor copies questions out of your other quizzes. 🎲 ticks five at random, for a mixed round.
 - **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link, if you want until a day you choose. You can take a name off it.
 
 The library offers ready-made quizzes (`src/lib/ready-made.ts`) that are not in it yet.
