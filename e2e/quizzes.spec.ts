@@ -130,3 +130,24 @@ test("hosting stops when the picture turns out to be unusable, and then goes ahe
   await host.click();
   await h.waitForURL(/\/host\/\d{6}/);
 });
+
+test("a tab from before an update offers to reload, and only then", async ({ room }) => {
+  const h = await room.open();
+  let live = await (await h.request.get("/version")).text();
+  await h.route("/version", (route) => route.fulfill({ body: live }));
+  await h.clock.install();
+  await h.goto("/library");
+  await expect(h.getByRole("button", { name: "New quiz" })).toBeEnabled();
+  const comeBack = async () => {
+    await h.clock.fastForward("06:00");
+    const asked = h.waitForResponse("**/version");
+    await h.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await asked;
+  };
+  await comeBack();
+  await expect(h.getByRole("button", { name: "Reload" })).toHaveCount(0);
+  live = "something newer";
+  await comeBack();
+  await h.getByRole("button", { name: "Reload" }).click();
+  await expect(h.getByRole("button", { name: "Reload" })).toHaveCount(0);
+});

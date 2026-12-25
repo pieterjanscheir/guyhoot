@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { NewVersion } from "@/components/NewVersion";
 import { OfferedLibrary, OtherDevice } from "@/components/OtherDevice";
 import { RecentGames, RunningGame } from "@/components/RecentGames";
 import { ShareQuiz } from "@/components/ShareQuiz";
@@ -35,6 +36,7 @@ export default function Library() {
   return (
     <main className="mx-auto max-w-5xl px-5 py-6">
       <Scene />
+      <NewVersion />
       <header className="flex items-center justify-between"><Logo /><Link href="/" className="btn btn-quiet">Join a game</Link></header>
       <OfferedLibrary />
       <RunningGame />

@@ -6,6 +6,7 @@ import { Finale } from "@/components/host/Finale";
 import { Lobby } from "@/components/host/Lobby";
 import { Round } from "@/components/host/Round";
 import { Standings } from "@/components/host/Standings";
+import { NewVersion } from "@/components/NewVersion";
 import { useSecondsLeft } from "@/components/MoonTimer";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
@@ -138,6 +139,7 @@ function Host({ game }: { game: Game }) {
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4">
       <Scene />
       <Connection />
+      {(phase === "lobby" || phase === "finished") && <NewVersion />}
       <header className="flex flex-wrap items-center gap-2">
         <Logo />
         <span className="mx-auto truncate text-mist">

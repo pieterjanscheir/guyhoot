@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BODIES, EYES, HATS, Owl, randomLook } from "@/components/Owl";
+import { NewVersion } from "@/components/NewVersion";
 import { AnswerForm } from "@/components/player/AnswerForm";
 import { Centre, ordinal, Result, TeamLine } from "@/components/player/Result";
 import { Token, TOKENS } from "@/components/Token";
@@ -96,6 +97,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <Connection />
+      {(phase === "lobby" || phase === "finished") && <NewVersion />}
       <header className="flex items-center gap-3 px-4 py-3">
         <Owl look={me.look} className="size-11" />
         <span className="min-w-0 flex-1 truncate text-lg font-bold">{me.name}</span>
