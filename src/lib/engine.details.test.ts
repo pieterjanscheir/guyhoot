@@ -658,3 +658,22 @@ it("names who had it right first", () => {
   expect(e.fastest(g({ Ann: { text: "9" }, Bo: { text: "50", ms: 9 } }, { type: "estimate", target: 9, options: [], correct: [] }))).toBeNull();
   expect(e.fastest(g({ Ann: { pick: "a", ms: 5 }, Cas: { pick: "b" } }))).toMatchObject({ name: "Ann" });
 });
+
+it("remembers how long an answer really took after extra time", () => {
+  let g = e.advance(e.advance(seat(quizOf(ask("1", { seconds: 10 })), "Ann"), 0), 0);
+  g = e.extend(g, 0, 5_000);
+  const late = e.submitAnswer(g, "Ann", { questionId: "1", choices: ["a"], text: "", bigHoot: false }, 14_000);
+  expect(late.answers["1"]!.Ann!.ms).toBe(14_000);
+  // In the last moment that still counts, not longer than the question was open.
+  const last = e.submitAnswer(g, "Ann", { questionId: "1", choices: ["a"], text: "", bigHoot: false }, g.phaseEndsAt! + 1);
+  expect(last.answers["1"]!.Ann!.ms).toBe(20_000);
+});
+
+it("wants a name others can see", () => {
+  const g = e.createGame(quizOf(ask("1")), "123456", 0);
+  expect(() => e.join(g, { id: "x", name: " \u200b\u2060 ", look }, 0)).toThrow("Pick a name first.");
+  const ann = e.join(g, { id: "x", name: "Ann", look }, 0);
+  expect(() => e.join(ann, { id: "y", name: "an\u200bn", look }, 0)).toThrow("already has that name");
+  // Joined emoji keep what joins them.
+  expect(e.join(ann, { id: "y", name: "👩\u200d🚀", look }, 0).players.y!.name).toBe("👩\u200d🚀");
+});

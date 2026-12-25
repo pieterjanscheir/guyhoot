@@ -154,9 +154,9 @@ function Host({ game }: { game: Game }) {
       <header className="flex flex-wrap items-center gap-2">
         <Logo />
         <span className="mx-auto truncate text-mist">
-          {phase !== "lobby" && phase !== "finished" && (number
-            ? <T text="Question {n} of {total}, PIN {pin}" n={number.n} total={number.total} pin={<Room game={game} />} />
-            : <T text="PIN {pin}" pin={<Room game={game} />} />)}
+          {phase !== "lobby" && phase !== "finished" && (
+            <T text={number ? "Question {n} of {total}, PIN {pin}" : "PIN {pin}"} n={number?.n} total={number?.total} pin={<Room game={game} />} />
+          )}
         </span>
         {/* First, so nothing slides under a finger when it goes. */}
         {phase === "question" && <MoreTime pin={pin} index={index} />}
@@ -173,7 +173,7 @@ function Host({ game }: { game: Game }) {
         {phase !== "finished" && phase !== "lobby" && (
           <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => queue(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}
-        {label && <button className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
+        {label && <button data-next className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>
       {voiceWaits && canSpeak() && <button className="btn btn-main mx-auto mt-3">{t("Tap to hear the voice")}</button>}
       <ErrorText>{error}</ErrorText>

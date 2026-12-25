@@ -166,19 +166,23 @@ export function numbering(questions: Question[], index: number): Numbering | nul
 
 /* ---------- players ---------- */
 
+/** What others see of a name. Some characters show nothing at all. */
+const readable = (name: string) => name.replace(/\p{Default_Ignorable_Code_Point}/gu, "").trim().toLowerCase();
+
 export function join(
   game: Game,
   input: { id: string; name: string; look: Look; bot?: boolean },
   now: number,
 ): Game {
   const name = input.name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
-  if (!name) throw new GameError("Pick a name first.");
+  const visible = readable(name);
+  if (!visible) throw new GameError("Pick a name first.");
   if (game.phase === "finished") throw new GameError("This game is over.");
   if (game.locked) throw new GameError("The host has closed the door.");
   if (Object.keys(game.players).length >= MAX_PLAYERS)
     throw new GameError("The water is full.");
   const taken = Object.values(game.players).some(
-    (p) => p.name.toLowerCase() === name.toLowerCase(),
+    (p) => readable(p.name) === visible,
   );
   if (taken) throw new GameError("Someone already has that name.");
   const player: Player = {
@@ -516,7 +520,7 @@ export function submitAnswer(
     choices,
     text,
     bigHoot,
-    ms: Math.min(Math.max(0, now - game.phaseStartedAt), q.seconds * 1000),
+    ms: Math.max(0, Math.min(now, game.phaseEndsAt ?? now) - game.phaseStartedAt),
     correct: null,
     points: null,
   };

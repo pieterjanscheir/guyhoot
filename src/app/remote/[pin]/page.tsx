@@ -114,7 +114,7 @@ function Remote({ view }: { view: RemoteView }) {
             {phase !== "lobby" && <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => run(() => endGame(pin, remoteKey()))}>{t("End game")}</ConfirmButton>}
           </div>
         )}
-        {label && <button className="btn btn-main min-h-24 w-full text-2xl" disabled={busy || view.players === 0} onClick={next}>{t(label)}</button>}
+        {label && <button data-next className="btn btn-main min-h-24 w-full text-2xl" disabled={busy || (phase === "lobby" && view.players === 0)} onClick={next}>{t(label)}</button>}
       </div>
     </main>
   );

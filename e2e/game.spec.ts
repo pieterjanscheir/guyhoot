@@ -514,3 +514,54 @@ test("the big screen says who the room is waiting for", async ({ room }) => {
   await answer(cas);
   await expect(h.getByText("Waiting for")).toHaveCount(0);
 });
+
+test("a whole round with only the keyboard, and everything read out on the phone", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Keys", "# Welcome\n\nOne?\n* yes\n- no\n\n# Break\n\nTwo?\n= owl");
+  const pin = await room.host(h, "Keys");
+  const p = await room.join(pin, "Ann");
+  const heading = (name: string | RegExp) => p.getByRole("heading", { level: 1, name });
+  await expect(heading("You’re in, Ann")).toBeFocused();
+  const press = async (name: string) => {
+    await h.getByRole("button", { name, exact: true }).focus();
+    await h.keyboard.press("Enter");
+  };
+  const main = h.locator("[data-next]");
+  await press("Start");
+  await expect(main).toBeFocused();
+  // The same button each time, and never lost in between.
+  await expect(heading("Welcome")).toBeFocused();
+  await h.keyboard.press("Enter");
+  await expect(heading("One?")).toBeFocused();
+  await expect(main).toBeFocused();
+  await h.keyboard.press("Enter");
+  await expect(p.getByRole("button", { name: "yes" })).toBeVisible();
+  await expect(heading("One?")).toBeFocused();
+  await press("+10 seconds");
+  await expect(h.getByRole("button", { name: "+10 seconds" })).toBeFocused();
+  await p.getByRole("button", { name: "yes" }).click();
+  // That button went away with the question.
+  await expect(main).toBeFocused();
+  await expect(heading("Spot on")).toBeFocused();
+  // The list of players stays open, also when the game moves on to a slide and back.
+  const list = h.getByRole("dialog", { name: "Who is in" });
+  const code = h.getByRole("button", { name: /let someone in, or out/ });
+  await code.focus();
+  await h.keyboard.press("Enter");
+  await expect(list).toBeVisible();
+  await list.getByRole("button", { name: "Done" }).focus();
+  await h.keyboard.press("Enter");
+  await expect(list).toBeHidden();
+  await expect(code).toBeFocused();
+  // After a mouse the space bar moves the game on instead.
+  await code.click();
+  await list.getByRole("button", { name: "Done" }).click();
+  await expect(list).toBeHidden();
+  await h.keyboard.press(" ");
+  await expect(h.getByRole("button", { name: "Next question" })).toBeVisible();
+  await expect(list).toBeHidden();
+  await code.click();
+  await h.evaluate(() => document.querySelector<HTMLElement>("[data-next]")!.click());
+  await expect(h.getByRole("heading", { name: "Break" })).toBeVisible();
+  await expect(list).toBeVisible();
+});

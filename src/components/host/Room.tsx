@@ -29,7 +29,7 @@ export function Room({ game }: { game: Game }) {
   const players = Object.values(game.players).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
-      <button className="cursor-pointer rounded-lg font-bold tracking-wider text-ink underline decoration-dotted underline-offset-4" title={t("Let someone in, or out")} aria-label={t("PIN {pin}: let someone in, or out", { pin })} onClick={() => setOpen(true)}>{pin}</button>
+      <button className="cursor-pointer rounded-lg font-bold tracking-wider -outline-offset-2 text-ink underline decoration-dotted underline-offset-4" title={t("Let someone in, or out")} aria-label={t("PIN {pin}: let someone in, or out", { pin })} onClick={() => setOpen(true)}>{pin}</button>
       {open && (
         <dialog ref={showModal} onClose={() => { setOpen(false); setMover(null); }} aria-label={t("Who is in")} className="m-auto w-[min(44rem,94vw)] rounded-2xl bg-pine p-5 whitespace-normal text-ink backdrop:bg-black/60">
           <div className="flex flex-wrap items-center justify-center gap-6 rounded-2xl bg-paper p-5 text-bark">

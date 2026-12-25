@@ -3,6 +3,7 @@ import { useMessage } from "@/lib/i18n";
 import { NAME } from "@/lib/name";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { byKeyboard } from "./use-kept-focus";
 import { MASCOT, Otter, Reaction } from "./Otter";
 import { Scene } from "./Scene";
 
@@ -66,8 +67,15 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
 }
 
 /** For the `ref` of a dialog that only exists while open. Also closes with Escape, as a modal dialog should. */
-export function showModal(dialog: HTMLDialogElement | null) {
-  if (dialog && !dialog.open) dialog.showModal();
+export function showModal(dialog: HTMLDialogElement) {
+  const opener = document.activeElement as HTMLElement | null;
+  if (!dialog.open) dialog.showModal();
+  return () => queueMicrotask(() => {
+    // The browser goes back only from a dialog that is closed, not from one that is taken away.
+    // After a mouse it should not: there the space bar must not open it again.
+    if (byKeyboard()) opener?.focus();
+    else if (document.activeElement === opener) opener?.blur();
+  });
 }
 
 /** Whether something was tapped once and waits for the second tap. Not for long. */

@@ -12,7 +12,7 @@ export function Teams({ game }: { game: Game }) {
   const top = Math.max(1, teams[0]!.score);
   return (
     <section className="mb-4" aria-label={t("Teams")}>
-      <ol className={`grid gap-3 ${teams.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-flow-col sm:auto-cols-fr"}`}>
+      <ol className={`grid gap-3 ${teams.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "md:grid-flow-col md:auto-cols-fr"}`}>
         {teams.map(({ team, score, players, rank }) => (
           <li key={team} className={`rounded-2xl bg-pine p-4 ${rank === 1 && score > 0 ? "ring-3 ring-gold" : ""}`}>
             <div className={`flex items-center ${teams.length > 3 ? "gap-2" : "gap-3"}`}>

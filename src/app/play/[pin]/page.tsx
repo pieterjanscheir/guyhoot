@@ -119,6 +119,16 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
     heard.current = key;
   }, [phase, view.index, view.late, result]);
 
+  // What someone cannot see change has to be read out: the question, that the answer is in, the result.
+  const main = useRef<HTMLElement>(null);
+  const answered = view.myAnswer !== null;
+  useEffect(() => {
+    if (main.current!.contains(document.activeElement)) return;
+    const title = main.current!.querySelector("h1");
+    title?.setAttribute("tabindex", "-1");
+    title?.focus({ preventScroll: true });
+  }, [phase, view.index, answered]);
+
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <Connection />
@@ -130,7 +140,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
         {me.streak >= 2 && <span className="hidden shrink-0 rounded-full whitespace-nowrap min-[24rem]:inline bg-moss px-3 py-1 text-sm font-semibold">{t("{n} in a row", { n: me.streak })}</span>}
         <span className="shrink-0 rounded-full bg-paper px-3 py-1 font-bold whitespace-nowrap text-bark"><Counter value={me.score} /> 🐚</span>
       </header>
-      <main className="flex flex-1 flex-col px-4 pb-6">
+      <main ref={main} className="flex flex-1 flex-col px-4 pb-6">
         {phase === "lobby" && (
           <Centre>
             <Otter look={me.look} className="mx-auto size-44 animate-bob" />
@@ -226,7 +236,7 @@ function TeamPicker({ view, playerId }: { view: PlayerView; playerId: string }) 
             className={`flex items-center gap-3 rounded-2xl p-3 text-left font-bold ${view.me.team === team ? "bg-paper text-bark" : "bg-moss"}`}
           >
             <Token index={team} />
-            <span className="min-w-0 break-words">{t(TOKENS[team]!.name)}<span className="block text-sm font-normal opacity-75">{t("{n} in", { n: view.teams.find((other) => other.team === team)?.players ?? 0 })}</span></span>
+            <span className="min-w-0 break-words">{t(TOKENS[team]!.name)}<span className="block text-sm font-normal">{t("{n} in", { n: view.teams.find((other) => other.team === team)?.players ?? 0 })}</span></span>
           </button>
         ))}
       </div>

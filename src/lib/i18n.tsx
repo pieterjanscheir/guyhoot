@@ -89,7 +89,8 @@ export function useAnswerText(type: QuestionType): (text: string) => string {
 export function T({ text, ...values }: { text: Text } & Record<string, React.ReactNode>) {
   const language = useLanguage();
   const parts = (language === "nl" ? dutch[text] : text).split(/\{(\w+)\}/);
-  return parts.map((part, i) => <Fragment key={i}>{i % 2 ? values[part] : part}</Fragment>);
+  // By name, so what stands in it stays open when another sentence takes over.
+  return parts.map((part, i) => <Fragment key={i % 2 ? part : i}>{i % 2 ? values[part] : part}</Fragment>);
 }
 
 export function ordinal(n: number, language: Language): string {
