@@ -12,7 +12,7 @@ import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/
 import { advanceGame, endGame, extendQuestion, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
 import { GRACE_MS } from "@/lib/engine";
-import { play, useMuted } from "@/lib/sound";
+import { play, useMusic, useMuted, useWantsMusic } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
 import type { Game } from "@/lib/types";
@@ -73,6 +73,8 @@ function Host({ game }: { game: Game }) {
   const { pin, phase, index, phaseEndsAt } = game;
   const { run, error, busy } = useAction();
   const [muted, toggleMuted] = useMuted();
+  const [music, toggleMusic] = useWantsMusic();
+  useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" ? "thinking" : null);
   useBots(game);
   useWakeLock(phase !== "finished");
 
@@ -144,6 +146,7 @@ function Host({ game }: { game: Game }) {
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title="Moves on by itself, so the host can play along" onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? "Autopilot on" : "Autopilot off"}</button>
         )}
         {phase === "question" && <MoreTime pin={pin} index={index} />}
+        {phase !== "finished" && !muted && <button className="btn btn-quiet" aria-pressed={music} onClick={toggleMusic}>{music ? "Music on" : "Music off"}</button>}
         <FullScreen />
         <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? "Sound off" : "Sound on"}</button>
         {phase !== "finished" && phase !== "lobby" && (

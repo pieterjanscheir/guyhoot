@@ -6,10 +6,10 @@ import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame, saveQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { awards, hardQuestions, isScored, isTyped, ranking, report, teamRanking } from "@/lib/engine";
+import { awards, correctLabels, hardQuestions, isScored, isTyped, ranking, report, teamRanking } from "@/lib/engine";
 import { revengeQuiz } from "@/lib/quiz";
 import { Teams } from "./Teams";
-import type { Game } from "@/lib/types";
+import type { Answer, Game, Question } from "@/lib/types";
 
 export function Finale({ game }: { game: Game }) {
   const router = useRouter();
@@ -38,8 +38,7 @@ export function Finale({ game }: { game: Game }) {
         rank, player.name, ...(game.teams ? [TOKENS[player.team ?? 0]!.name] : []), player.score, player.correctCount, player.bestStreak,
         ...questions.map(({ question }) => {
           const a = game.answers[question.id]?.[player.id];
-          if (!a) return "";
-          return isTyped(question) ? a.text : question.type === "order" ? a.choices.map((id) => question.options.find((o) => o.id === id)?.text).join(" > ") : question.options.filter((o) => a.choices.includes(o.id)).map((o) => o.text).join(" / ");
+          return a ? given(question, a) : "";
         }),
       ]),
     ];
@@ -90,17 +89,55 @@ export function Finale({ game }: { game: Game }) {
           <ol className="space-y-3">
             {questions.map(({ question, present, answered, correct, averageMs }) => (
               <li key={question.id}>
-                <p className="font-semibold break-words">{question.prompt}</p>
-                <p className="text-mist">
+                <details>
+                  <summary className="cursor-pointer rounded-lg">
+                    <span className="font-semibold break-words">{question.prompt}</span>
+                <span className="block text-mist">
                   {!isScored(question) ? `${answered} ${question.type === "poll" ? "votes" : "words"}` : `${correct} of ${present} right`}
                   {averageMs !== null && `, ${(averageMs / 1000).toFixed(1)} s on average`}
-                </p>
+                </span>
+                </summary>
+                <WhoSaidWhat game={game} question={question} />
+                </details>
               </li>
             ))}
           </ol>
         </section>
       </div>
     </main>
+  );
+}
+
+/** What someone answered, in words. */
+function given(q: Question, a: Answer): string {
+  if (isTyped(q)) return a.text;
+  // The order they tapped matters only here.
+  if (q.type === "order") return a.choices.map((id) => q.options.find((o) => o.id === id)?.text).join(" > ");
+  return q.options.filter((o) => a.choices.includes(o.id)).map((o) => o.text).join(" / ");
+}
+
+/** Everyone who gave the same answer together, right answers first. */
+function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
+  const groups = new Map<string, { correct: boolean; names: string[] }>();
+  for (const [id, a] of Object.entries(game.answers[question.id] ?? {})) {
+    const player = game.players[id];
+    if (!player) continue;
+    const text = given(question, a);
+    const group = groups.get(text) ?? { correct: a.correct === true, names: [] };
+    group.names.push(player.name);
+    groups.set(text, group);
+  }
+  const rows = [...groups].sort(([, a], [, b]) => Number(b.correct) - Number(a.correct) || b.names.length - a.names.length);
+  const right = correctLabels(question);
+  return (
+    <div className="mt-2 mb-1 space-y-1.5 border-l-4 border-moss pl-3">
+      {right.length > 0 && !rows.some(([, r]) => r.correct) && <p>Nobody had <strong>{right.join(question.type === "order" ? " > " : " / ")}</strong></p>}
+      {rows.map(([text, r]) => (
+        <p key={text} className="break-words">
+          <strong className={r.correct ? "text-good" : ""}>{text}{r.correct && " ✓"}</strong> <span className="text-mist">{r.names.join(", ")}</span>
+        </p>
+      ))}
+    </div>
   );
 }
 

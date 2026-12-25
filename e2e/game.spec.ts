@@ -16,6 +16,10 @@ test("a game, the final screen and the next game", async ({ room }) => {
   await end(h);
   await expect(h.getByText("rules the roost")).toBeVisible();
   await expect(ann.getByText("1st")).toBeVisible();
+  // Who said what, per question.
+  await h.getByText("How many official languages does Belgium have?").click();
+  await expect(h.getByText("Three ✓ Ann")).toBeVisible();
+  await expect(h.getByText("Two Bo")).toBeVisible();
 
   await h.getByRole("button", { name: "Play again" }).click();
   await ann.getByRole("button", { name: "Join the next game" }).click();
@@ -153,4 +157,19 @@ test("a PIN typed before the page has finished loading", async ({ room }) => {
   release();
   await expect(p.getByRole("button", { name: "Join the game" })).toBeEnabled();
   await expect(p.getByLabel("Got a PIN?")).toHaveValue("123456");
+});
+
+test("music is a choice that stays, and the app can be installed", async ({ room }) => {
+  const h = await room.open();
+  await room.host(h, BELGIUM);
+  await h.getByRole("button", { name: "Music off" }).click();
+  await h.reload();
+  await expect(h.getByRole("button", { name: "Music on" })).toBeVisible();
+  await h.getByRole("button", { name: "Sound on" }).click();
+  await expect(h.getByRole("button", { name: /Music/ })).toHaveCount(0);
+  const manifest = await (await h.request.get("/manifest.webmanifest")).json();
+  for (const icon of manifest.icons) {
+    const response = await h.request.get(icon.src);
+    expect(response.headers()["content-type"], icon.src).toContain(icon.type);
+  }
 });

@@ -19,7 +19,8 @@ export const test = base.extend<{ room: Room }>({
     const pages: Page[] = [];
     const open: Room["open"] = async (size = { width: 1280, height: 720 }) => {
       const page = await context.newPage();
-      page.on("pageerror", (e) => errors.push(e.message));
+      // WebKit reports a page load that is cut short by going elsewhere as an error.
+      page.on("pageerror", (e) => { if (!/_rsc=.*access control checks/.test(e.message)) errors.push(e.message); });
       await page.setViewportSize(size);
       pages.push(page);
       return page;
