@@ -642,3 +642,19 @@ it("moves a seat to another phone, with everything on it", () => {
   // Someone without an answer gets none.
   expect(e.moveSeat(round(seat(quizOf(ask("1")), "Ann", "Bo"), { Bo: { pick: "a" } }), "Ann", "New").answers["1"]).not.toHaveProperty("New");
 });
+
+it("names who had it right first", () => {
+  const g = (says: Record<string, Say>, extra: Partial<Question> = {}) => round(seat(quizOf(ask("1", extra)), "Ann", "Bo", "Cas"), says);
+  const both = { Ann: { pick: "a", ms: 3000 }, Bo: { pick: "a", ms: 1200 }, Cas: { pick: "b", ms: 100 } };
+  expect(e.fastest(g(both))).toEqual({ name: "Bo", ms: 1200 });
+  expect(e.fastest({ ...g(both), calm: true })).toBeNull();
+  expect(e.fastest({ ...g(both), together: true })).toBeNull();
+  expect(e.fastest(e.advance(g(both), 0))).toBeNull();
+  expect(e.fastest(e.setCounts(g(both), "1", false))).toBeNull();
+  // A tie, nobody right, nobody else, and a race that is about something else.
+  expect(e.fastest(g({ Ann: { pick: "a", ms: 5 }, Bo: { pick: "a", ms: 5 } }))).toBeNull();
+  expect(e.fastest(g({ Ann: { pick: "b" }, Bo: { pick: "b" } }))).toBeNull();
+  expect(e.fastest(g({ Ann: { pick: "a", ms: 5 } }))).toBeNull();
+  expect(e.fastest(g({ Ann: { text: "9" }, Bo: { text: "50", ms: 9 } }, { type: "estimate", target: 9, options: [], correct: [] }))).toBeNull();
+  expect(e.fastest(g({ Ann: { pick: "a", ms: 5 }, Cas: { pick: "b" } }))).toMatchObject({ name: "Ann" });
+});

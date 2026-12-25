@@ -1015,6 +1015,16 @@ export function grouped(answers: Pick<Answer, "text" | "ms">[]): { key: string; 
 
 const FEW = 2;
 
+/** Who had it right first, once the answer is known. Nobody where speed is no virtue, or without anyone to beat. */
+export function fastest(game: Game): { name: string; ms: number } | null {
+  const q = currentQuestion(game);
+  if (game.phase !== "reveal" || !q || q.off || q.type === "estimate" || game.calm || game.together) return null;
+  const given = Object.entries(game.answers[q.id] ?? {});
+  const [first, second] = given.filter(([, a]) => a.correct).sort(([, a], [, b]) => a.ms - b.ms);
+  if (!first || given.length < 2 || first[1].ms === second?.[1].ms) return null;
+  return { name: game.players[first[0]]!.name, ms: first[1].ms };
+}
+
 /** The last one or two the room is waiting for. Empty as long as that is most of the room. */
 export function stragglers(game: Game): string[] {
   const q = currentQuestion(game);

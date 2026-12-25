@@ -140,6 +140,19 @@ test("names that are taken, leaving, and closing the door", async ({ room }) => 
   await expect(ann.getByText("closed the door")).toBeVisible();
 });
 
+test("the big screen says who was first", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Race", "One?\n* yes\n- no");
+  const pin = await room.host(h, "Race");
+  const [ann, bo] = [await room.join(pin, "Ann"), await room.join(pin, "Bo")];
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await bo.getByRole("button", { name: "yes" }).click();
+  await expect(h.getByText("was first")).toHaveCount(0);
+  await ann.getByRole("button", { name: "yes" }).click();
+  await expect(h.getByText(/^⚡ Bo was first, in \d+\.\d s$/)).toBeVisible();
+});
+
 test("teams and shuffle", async ({ room }) => {
   const h = await room.open();
   const pin = await room.host(h, BELGIUM);

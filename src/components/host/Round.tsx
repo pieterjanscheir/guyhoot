@@ -10,7 +10,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer, voteOn } from "@/lib/backend";
-import { amount, average, currentQuestion, grouped, isMultiple, shownOptions, stragglers } from "@/lib/engine";
+import { amount, average, currentQuestion, fastest, grouped, isMultiple, shownOptions, stragglers } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
@@ -30,6 +30,8 @@ export function Round({ game }: { game: Game }) {
   const total = Object.keys(game.players).length;
   const { phase } = game;
   const waiting = stragglers(game);
+  const first = fastest(game);
+  const language = useLanguage();
 
   if (q.type === "slide")
     return (
@@ -61,6 +63,7 @@ export function Round({ game }: { game: Game }) {
       <div className="relative flex items-center gap-6">
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
         {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
+        {first && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">⚡ {t("{name} was first, in {s} s", { name: first.name, s: (first.ms / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>}
         <div className="min-w-0 flex-1 space-y-4">
           <h1 className={`font-extrabold break-words ${q.prompt.length > 120 ? "text-2xl sm:text-3xl" : "text-3xl sm:text-5xl"}`}>{q.prompt}</h1>
           {q.clip && <ClipPlayer key={q.id} src={q.clip} playing={phase === "question"} />}
