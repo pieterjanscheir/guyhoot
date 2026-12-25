@@ -119,6 +119,8 @@ export type Game = {
   together?: boolean;
   /** When each question closed, in order: tells who was there for it. Absent in older games. */
   closedAt?: number[];
+  /** How many were closest to each estimate, in the same order, and 0 for other questions. Absent in older games. */
+  closestAt?: number[];
   /** The game this host started afterwards, so phones can move along. */
   nextPin?: string;
   /** Number of teams; absent when everyone plays for themselves. */
@@ -233,7 +235,7 @@ export type PlayerView = {
     /** The right spot on the picture, for who does not see the big screen. */
     place?: { image: string; spot: Spot };
   } | null;
-  /** Came in after this question was over, so it has no result. */
+  /** Came in after this question was over, so it is not to blame. The result is still there for a page from before this was. */
   late?: boolean;
   /** Everything is on the phone, so it need not point to the big screen. */
   apart?: boolean;

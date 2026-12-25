@@ -14,7 +14,10 @@ import { build } from "esbuild";
 
 const MODULES = ["games", "quizzes", "schema"];
 
-/** What a version takes and keeps: every public function with its arguments, and every table. */
+/**
+ * What a version takes and keeps: every function with its arguments, and every
+ * table. The internal ones too, as the live version has planned some for later.
+ */
 async function contract(root, out) {
   await build({
     entryPoints: MODULES.map((name) => join(root, `convex/${name}.ts`)),
@@ -24,7 +27,7 @@ async function contract(root, out) {
   const load = async (name) => import(pathToFileURL(join(out, `${name}.mjs`)).href);
   const functions = {};
   for (const name of MODULES.slice(0, -1))
-    for (const [key, f] of Object.entries(await load(name))) if (f.isPublic) functions[`${name}.${key}`] = JSON.parse(f.exportArgs());
+    for (const [key, f] of Object.entries(await load(name))) if (f.isPublic || f.isInternal) functions[`${name}.${key}`] = JSON.parse(f.exportArgs());
   const { tables } = JSON.parse((await load("schema")).default.export());
   return { functions, tables: Object.fromEntries(tables.map((t) => [t.tableName, t.documentType])) };
 }
@@ -38,6 +41,8 @@ export function misfits(old, now, at) {
     const tries = now.value.map((option) => misfits(old, option, at));
     return tries.toSorted((a, b) => a.length - b.length)[0];
   }
+  const plain = old.type === "literal" ? typeof old.value : old.type === "id" ? "string" : null;
+  if (plain && plain === now.type) return [];
   if (old.type !== now.type) return [`${at}: was ${old.type}, is ${now.type}`];
   if (old.type === "array") return misfits(old.value, now.value, `${at}[]`);
   if (old.type === "literal") return old.value === now.value ? [] : [`${at}: no longer takes ${JSON.stringify(old.value)}`];
@@ -68,7 +73,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     if (found.length) {
       console.error(`What ${other} sends or stored no longer fits:\n${found.map((line) => `  ${line}`).join("\n")}`);
       process.exitCode = 1;
-    } else console.log(`Everything ${other} sends and stored still fits: ${Object.keys(old.functions).length} functions, ${Object.keys(old.tables).length} tables.`);
+    } else console.log(`Everything ${other} sends and stored still fits: ${Object.keys(old.functions).length} functions, ${Object.keys(old.tables).length} tables. What the server answers is not compared.`);
   } finally {
     execFileSync("git", ["worktree", "remove", "--force", join(dir, "before")]);
     rmSync(dir, { recursive: true, force: true });

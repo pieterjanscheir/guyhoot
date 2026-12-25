@@ -32,22 +32,30 @@ export function Notice({ title, children }: { title: string; children?: React.Re
 export function useAction() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const running = useRef(false);
-  const run = useCallback(async (action: () => Promise<unknown>) => {
-    if (running.current) return;
-    running.current = true;
+  /** How many are running or waiting. */
+  const running = useRef(0);
+  const last = useRef<Promise<void>>(Promise.resolve());
+  /** Waits its turn, for a choice that may not get lost: each click is another thing. */
+  const queue = useCallback((action: () => Promise<unknown>) => {
+    const act = async () => {
+      setError(null);
+      try {
+        await action();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Something went wrong.");
+      }
+      if (--running.current === 0) setBusy(false);
+    };
     setBusy(true);
-    setError(null);
-    try {
-      await action();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    // At once when it can: the value of a field is only there during its event.
+    last.current = running.current++ === 0 ? act() : last.current.then(act);
+    return last.current;
   }, []);
-  return { run, error, busy, setError };
+  /** Does nothing while something runs, so a double click makes one of a thing. */
+  const run = useCallback(async (action: () => Promise<unknown>) => {
+    if (running.current === 0) await queue(action);
+  }, [queue]);
+  return { run, queue, error, busy, setError };
 }
 
 export function ErrorText({ children }: { children: React.ReactNode }) {

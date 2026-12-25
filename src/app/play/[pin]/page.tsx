@@ -96,10 +96,10 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
   const heard = useRef("");
   useEffect(() => {
     const key = `${phase}:${view.index}`;
-    if (phase === "reveal" && result && result.correct !== null && heard.current !== key)
+    if (phase === "reveal" && result && !view.late && result.correct !== null && heard.current !== key)
       play(result.correct ? "right" : "wrong");
     heard.current = key;
-  }, [phase, view.index, result]);
+  }, [phase, view.index, view.late, result]);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
@@ -150,12 +150,12 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <p className="mt-2 text-lg text-mist">{t("This question was just over. You play along from here.")}</p>
           </Centre>
         )}
-        {(phase === "reveal" || phase === "standings") && result && <Result view={view} result={result} />}
+        {(phase === "reveal" || phase === "standings") && result && !view.late && <Result view={view} result={result} />}
         {phase === "finished" && (
           <Centre>
             {(view.together ? view.together.stars === 3 : me.rank === 1) && me.score > 0 ? <Reaction look={me.look} mood="winner" className="size-40" /> : <Otter look={me.look} className="mx-auto size-40 animate-bob" />}
             {view.together
-              ? <><p className="mt-4 text-xl text-mist">{t("All together")}</p><h1 className="text-4xl font-extrabold">{t("{right} of {asked} right", view.together)}</h1><Stars n={view.together.stars} className="mt-3 text-5xl" /></>
+              ? <><p className="mt-4 text-xl text-mist">{t("All together")}</p><h1 className="text-4xl font-extrabold">{view.together.asked > 0 ? t("{right} of {asked} right", view.together) : t("That was it")}</h1>{view.together.asked > 0 && <Stars n={view.together.stars} className="mt-3 text-5xl" />}</>
               : <><p className="mt-4 text-xl text-mist">{t("You finished")}</p><h1 className="text-6xl font-extrabold text-gold">{ordinal(me.rank, language)}</h1></>}
             <p className="mt-3 text-lg">{t(me.correctCount === 1 ? "{score} shells and {right} right answer, among {otters}." : "{score} shells and {right} right answers, among {otters}.", {
               score: me.score, right: me.correctCount, otters: t(view.playerCount === 1 ? "{n} otter" : "{n} otters", { n: view.playerCount }),

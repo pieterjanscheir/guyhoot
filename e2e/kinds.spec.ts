@@ -197,6 +197,7 @@ test("tapping the right spot on a picture, by finger and by keyboard", async ({ 
   await tap(h, 0.9, 0.5);
   await h.getByRole("button", { name: "Send" }).click();
   await expect(h.getByText("Not this time")).toBeVisible();
+  await expect(h.getByRole("main").locator("img")).toHaveCount(1);
 });
 
 test("answers that are pictures", async ({ room, browserName }) => {

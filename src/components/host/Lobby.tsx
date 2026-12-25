@@ -13,10 +13,10 @@ import type { Game, Player } from "@/lib/types";
 export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void; busy: boolean }) {
   const t = useT();
   const players = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
-  const { run, busy: adding, error } = useAction();
+  const { run, queue, busy: adding, error } = useAction();
   const asked = game.quiz.questions.filter((q) => q.type !== "slide").length;
   const lengths = LENGTHS.filter((n) => n < asked);
-  const remove = (id: string) => void run(() => removePlayer(game.pin, id));
+  const remove = (id: string) => void queue(() => removePlayer(game.pin, id));
   return (
     <main className="flex flex-1 flex-col gap-8 py-6">
       <RunningGame lobby={game.pin} />
@@ -32,17 +32,17 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
 
       <div className="flex flex-wrap items-center justify-center gap-3">
         <p className="text-xl font-bold" aria-live="polite">{t("{otters} in the water", { otters: t(players.length === 1 ? "{n} otter" : "{n} otters", { n: players.length }) })}</p>
-        <button className="btn" aria-pressed={game.locked} onClick={() => run(() => setLocked(game.pin, !game.locked))}>{game.locked ? t("Reopen the door") : t("Close the door")}</button>
+        <button className="btn" aria-pressed={game.locked} onClick={() => queue(() => setLocked(game.pin, !game.locked))}>{game.locked ? t("Reopen the door") : t("Close the door")}</button>
         <button className="btn" disabled={adding || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice otter")}</button>
-        <button className="btn" onClick={() => run(() => shuffleGame(game.pin))}>{game.shuffled ? t("Shuffled ✓") : t("Shuffle")}</button>
-        <button className="btn" title={t("When it does not, a right answer earns the same however long it took")} onClick={() => run(() => setCalm(game.pin, !game.calm))}>{game.calm ? t("Speed does not count") : t("Speed counts")}</button>
+        <button className="btn" onClick={() => queue(() => shuffleGame(game.pin))}>{game.shuffled ? t("Shuffled ✓") : t("Shuffle")}</button>
+        <button className="btn" title={t("When it does not, a right answer earns the same however long it took")} onClick={() => queue(() => setCalm(game.pin, !game.calm))}>{game.calm ? t("Speed does not count") : t("Speed counts")}</button>
         {game.quiz.questions.some((q) => (q.image && q.type !== "pin") || q.clip) && (
-          <button className="btn" title={t("For people who do not see the big screen")} onClick={() => run(() => setApart(game.pin, !game.apart))}>{game.apart ? t("Pictures and sound on phones too") : t("Pictures and sound only here")}</button>
+          <button className="btn" title={t("For people who do not see the big screen")} onClick={() => queue(() => setApart(game.pin, !game.apart))}>{game.apart ? t("Pictures and sound on phones too") : t("Pictures and sound only here")}</button>
         )}
         {lengths.length > 0 && (
           <label>
             <span className="sr-only">{t("How many questions")}</span>
-            <select className="btn" value={game.length ?? 0} onChange={(e) => { const length = Number(e.target.value); e.target.blur(); run(() => setLength(game.pin, length)); }}>
+            <select className="btn" value={game.length ?? 0} onChange={(e) => { const length = Number(e.target.value); e.target.blur(); queue(() => setLength(game.pin, length)); }}>
               <option value={0}>{t("All {n} questions", { n: asked })}</option>
               {lengths.map((n) => <option key={n} value={n}>{t("{n} of the {total} questions", { n, total: asked })}</option>)}
             </select>
@@ -50,7 +50,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
         )}
         <label className="flex items-center gap-2">
           <span className="sr-only">{t("Play in teams")}</span>
-          <select className="btn" value={game.together ? TOGETHER : (game.teams ?? 0)} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); run(() => setTeams(game.pin, teams)); }}>
+          <select className="btn" value={game.together ? TOGETHER : (game.teams ?? 0)} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); queue(() => setTeams(game.pin, teams)); }}>
             <option value={0}>{t("Everyone for themselves")}</option>
             <option value={TOGETHER}>{t("All together")}</option>
             {TEAM_CHOICES.map((n) => <option key={n} value={n}>{t("{n} teams", { n })}</option>)}

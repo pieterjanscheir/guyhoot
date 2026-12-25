@@ -295,16 +295,17 @@ export const STARS = [0.5, 0.7, 0.85];
 
 /**
  * What the room got right, out of all the chances it had. Of an estimate only
- * the closest third is ever right, so no more than that counts as a chance.
+ * the closest third is ever right, so no more than that counts as a chance,
+ * unless more people were equally close.
  */
-export function together(game: Pick<Game, "quiz" | "closedAt" | "players">): TogetherScore {
+export function together(game: Pick<Game, "quiz" | "closedAt" | "closestAt" | "players">): TogetherScore {
   const players = Object.values(game.players);
   const asked = (game.closedAt ?? []).reduce((sum, closed, i) => {
     const q = game.quiz.questions[i]!;
     const present = players.filter((p) => p.joinedAt <= closed).length;
-    return sum + (!isScored(q) ? 0 : q.type === "estimate" ? Math.ceil(present / 3) : present);
+    return sum + (!isScored(q) ? 0 : q.type === "estimate" ? Math.min(present, Math.max(Math.ceil(present / 3), game.closestAt?.[i] ?? 0)) : present);
   }, 0);
-  // Two who are equally close are both right.
+  // More only in a game from before it was kept how many were equally close.
   const right = Math.min(asked, players.reduce((sum, p) => sum + p.correctCount, 0));
   return { right, asked, stars: asked ? STARS.filter((from) => right / asked >= from).length : 0 };
 }
@@ -378,14 +379,14 @@ function enter(game: Game, phase: Phase, now: number, duration = pause(game, pha
 function show(game: Game, index: number, now: number): Game {
   const next = { ...game, index };
   return currentQuestion(next)?.type === "slide"
-    ? enter({ ...next, closedAt: closing(next, now) }, "reveal", now)
+    ? enter({ ...next, ...closing(next, now) }, "reveal", now)
     : enter(next, "ready", now, READY_MS);
 }
 
 /** A game that was already under way before this was recorded stays without. */
-function closing(game: Game, now: number): number[] | undefined {
-  const closed = game.closedAt ?? [];
-  return closed.length === game.index ? [...closed, now] : game.closedAt;
+function closing(game: Game, now: number, closest = 0): Pick<Game, "closedAt" | "closestAt"> {
+  const add = (list: number[] = [], value: number) => (list.length === game.index ? [...list, value] : list);
+  return { closedAt: add(game.closedAt, now), closestAt: add(game.closestAt, closest) };
 }
 
 /** The host pressed the big button. */
@@ -640,7 +641,7 @@ function closeQuestion(game: Game, now: number): Game {
     players[player.id] = next;
   }
   return enter(
-    { ...game, players, closedAt: closing(game, now), answers: { ...game.answers, [q.id]: scored } },
+    { ...game, players, ...closing(game, now, q.type === "estimate" ? Object.values(scored).filter((a) => a.correct).length : 0), answers: { ...game.answers, [q.id]: scored } },
     "reveal",
     now,
   );
@@ -829,7 +830,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       ? { choices: mine.choices, text: mine.text, bigHoot: mine.bigHoot }
       : null,
     result:
-      q && revealed && !late && q.type !== "slide"
+      q && revealed && q.type !== "slide"
         ? {
             correct: !isScored(q) ? null : (mine?.correct ?? false),
             off: q.off,
@@ -989,7 +990,7 @@ export function remoteView(game: Game): RemoteView {
     waitingFor: stragglers(game),
     others: phase === "reveal" && q?.type === "text" && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
     accepted: phase === "reveal" && q && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],
-    upNext: phase === "finished" ? undefined : quiz.questions[index + 1]?.prompt,
+    upNext: phase === "finished" ? undefined : (phase === "lobby" ? shorten(game) : game).quiz.questions[index + 1]?.prompt,
   };
 }
 

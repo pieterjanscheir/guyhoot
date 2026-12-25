@@ -79,7 +79,7 @@ function Host({ game }: { game: Game }) {
   const { pin, phase, index, phaseEndsAt } = game;
   const question = game.quiz.questions[index];
   const slide = question?.type === "slide";
-  const { run, error, busy } = useAction();
+  const { run, queue, error, busy } = useAction();
   const [muted, toggleMuted] = useMuted();
   const [music, toggleMusic] = useWantsMusic();
   useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" && !question?.clip ? "thinking" : null);
@@ -158,7 +158,7 @@ function Host({ game }: { game: Game }) {
         {phase === "question" && <MoreTime pin={pin} index={index} />}
         {phase === "reveal" && question && isScored({ type: question.type }) && <Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts))} />}
         {phase !== "finished" && (
-          <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>
+          <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => queue(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>
         )}
         {phase !== "finished" && !muted && <Icon name={music ? t("Music on") : t("Music off")} on={music} onClick={toggleMusic}>🎵</Icon>}
         {phase !== "finished" && !muted && canSpeak() && <Icon name={reader ? t("Reading aloud") : t("Not reading aloud")} on={reader} onClick={() => { toggleReader(); if (!reader) announce(game, language); }}>🗣️</Icon>}
@@ -167,7 +167,7 @@ function Host({ game }: { game: Game }) {
         <FullScreen />
         <Icon name={muted ? t("Sound off") : t("Sound on")} on={!muted} onClick={toggleMuted}>{muted ? "🔇" : "🔊"}</Icon>
         {phase !== "finished" && phase !== "lobby" && (
-          <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => run(() => endGame(pin))}>{t("End game")}</ConfirmButton>
+          <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => queue(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}
         {label && <button className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>

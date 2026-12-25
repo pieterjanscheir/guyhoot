@@ -389,18 +389,25 @@ describe("everyone together", () => {
     expect(e.together(one)).toEqual({ right: 2, asked: 4, stars: 1 });
     const poll = round(next(one), { Ann: { pick: "a" } });
     expect(e.together(poll)).toEqual({ right: 2, asked: 4, stars: 1 });
-    // Two of four can be right about a number; three who are equally close are no more than that.
+    // Two of four can be right about a number; when three are equally close, it was a question for three.
     const guess = round(next(poll), { Ann: { text: "9" }, Bo: { text: "9" }, Cas: { text: "11" }, Dee: { text: "50" } });
-    expect(e.together(guess)).toEqual({ right: 5, asked: 6, stars: 2 });
+    expect(e.together(guess)).toEqual({ right: 5, asked: 7, stars: 2 });
     const last = round(next(guess), { Ann: { pick: "a" }, Bo: { pick: "a" }, Cas: { pick: "a" }, Dee: { pick: "a" } });
-    expect(e.together(last)).toEqual({ right: 9, asked: 10, stars: 3 });
+    expect(e.together(last)).toEqual({ right: 9, asked: 11, stars: 2 });
     expect(e.together(start())).toEqual({ right: 0, asked: 0, stars: 0 });
   });
-  it("asks nothing of who was not there yet, and never counts above the chances", () => {
+  it("asks nothing of who was not there yet, and lets nobody make up for the mistakes of others", () => {
     const one = round(start(), { Ann: { pick: "a" }, Bo: { pick: "a" }, Cas: { pick: "a" } });
     expect(e.together(e.join(one, { id: "Eve", name: "Eve", look }, 900_000))).toEqual({ right: 3, asked: 4, stars: 2 });
-    const only = e.setTeams(seat(quizOf(ask("3", { type: "estimate", options: [], correct: [], target: 10 })), "Ann", "Bo", "Cas"), e.TOGETHER);
-    expect(e.together(round(only, { Ann: { text: "9" }, Bo: { text: "9" }, Cas: { text: "9" } }))).toEqual({ right: 1, asked: 1, stars: 3 });
+    const seated = e.setTeams(seat(quizOf(ask("3", { type: "estimate", options: [], correct: [], target: 10 })), "Ann", "Bo", "Cas"), e.TOGETHER);
+    const only = { ...seated, players: Object.fromEntries(Object.values(seated.players).map((p) => [p.id, { ...p, joinedAt: 0 }])) };
+    expect(e.together(round(only, { Ann: { text: "9" }, Bo: { text: "9" }, Cas: { text: "9" } }))).toEqual({ right: 3, asked: 3, stars: 3 });
+    // A game from before it was kept how many were equally close.
+    expect(e.together({ ...round(only, { Ann: { text: "9" }, Bo: { text: "9" } }), closestAt: undefined })).toEqual({ right: 1, asked: 1, stars: 3 });
+  });
+  it("starts and ends a quiz where nothing counts without a score", () => {
+    const poll = e.setTeams(seat(quizOf(ask("1", { type: "poll", correct: [] })), "Ann"), e.TOGETHER);
+    expect(e.playerView(round(poll, { Ann: { pick: "a" } }), "Ann")!.together).toEqual({ right: 0, asked: 0, stars: 0 });
   });
   it("tells phones the score of the room and nobody's place above them", () => {
     const g = e.advance(e.advance(start(), 100_000), 100_000);
@@ -472,6 +479,7 @@ it("lets a number key pick what it says, before the place it stands for", () => 
   const key = (digit: number, ...texts: string[]) => e.optionForKey(texts.map((text) => ({ text })), digit)?.text;
   expect([key(3, "2", "3", "4", "5"), key(2, "2", " 3 "), key(1, "2", "3")]).toEqual(["3", "2", undefined]);
   expect([key(1, "yes", "no"), key(2, "yes", "no"), key(3, "yes", "no"), key(0, "yes")]).toEqual(["yes", "no", undefined, undefined]);
+  expect([key(3, "2", " 3 ", "4"), key(1, " 12 ", "no"), key(1, "Area 51", "Mars")]).toEqual([" 3 ", undefined, "Area 51"]);
   expect([key(1, "1 leg", "2 legs"), key(2, "none", "12")]).toEqual(["1 leg", undefined]);
 });
 
@@ -491,7 +499,7 @@ describe("what a phone shows after a question", () => {
   });
   it("blames nobody for a question from before they came in", () => {
     const g = e.join(shown(open()), { id: "Eve", name: "Eve", look }, 102_000);
-    expect(e.playerView(g, "Eve")).toMatchObject({ late: true, result: null });
+    expect(e.playerView(g, "Eve")).toMatchObject({ late: true });
     expect(e.playerView(g, "Ann")!.late).toBeUndefined();
     expect(e.playerView({ ...g, closedAt: undefined }, "Eve")!.late).toBeUndefined();
     const on = e.advance(e.advance(g, 103_000), 104_000);
@@ -507,6 +515,9 @@ describe("only some questions of a long quiz", () => {
   const begin = (length: number, pin = "123456") => e.advance(e.setLength({ ...seat(quiz, "Ann"), pin }, length), 0);
   it("keeps their order and gives other ones another time", () => {
     const five = ids(begin(5));
+    // What the phone of the host reads out before the start.
+    const lobby = { ...e.setLength({ ...seat(quizOf(...many(1, 20)), "Ann"), pin: "654321" }, 5), remote: "k" };
+    expect(e.remoteView(lobby).upNext).toBe(e.advance(lobby, 0).quiz.questions[0]!.prompt);
     expect(five.filter((id) => !id.startsWith("s"))).toHaveLength(5);
     expect(five).toEqual(ids(seat(quiz, "Ann")).filter((id) => five.includes(id)));
     expect(ids(begin(5))).toEqual(five);
@@ -522,6 +533,12 @@ describe("only some questions of a long quiz", () => {
       expect(now.includes("s1")).toBe(now.includes("1"));
       expect([now.includes("s2"), now.at(-1)]).toEqual([true, "s3"]);
     }
+  });
+  it("offers at most eight wrong answers on the phone of the host", () => {
+    const names = Array.from({ length: 10 }, (_, i) => `P${i}`);
+    const g = seat(quizOf(ask("1", { type: "text", options: [], correct: [], accepted: ["x"] })), ...names);
+    const shown = round(g, Object.fromEntries(names.map((name, i) => [name, { text: `w${i}` }])));
+    expect(e.remoteView({ ...shown, remote: "k" }).others).toHaveLength(8);
   });
   it("leaves a quiz that is short enough, and takes only lengths there are", () => {
     expect(ids(begin(20))).toEqual(ids(seat(quiz, "Ann")));

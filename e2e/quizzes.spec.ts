@@ -328,7 +328,19 @@ test("dragging a question to another place, and playing only some of them", asyn
   await expect(h.getByText("Saved", { exact: true })).toBeVisible();
   const pin = await room.host(h, "Seven");
   await room.join(pin, "Ann");
-  await h.getByLabel("How many questions").selectOption("5 of the 7 questions");
+  // One after another without waiting, as a host in a hurry does.
+  await h.evaluate(() => {
+    const press = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click();
+    press("Add practice otter");
+    const length = document.querySelector("select")!;
+    length.value = "5";
+    length.dispatchEvent(new Event("change", { bubbles: true }));
+    press("Speed counts");
+    press("Close the door");
+  });
+  await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
+  await expect(h.getByRole("button", { name: "Reopen the door" })).toBeVisible();
+  await expect(h.getByLabel("How many questions")).toHaveValue("5");
   await start(h);
   await expect(h.getByText("Question 1 of 5")).toBeVisible();
 });

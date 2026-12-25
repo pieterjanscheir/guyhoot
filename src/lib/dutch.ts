@@ -219,6 +219,7 @@ export const dutch = {
   "How many questions": "Hoeveel vragen",
   "All {n} questions": "Alle {n} vragen",
   "{n} of the {total} questions": "{n} van de {total} vragen",
+  "Nothing to count yet.": "Nog niets om te tellen.",
   "All together": "Allemaal samen",
   "{right} of {asked} right": "{right} van {asked} juist",
   "{n} of 3 stars": "{n} van 3 sterren",

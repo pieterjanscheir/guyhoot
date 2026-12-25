@@ -7,6 +7,8 @@ const shape = (validator: unknown) => (validator as { json: Shape }).json;
 const compare = (old: unknown, now: unknown) => misfits(shape(old), shape(now), "x");
 
 it("lets a version take more than before", () => {
+  expect(compare(v.object({ a: v.id("games"), b: v.literal("x"), c: v.literal(1), d: v.literal(true) }), v.object({ a: v.string(), b: v.string(), c: v.number(), d: v.boolean() }))).toEqual([]);
+  expect(compare(v.literal("1"), v.number())).toEqual(["x: was literal, is number"]);
   const old = v.object({ pin: v.string(), kind: v.union(v.literal("a"), v.literal("b")), list: v.array(v.number()) });
   const now = v.object({ pin: v.string(), kind: v.union(v.literal("c"), v.literal("b"), v.literal("a")), list: v.array(v.union(v.number(), v.null())), extra: v.optional(v.string()) });
   expect(compare(old, old)).toEqual([]);

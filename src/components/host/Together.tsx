@@ -14,6 +14,13 @@ export function Together({ score, over = false }: { score: ReturnType<typeof tog
     const timer = setTimeout(() => setLevel(share), 300);
     return () => clearTimeout(timer);
   }, [share]);
+  if (score.asked === 0)
+    return (
+      <section className="mx-auto w-full max-w-4xl text-center">
+        <h1 className="text-4xl font-extrabold sm:text-6xl">{over ? t("That was it") : t("All together")}</h1>
+        {!over && <p className="mt-5 text-2xl text-mist">{t("Nothing to count yet.")}</p>}
+      </section>
+    );
   return (
     <section className="mx-auto w-full max-w-4xl text-center" aria-label={t("All together")}>
       <h1 className="text-4xl font-extrabold sm:text-6xl">{over ? t(CHEERS[score.stars]!) : t("All together")}</h1>

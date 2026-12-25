@@ -87,6 +87,7 @@ export default defineSchema({
     remoteCodeAt: v.optional(v.number()),
     nextPin: v.optional(v.string()),
     closedAt: v.optional(v.array(v.number())),
+    closestAt: v.optional(v.array(v.number())),
     createdAt: v.number(),
   })
     .index("by_pin", ["pin"])

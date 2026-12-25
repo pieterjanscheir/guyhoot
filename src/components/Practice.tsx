@@ -4,14 +4,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnswerForm } from "@/components/player/AnswerForm";
 import { Centre, Result } from "@/components/player/Result";
-import { PictureBoard } from "@/components/PictureBoard";
 import { AddScore } from "@/components/Scores";
 import { Slide } from "@/components/player/Slide";
 import { Logo } from "@/components/ui";
 import { serverNow } from "@/lib/backend";
 import { answer, correctLabels, isScored, playerView, practise, practiseNext } from "@/lib/engine";
 import { newPin } from "@/lib/ids";
-import { readPlace } from "@/lib/spot";
 import { play } from "@/lib/sound";
 import type { Game, Question, Quiz } from "@/lib/types";
 
@@ -23,7 +21,6 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   const [game, setGame] = useState(() => fresh(quiz));
   const view = playerView(game, "me")!;
   const { question, result } = view;
-  const { image, spot } = game.quiz.questions[Math.min(game.index, view.total - 1)]!;
   // The button that led here is gone. Without this, a keyboard or screen reader starts at the top again.
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -49,7 +46,7 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
         )}
         {game.phase === "reveal" && (
           <>
-            {result ? <><Result view={view} result={result} solo />{spot && <div className="mb-6"><PictureBoard src={image!} spot={spot} picked={readPlace(view.myAnswer!.text)} className="max-h-[40dvh]" /></div>}</> : <Slide key={game.index} slide={game.quiz.questions[game.index]!} />}
+            {result ? <Result view={view} result={result} solo /> : <Slide key={game.index} slide={game.quiz.questions[game.index]!} />}
             <button key={game.index} autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, serverNow()))}>{view.index + 1 < view.total ? (result ? t("Next question") : t("Next")) : t("See how you did")}</button>
           </>
         )}

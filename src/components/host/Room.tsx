@@ -21,7 +21,7 @@ export function JoinCode({ pin, size }: { pin: string; size: number }) {
 export function Room({ game }: { game: Game }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const { run, error, busy } = useAction();
+  const { run, queue, error, busy } = useAction();
   const { pin, locked } = game;
   const players = Object.values(game.players).sort((a, b) => a.name.localeCompare(b.name));
   return (
@@ -42,7 +42,7 @@ export function Room({ game }: { game: Game }) {
               <li key={p.id} className="flex items-center gap-3">
                 <Otter look={p.look} className="size-9 shrink-0" />
                 <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-                <ConfirmButton className="btn-quiet px-2 py-1" confirm={t("Sure?")} onConfirm={() => run(() => removePlayer(pin, p.id))}>{t("Remove")}<span className="sr-only"> {p.name}</span></ConfirmButton>
+                <ConfirmButton className="btn-quiet px-2 py-1" confirm={t("Sure?")} onConfirm={() => queue(() => removePlayer(pin, p.id))}>{t("Remove")}<span className="sr-only"> {p.name}</span></ConfirmButton>
               </li>
             ))}
           </ul>
