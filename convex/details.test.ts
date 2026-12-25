@@ -211,6 +211,30 @@ describe("the host", () => {
   });
 });
 
+it("plays a part of a quiz, with a brainstorm in it", async () => {
+  const { t, join, game, next, settle, quiz } = await setup();
+  const cloud = { id: "w", type: "cloud" as const, prompt: "Where to?", options: [], correct: [], accepted: [], seconds: 20, double: false };
+  const six = Array.from({ length: 6 }, (_, i) => ({ ...cloud, id: `w${i}` }));
+  await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, id: "many", questions: six } });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "many" });
+  await join(ann, "Ann", pin); await join(bo, "Bo", pin);
+  await t.mutation(api.games.setLength, { owner, pin, length: 5 });
+  await next(pin); await next(pin);
+  const { quiz: { questions } } = await game(pin);
+  expect(questions).toHaveLength(5);
+  const word = (playerId: string, text: string) => t.mutation(api.games.answer, { pin, playerId, questionId: questions[0]!.id, choices: [], text, bigHoot: false });
+  await word(ann, "Sea"); await word(bo, "Zoo");
+  await settle();
+  await t.mutation(api.games.voteOn, { owner, pin, questionId: questions[0]!.id, words: ["sea", "zoo"] });
+  const now = await game(pin);
+  expect(now).toMatchObject({ phase: "ready", index: 1, length: 5 });
+  expect(now.quiz.questions).toHaveLength(6);
+  await settle(10_000);
+  expect((await t.query(api.games.play, { pin, playerId: ann }))!.question).toMatchObject({ type: "poll", options: [{ text: "Sea" }, { text: "Zoo" }] });
+  // The quiz itself stays what it was.
+  expect((await t.query(api.quizzes.get, { owner, id: "many" }))!.questions).toHaveLength(6);
+});
+
 it("clears a game with more answers than fit in one go", async () => {
   const { t, pin } = await setup();
   await t.run(async (ctx) => {
