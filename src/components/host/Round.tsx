@@ -1,5 +1,6 @@
 "use client";
 import { useMessage, useT, type Text } from "@/lib/i18n";
+import { Accepted } from "@/components/Accepted";
 import { BubbleTimer } from "@/components/BubbleTimer";
 import { ClipPlayer } from "@/components/Clip";
 import { PictureBoard } from "@/components/PictureBoard";
@@ -209,6 +210,7 @@ function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; a
           ))}
         </ul>
       )}
+      <Accepted answers={grouped(answers.filter((a) => a.before))} disabled={busy} onUndo={(text) => void run(() => acceptAnswer(pin, q.id, text, true))} />
       <ErrorText>{error}</ErrorText>
     </div>
   );

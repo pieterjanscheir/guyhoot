@@ -6,6 +6,7 @@ import { Connection } from "@/components/Connection";
 import { useSecondsLeft } from "@/components/BubbleTimer";
 import { nextStep } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
+import { Accepted } from "@/components/Accepted";
 import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, useRemoteGame } from "@/lib/backend";
 import { useMessage, useT } from "@/lib/i18n";
 import { remoteKey } from "@/lib/seat";
@@ -87,12 +88,13 @@ function Remote({ view }: { view: RemoteView }) {
             {view.others.map((o) => (
               <li key={o.key} className="flex max-w-full items-center rounded-full bg-moss">
                 <span className="min-w-0 py-1.5 pl-4 break-words">{o.text}{o.count > 1 && ` ×${o.count}`}</span>
-                <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, question.id, o.text, remoteKey()))}>✓</ConfirmButton>
+                <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, question.id, o.text, false, remoteKey()))}>✓</ConfirmButton>
               </li>
             ))}
           </ul>
         </section>
       )}
+      {question && <Accepted answers={view.accepted} disabled={busy} onUndo={(text) => void run(() => acceptAnswer(pin, question.id, text, true, remoteKey()))} />}
       {view.upNext && <p className="break-words text-mist">{t("After this: {question}", { question: view.upNext })}</p>}
 
       <div className="sticky bottom-0 mt-auto space-y-3 bg-night pt-3 pb-2">

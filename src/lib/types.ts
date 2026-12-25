@@ -81,6 +81,8 @@ export type Answer = {
   /** Both stay null until the question closes, so nothing leaks early. */
   correct: boolean | null;
   points: number | null;
+  /** What changed when the host counted it as right after all, to be able to undo that. */
+  before?: { points: number; bestStreak: number };
 };
 
 export type Game = {
@@ -159,6 +161,8 @@ export type RemoteView = {
   waitingFor: string[];
   /** Typed answers that were wrong, so the host can still count one as right. */
   others: { key: string; text: string; count: number }[];
+  /** The ones the host did count as right. */
+  accepted: { key: string; text: string; count: number }[];
   /** The question after this one. */
   upNext?: string;
   nextPin?: string;

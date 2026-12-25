@@ -122,6 +122,7 @@ export default defineSchema({
     ms: v.number(),
     correct: v.union(v.boolean(), v.null()),
     points: v.union(v.number(), v.null()),
+    before: v.optional(v.object({ points: v.number(), bestStreak: v.number() })),
   })
     .index("by_question", ["game", "question", "player"])
     .index("by_player", ["game", "player"]),

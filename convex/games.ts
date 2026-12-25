@@ -272,9 +272,9 @@ export const setAuto = mutation({
 });
 
 export const accept = mutation({
-  args: { owner: v.string(), pin: v.string(), questionId: v.string(), text: v.string() },
-  handler: async (ctx, { owner, pin, questionId, text }) =>
-    change(ctx, await needDriven(ctx, pin, owner), (g) => engine.accept(g, questionId, text)),
+  args: { owner: v.string(), pin: v.string(), questionId: v.string(), text: v.string(), undo: v.optional(v.boolean()) },
+  handler: async (ctx, { owner, pin, questionId, text, undo }) =>
+    change(ctx, await needDriven(ctx, pin, owner), (g) => (undo ? engine.unaccept : engine.accept)(g, questionId, text)),
 });
 
 /* ---------- the host's phone ---------- */

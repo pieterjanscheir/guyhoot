@@ -333,6 +333,16 @@ test("a typed answer that was right after all", async ({ room }) => {
   await expect(ann.getByText("Spot on")).toBeVisible();
   await expect(bo.getByText("Not this time")).toBeVisible();
   await expect(h.getByText("1 got it")).toBeVisible();
+  await accessible(h, "an answer counted as right");
+  await accessible(remote, "remote control with an answer counted as right");
+  const undo = { name: "Do not count “Adinkerke” after all" };
+  await expect(remote.getByRole("button", undo)).toBeVisible();
+  await h.getByRole("button", undo).click();
+  await expect(ann.getByText("Not this time")).toBeVisible();
+  await expect(remote.getByRole("button", undo)).toHaveCount(0);
+  await h.getByRole("button", { name: "Count “Adinkerke” as right" }).click();
+  await h.getByRole("button", { name: "Count as right?" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
   await expect(h.getByRole("list", { name: "Other answers" }).getByRole("listitem")).toHaveCount(1);
   await h.getByRole("button", { name: "Final results" }).click();
   const keep = h.getByRole("button", { name: "Keep “Adinkerke” in the quiz" });

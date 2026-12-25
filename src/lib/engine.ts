@@ -581,7 +581,7 @@ export function accept(game: Game, questionId: string, text: string): Game {
     if (!player || a.correct || !isCorrect(q, a)) continue;
     const streak = (player.streakBefore ?? 0) + 1;
     const points = pointsFor(q, a, true, streak, basePoints(game, q, a));
-    given[id] = { ...a, correct: true, points };
+    given[id] = { ...a, correct: true, points, before: { points: a.points ?? 0, bestStreak: player.bestStreak } };
     players[id] = {
       ...player,
       streak,
@@ -593,6 +593,39 @@ export function accept(game: Game, questionId: string, text: string): Game {
   }
   // Only what someone really answered.
   if (Object.keys(given).every((id) => given[id] === game.answers[q.id]![id])) return game;
+  return {
+    ...game,
+    players,
+    answers: { ...game.answers, [q.id]: given },
+    quiz: { ...game.quiz, questions: game.quiz.questions.map((other) => (other === old ? q : other)) },
+  };
+}
+
+const spelling = (text: string) => normalise(text) || text.trim();
+
+/** Takes `accept` back, as long as the question is on the screen. */
+export function unaccept(game: Game, questionId: string, text: string): Game {
+  const old = currentQuestion(game);
+  if (game.phase !== "reveal" || old?.id !== questionId) return game;
+  const given = { ...game.answers[old.id] };
+  const players = { ...game.players };
+  const undone = Object.entries(given).filter(([, a]) => a.before && spelling(a.text) === spelling(text));
+  if (undone.length === 0) return game;
+  for (const [id, a] of undone) {
+    const { points, bestStreak } = a.before!;
+    given[id] = { ...a, correct: false, points, before: undefined };
+    const player = players[id];
+    if (!player) continue;
+    players[id] = {
+      ...player,
+      streak: 0,
+      bestStreak,
+      correctCount: player.correctCount - 1,
+      correctMs: player.correctMs - a.ms,
+      score: player.score - a.points! + points,
+    };
+  }
+  const q = { ...old, accepted: old.accepted.filter((a) => spelling(a) !== spelling(text)) };
   return {
     ...game,
     players,
@@ -833,6 +866,7 @@ export function remoteView(game: Game): RemoteView {
     question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note },
     waitingFor: stragglers(game),
     others: phase === "reveal" && q?.type === "text" ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
+    accepted: phase === "reveal" && q ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],
     upNext: phase === "finished" ? undefined : quiz.questions[index + 1]?.prompt,
   };
 }

@@ -36,14 +36,34 @@ describe("an answer that was right after all", () => {
   const late = play(seats(["Oostende"]), ...rounds);
   it("puts everyone where they would have been", () => {
     const fixed = e.accept(late, "2", "Ostend");
-    expect(fixed).toEqual(play(seats(["Oostende", "Ostend"]), ...rounds));
+    const plain = (g: Game) => JSON.parse(JSON.stringify(g, (key, value) => (key === "before" ? undefined : value)));
+    expect(plain(fixed)).toEqual(plain(play(seats(["Oostende", "Ostend"]), ...rounds)));
     expect(fixed.players.Bo).toMatchObject({ streak: 2, bestStreak: 2, correctCount: 2 });
     expect(fixed.players.Cas).toBe(late.players.Cas);
     expect(e.report(fixed)[1]!.correct).toBe(3);
     expect(e.playerView(fixed, "Bo")!.result).toMatchObject({ correct: true });
     // And the game goes on from there.
     const last = { Ann: { text: "Oostende" }, Bo: { text: "no" } };
-    expect(play(fixed, last)).toEqual(play(play(seats(["Oostende", "Ostend"]), ...rounds), last));
+    expect(plain(play(fixed, last))).toEqual(plain(play(play(seats(["Oostende", "Ostend"]), ...rounds), last)));
+  });
+  it("can be taken back, and leaves no trace", () => {
+    const fixed = e.accept(late, "2", "Ostend");
+    expect(e.remoteView(fixed).accepted).toEqual([{ key: "ostend", text: "Ostend", count: 2 }]);
+    expect(e.unaccept(fixed, "2", "ostend!")).toEqual(late);
+    // One of two, and someone who left in between.
+    const both = e.accept(fixed, "2", "Gent");
+    expect(e.unaccept(both, "2", "Ostend")).toEqual(e.accept(late, "2", "Gent"));
+    const { Ann: _, ...rest } = fixed.players;
+    expect(e.unaccept({ ...fixed, players: rest }, "2", "Ostend").players.Bo).toEqual(late.players.Bo);
+  });
+  it("takes back nothing else", () => {
+    const fixed = e.accept(late, "2", "Ostend");
+    for (const [id, text] of [["2", "Oostende"], ["2", "Gent"], ["1", "Ostend"]] as const) expect(e.unaccept(fixed, id, text), text).toBe(fixed);
+    const gone = e.advance(fixed, 0);
+    expect(e.unaccept(gone, "2", "Ostend")).toBe(gone);
+    expect(e.remoteView(gone).accepted).toEqual([]);
+    const lobby = seats(["Oostende"]);
+    expect(e.unaccept(lobby, "1", "")).toBe(lobby);
   });
   it("only counts what was given, for a typed question that is on the screen", () => {
     for (const [id, text] of [["2", "Oostende"], ["2", "Brugge"], ["1", "Ostend"], ["2", ""]] as const) expect(e.accept(late, id, text), text).toBe(late);

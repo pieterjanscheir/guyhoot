@@ -341,6 +341,14 @@ it("stores an answer that was right after all, and only for this game", async ()
   expect(game.players[ann]).toMatchObject({ score: 300, streak: 1, correctCount: 1 });
   expect(game.answers.t![ann]).toMatchObject({ correct: true, points: 300 });
   expect((await t.query(api.quizzes.get, { owner, id: "typed" }))!.questions[0]!.accepted).toEqual(["Oostende"]);
+  const undo = (key: string) => t.mutation(api.games.accept, { owner: key, pin, questionId: "t", text: "Ostend", undo: true });
+  await expect(undo(ann)).rejects.toThrow(/Only the host/);
+  await undo(phone);
+  const back = (await t.query(api.games.host, { owner, pin }))!;
+  expect(back.quiz.questions[0]!.accepted).toEqual(["Oostende"]);
+  expect(back.players[ann]).toMatchObject({ score: 0, streak: 0, correctCount: 0 });
+  expect(back.answers.t![ann]).toMatchObject({ correct: false, points: 0 });
+  expect((await t.query(api.games.remote, { pin, key: phone }))!).toMatchObject({ accepted: [], others: [{ text: "Ostend" }] });
 });
 
 it("stores and plays an order question and a word cloud", async () => {
