@@ -677,3 +677,30 @@ it("wants a name others can see", () => {
   // Joined emoji keep what joins them.
   expect(e.join(ann, { id: "y", name: "👩\u200d🚀", look }, 0).players.y!.name).toBe("👩\u200d🚀");
 });
+
+it("a long name never ends in half an emoji", () => {
+  const family = "👨‍👩‍👧‍👦";
+  expect(e.shortName(`${family}🦦🇧🇪`)).toBe(`${family}🦦`);
+  expect(e.shortName("A very long name that goes on")).toBe("A very long name");
+  expect(e.shortName("aaaaaaaaaaaaaaae\u0301")).toBe("aaaaaaaaaaaaaaa");
+  expect(e.shortName(`${"a".repeat(13)}👍🏽`)).toBe("a".repeat(13));
+  expect(e.shortName(`${"a".repeat(12)}👍🏽b`)).toBe(`${"a".repeat(12)}👍🏽`);
+  expect(e.shortName("\u0301".repeat(20))).toBe("\u0301".repeat(16));
+});
+
+it("the crown is for the whole winning team, or for whoever is first", () => {
+  const teams = [{ team: 1, score: 50, players: 1, rank: 1 }, { team: 0, score: 40, players: 2, rank: 2 }];
+  expect(e.wearsCrown(1, 0, teams)).toBe(false);
+  expect(e.wearsCrown(2, 1, teams)).toBe(true);
+  expect(e.wearsCrown(1, 1, [{ team: 1, score: 0, players: 1, rank: 1 }])).toBe(false);
+  expect(e.wearsCrown(1, undefined, [])).toBe(true);
+  expect(e.wearsCrown(2, undefined, [])).toBe(false);
+});
+
+it("the door says at once that nobody can come in, and where to go instead", () => {
+  const game = { phase: "question", locked: false, nextPin: "222222" } as const;
+  expect(e.door(game, null)).toEqual({});
+  expect(e.door({ ...game, locked: true }, null)).toEqual({ closed: "locked" });
+  expect(e.door({ ...game, phase: "finished", locked: true }, { phase: "lobby" })).toEqual({ closed: "over", nextPin: "222222" });
+  expect(e.door({ ...game, phase: "finished" }, { phase: "finished" })).toEqual({ closed: "over" });
+});

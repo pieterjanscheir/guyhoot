@@ -10,7 +10,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Score } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { newId } from "../ids";
-import type { Evening, Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
+import type { Door, Evening, Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
 import { currentLanguage } from "../i18n";
 import { client } from "./client";
 
@@ -336,8 +336,8 @@ export const useTeamSizes = (pin: string): number[] | undefined => useQuery(api.
 
 export const useReview = (pin: string, playerId: string): ReviewLine[] | undefined => useQuery(api.games.review, { pin, playerId });
 
-export function useGameExists(pin: string): boolean | undefined {
-  return useQuery(api.games.exists, { pin });
+export function useDoor(pin: string): Door | null | undefined {
+  return useQuery(api.games.door, { pin });
 }
 
 export async function joinGame(

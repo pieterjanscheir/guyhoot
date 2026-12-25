@@ -10,7 +10,7 @@ import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, same
 import { remoteKey, thisBrowser } from "../seat";
 import { currentLanguage, useLanguage } from "../i18n";
 import { startQuizzes } from "../ready-made";
-import type { Evening, Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
+import type { Door, Evening, Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
 
 // Then next.config.ts should have put remote.ts here. Better no build than one that forgets every quiz.
 // CI looks for these words in what a server version ships.
@@ -375,9 +375,10 @@ export function useReview(pin: string, playerId: string): ReviewLine[] | undefin
 }
 
 /** Lets the join form check a PIN before asking for a name. */
-export function useGameExists(pin: string): boolean | undefined {
+export function useDoor(pin: string): Door | null | undefined {
   const game = useStored<Game>(gameKey(pin));
-  return game === undefined ? undefined : game !== null;
+  const next = useStored<Game>(gameKey(game?.nextPin ?? ""));
+  return game && engine.door(game, next);
 }
 
 export async function joinGame(

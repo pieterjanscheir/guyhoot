@@ -81,6 +81,8 @@ describe("a stranger", () => {
     expect(await t.query(api.games.play, { pin, playerId: "f".repeat(24) })).toBeNull();
     expect(await t.query(api.games.exists, { pin })).toBe(true);
     expect(await t.query(api.games.exists, { pin: "nope" })).toBe(false);
+    expect(await t.query(api.games.door, { pin })).toEqual({});
+    expect(await t.query(api.games.door, { pin: "nope" })).toBeNull();
   });
 
   it("cannot answer without a seat", async () => {

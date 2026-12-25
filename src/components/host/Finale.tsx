@@ -9,7 +9,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame, saveQuiz, setApart, setAuto, setCalm, setLength, setRoomy, setTeams, shuffleGame, useEvening, useOpinions, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, TOGETHER, together } from "@/lib/engine";
+import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, TOGETHER, together, wearsCrown } from "@/lib/engine";
 import { OPINIONS } from "@/lib/cheers";
 import { revengeQuiz, withAccepted } from "@/lib/quiz";
 import { useHidden } from "./hidden";
@@ -85,7 +85,7 @@ export function Finale({ game }: { game: Game }) {
           <Teams game={game} />
         </div>
       )}
-      {!game.together && <>{ranked.some((r) => r.player.score > 0) && <Rocks ranked={ranked.slice(0, 3)} />}<WholeEvening pin={game.pin} /></>}
+      {!game.together && <>{ranked.some((r) => r.player.score > 0) && <Rocks teams={teams} ranked={ranked.slice(0, 3)} />}<WholeEvening pin={game.pin} /></>}
 
       <Opinions pin={game.pin} />
       {prizes.length > 0 && (
@@ -109,8 +109,7 @@ export function Finale({ game }: { game: Game }) {
             headline={crowned} title={game.quiz.title}
             best={ranked.slice(0, 3).map(({ player, rank }) => ({
               look: player.look, name: `${rank}. ${player.name}`, line: [t("{n} shells", { n: player.score }), ...(player.team === undefined || teams.length === 0 ? [] : [t(TOKENS[player.team]!.name)])].join(", "),
-              // With teams the crown is for the whole team.
-              winner: teams.length > 0 ? teams.some((other) => other.team === player.team && other.rank === 1) : rank === 1,
+              winner: wearsCrown(rank, player.team, teams),
             }))}
           />
         )}
@@ -222,7 +221,7 @@ function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
 }
 
 /** The best three sit on rocks in the water; higher rock, higher rank. */
-function Rocks({ ranked }: { ranked: ReturnType<typeof ranking> }) {
+function Rocks({ ranked, teams }: { ranked: ReturnType<typeof ranking>; teams: ReturnType<typeof teamRanking> }) {
   const t = useT();
   const spots = [
     { side: "left-1/2 -translate-x-1/2", top: 0, size: "size-28 sm:size-32", delay: 1.4 },
@@ -244,7 +243,7 @@ function Rocks({ ranked }: { ranked: ReturnType<typeof ranking> }) {
         return (
           <div key={player.id} className={`absolute w-36 text-center sm:w-40 ${spot.side}`} style={{ top: `${spot.top}rem` }}>
             <div className="animate-pop" style={{ animationDelay: `${spot.delay}s` }}>
-              <Otter look={player.look} mood={rank === 1 ? "winner" : undefined} className={`mx-auto ${spot.size}`} />
+              <Otter look={player.look} mood={wearsCrown(rank, player.team, teams) ? "winner" : undefined} className={`mx-auto ${spot.size}`} />
               <div className="mt-3 rounded-2xl bg-paper px-1.5 py-1 text-bark">
                 <p className={`truncate font-bold ${player.name.length > 11 ? "text-sm leading-6" : ""}`}>{rank}. {player.name}</p>
                 <p className="font-semibold">{t("{n} shells", { n: player.score })}</p>

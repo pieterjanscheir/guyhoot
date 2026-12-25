@@ -1,5 +1,5 @@
 /** The list under a shared quiz, for people who play it alone. Pure rules, shared with the server. */
-import { MAX_NAME } from "./engine";
+import { shortName } from "./engine";
 import type { Look } from "./types";
 
 export type Score = { name: string; look: Look; right: number; total: number };
@@ -27,7 +27,7 @@ const byRank = (a: ScoreEntry, b: ScoreEntry) => share(b) - share(a) || a.at - b
 
 /** What a phone sends is not to be trusted. Null when it makes no sense. */
 export function cleanScore({ name, look, right, total }: Score): Score | null {
-  const short = name.trim().slice(0, MAX_NAME);
+  const short = shortName(name.trim());
   const whole = Number.isInteger(right) && Number.isInteger(total) && right >= 0 && right <= total && total >= 1 && total <= 100;
   return short && whole ? { name: short, look, right, total } : null;
 }

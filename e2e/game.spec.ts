@@ -137,7 +137,6 @@ test("names that are taken, leaving, and closing the door", async ({ room }) => 
   await ann.getByRole("button", { name: "Leave the game" }).click();
   await expect(h.getByText("0 otters in the water")).toBeVisible();
   await h.getByRole("button", { name: "Close the door" }).click();
-  await ann.getByRole("button", { name: "Take a seat" }).click();
   await expect(ann.getByText("closed the door")).toBeVisible();
 });
 
@@ -664,4 +663,55 @@ test("the big screen also fits a tablet on its side, an upright one, and a phone
     await expect(h.getByText("Leuven"), `${width}x${height}`).toBeInViewport({ ratio: 1 });
     await expect(h.getByRole("button", { name: "Close question" })).toBeInViewport({ ratio: 1 });
   }
+});
+
+test("a phone that already joined takes over a seat, and leaves no empty one behind", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Spare seat", "One?\n* yes\n- no");
+  const pin = await room.host(h, "Spare seat");
+  await room.join(pin, "Ann");
+  const spare = await room.join(pin, "Bob2");
+  await start(h);
+  await h.getByRole("button", { name: "let someone in, or out" }).click();
+  const dialog = h.getByRole("dialog", { name: "Who is in" });
+  await dialog.getByRole("button", { name: "Other phone for Ann" }).click();
+  await expect(dialog.getByText("The shells come along")).toBeVisible();
+  const link = (await dialog.getByRole("link").getAttribute("href"))!;
+  await spare.goto(link);
+  await expect(spare.getByText("already plays along as Bob2")).toBeVisible();
+  await accessible(spare, "taking over a seat");
+  await spare.getByRole("button", { name: "Stay Bob2" }).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await spare.goto(link);
+  await spare.getByRole("button", { name: "Take over" }).click();
+  await expect(spare.getByRole("banner")).toContainText("Ann");
+  await expect(dialog.getByRole("listitem")).toHaveText([/Ann/]);
+});
+
+test("a door that is closed says so before anyone builds an otter", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Door", "One?\n* yes\n- no");
+  const pin = await room.host(h, "Door");
+  const ann = await room.join(pin, "Ann");
+  const late = await room.phone();
+  await late.goto(`/play/${pin}`);
+  await late.getByLabel("Your name").fill("Bo");
+  await h.getByRole("button", { name: "Close the door" }).click();
+  await expect(late.getByText("The host has closed the door.")).toBeVisible();
+  await accessible(late, "a closed door");
+  await h.getByRole("button", { name: "Reopen the door" }).click();
+  await expect(late.getByLabel("Your name")).toHaveValue("Bo");
+  await start(h);
+  await h.getByRole("button", { name: "End game" }).click();
+  await h.getByRole("button", { name: "End it now?" }).click();
+  await expect(late.getByText("This game is over.")).toBeVisible();
+  const next = await room.host(h, "Door");
+  await expect(late.getByRole("link", { name: "Another PIN" })).toBeVisible();
+  // A closed door is not about the name.
+  await h.getByRole("button", { name: "Close the door" }).click();
+  await ann.getByRole("button", { name: "Join the next game" }).click();
+  await expect(ann.getByText("The host has closed the door.")).toBeVisible();
+  await expect(ann.getByRole("link", { name: "Join with another name" })).toHaveCount(0);
+  await late.getByRole("link", { name: "Join the next game" }).click();
+  await late.waitForURL(`**/play/${next}`);
 });

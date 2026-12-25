@@ -382,6 +382,15 @@ export const remoteNext = query({
 
 /* ---------- player ---------- */
 
+export const door = query({
+  args: { pin: v.string() },
+  handler: async (ctx, { pin }) => {
+    const game = await findGame(ctx, pin);
+    return game && engine.door(game, game.nextPin ? await findGame(ctx, game.nextPin) : null);
+  },
+});
+
+/** For pages from before `door`. */
 export const exists = query({
   args: { pin: v.string() },
   handler: async (ctx, { pin }) => (await findGame(ctx, pin)) !== null,

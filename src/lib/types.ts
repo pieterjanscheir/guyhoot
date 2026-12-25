@@ -193,6 +193,9 @@ export type TogetherScore = { right: number; asked: number; stars: number };
 
 export type TeamStanding = { team: number; score: number; players: number; rank: number };
 
+/** What a PIN leads to, for someone who is not in yet. */
+export type Door = { closed?: "over" | "locked"; nextPin?: string };
+
 /** What a phone is allowed to know. Never contains answers before the reveal. */
 export type PlayerView = {
   pin: string;

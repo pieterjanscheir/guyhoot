@@ -19,7 +19,7 @@ import type {
   Evening,
   RemoteView,
   ReviewLine,
-  TeamStanding, TogetherScore,
+  Door, TeamStanding, TogetherScore,
 } from "./types";
 
 export const READY_MS = 4000;
@@ -97,6 +97,14 @@ export function preparedNext(game: Pick<Game, "createdAt">, others: Pick<Game, "
   return (later.findLast((g) => g.phase !== "lobby") ?? later[0])?.pin;
 }
 
+/** What someone finds who types the PIN: before they build an otter, not after. */
+export function door(game: Pick<Game, "phase" | "locked" | "nextPin">, next: Pick<Game, "phase"> | null | undefined): Door {
+  return {
+    closed: game.phase === "finished" ? "over" : game.locked ? "locked" : undefined,
+    nextPin: canJoin(next) ? game.nextPin : undefined,
+  };
+}
+
 /** Whether pointing a phone to this game still makes sense. */
 export const canJoin = (game: Pick<Game, "phase"> | null | undefined): boolean => !!game && game.phase !== "finished";
 
@@ -166,6 +174,20 @@ export function numbering(questions: Question[], index: number): Numbering | nul
 
 /* ---------- players ---------- */
 
+/** One character as people see it: with its accents, or a whole flag or family. */
+const SEEN = /\p{RI}\p{RI}|\P{M}(?:[\p{M}\p{EMod}\u{E0020}-\u{E007F}]|\u200d.)*|./gsu;
+
+/** At most `MAX_NAME`, without cutting an emoji in half. */
+export function shortName(name: string): string {
+  if (name.length <= MAX_NAME) return name;
+  let short = "";
+  for (const [seen] of name.matchAll(SEEN)) {
+    if (short.length + seen.length > MAX_NAME) break;
+    short += seen;
+  }
+  return short;
+}
+
 /** What others see of a name. Some characters show nothing at all. */
 const readable = (name: string) => name.replace(/\p{Default_Ignorable_Code_Point}/gu, "").trim().toLowerCase();
 
@@ -174,7 +196,7 @@ export function join(
   input: { id: string; name: string; look: Look; bot?: boolean },
   now: number,
 ): Game {
-  const name = input.name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
+  const name = shortName(input.name.replace(/\s+/g, " ").trim());
   const visible = readable(name);
   if (!visible) throw new GameError("Pick a name first.");
   if (game.phase === "finished") throw new GameError("This game is over.");
@@ -369,6 +391,10 @@ export function pickTeam(game: Game, playerId: string, team: number): Game {
   if (player.team === team) return game;
   return { ...game, players: { ...game.players, [playerId]: { ...player, team } } };
 }
+
+/** With teams the crown is for the whole team. */
+export const wearsCrown = (rank: number, team: number | undefined, teams: TeamStanding[]): boolean =>
+  teams.length > 0 ? teams.some((t) => t.team === team && t.rank === 1 && t.score > 0) : rank === 1;
 
 /** A team scores the average of its members, so uneven teams still have an even chance. */
 export function teamRanking(game: Game): TeamStanding[] {

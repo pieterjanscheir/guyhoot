@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { removeScore, saveScore, serverNow, useCloses, useScores } from "@/lib/backend";
-import { MAX_NAME } from "@/lib/engine";
+import { shortName } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { sameLine } from "@/lib/scores";
 import { rememberedMe, rememberMe } from "@/lib/seat";
@@ -59,7 +59,7 @@ export function AddScore({ share, right, total }: { share: string; right: number
         >
           <div className="flex items-center gap-3">
             <Otter look={look} className="size-14 shrink-0" />
-            <input className="field min-w-0 flex-1 text-xl font-bold" aria-label={t("Your name")} placeholder={t("Your name")} autoComplete="nickname" maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="field min-w-0 flex-1 text-xl font-bold" aria-label={t("Your name")} placeholder={t("Your name")} autoComplete="nickname" value={name} onChange={(e) => setName(shortName(e.target.value))} />
           </div>
           <button className="btn btn-main w-full" disabled={busy || !name.trim()}>{t("Put me on the list")}</button>
           <p className="text-sm text-mist">{t("Everyone with the link to this quiz can see the list. Only your best try counts.")}</p>
