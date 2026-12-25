@@ -266,6 +266,11 @@ test("a music round: a part of a song on the big screen alone", async ({ room })
   await accessible(h, "choosing a part of a song");
   await h.getByRole("button", { name: "Use this part" }).click();
   await expect(h.getByRole("button", { name: "Remove sound" })).toBeVisible();
+  const chosen = h.getByLabel("Sound clip");
+  const long = await chosen.getAttribute("src");
+  // A short one needs no choice. It also fits twice in the storage of WebKit, which has room for half as much text.
+  await h.getByLabel("Replace sound").setInputFiles({ name: "short.wav", mimeType: "audio/wav", buffer: tone(6) });
+  await expect(chosen).not.toHaveAttribute("src", long!);
   await h.getByRole("button", { name: "Host this quiz" }).click();
   await h.waitForURL(/\/host\/\d{6}/);
   const ann = await room.join(h.url().split("/").pop()!, "Ann");
@@ -275,7 +280,7 @@ test("a music round: a part of a song on the big screen alone", async ({ room })
   await expect(clip).toBeVisible();
   const state = () => clip.evaluate((a: HTMLAudioElement) => ({ at: a.currentTime, paused: a.paused, length: Math.round(a.duration) }));
   await expect.poll(async () => (await state()).at).toBeGreaterThan(0);
-  expect(await state()).toMatchObject({ paused: false, length: 30 });
+  expect(await state()).toMatchObject({ paused: false, length: 6 });
   await expect(ann.locator("audio")).toHaveCount(0);
   await ann.getByRole("button", { name: "This" }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
