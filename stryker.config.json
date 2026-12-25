@@ -1,7 +1,7 @@
 {
   "testRunner": "vitest",
   "vitest": {
-    "configFile": "vitest.config.mts"
+    "configFile": "vitest.rules.config.mts"
   },
   "mutate": [
     "src/lib/clip.ts",
