@@ -270,12 +270,16 @@ test("the host's phone as a remote control", async ({ room }) => {
   await p.waitForURL(`**/remote/${third}`);
 });
 
-test("the big screen reads aloud", async ({ room, browserName }) => {
+test("the big screen reads aloud", async ({ room }) => {
   const h = await room.open();
   // The machines that run this have no voices.
   await h.addInitScript(() => {
     const said: string[] = [];
     Object.assign(window, { said });
+    // Browsers differ in what counts as touched after a refresh.
+    const touched = { hasBeenActive: false };
+    Object.defineProperty(navigator, "userActivation", { value: touched });
+    window.addEventListener("pointerdown", () => { touched.hasBeenActive = true; }, true);
     Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], cancel: () => said.push("-"), speak: (u: { text: string }) => said.push(u.text) } });
     Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class { constructor(public text: string) {} } });
   });
@@ -297,11 +301,9 @@ test("the big screen reads aloud", async ({ room, browserName }) => {
   await h.getByRole("button", { name: "Not reading aloud" }).click();
   await h.reload();
   const tap = h.getByRole("button", { name: "Tap to hear the voice" });
-  if (browserName === "chromium") {
-    await expect(tap).toBeVisible();
-    expect(await said()).not.toContain("Right answer");
-    await tap.click();
-  }
+  await expect(tap).toBeVisible();
+  expect(await said()).not.toContain("Right answer");
+  await tap.click();
   await expect.poll(said).toMatch(/Right answer: Three\|Dutch, French and German\.$/);
   await expect(tap).toHaveCount(0);
 });
