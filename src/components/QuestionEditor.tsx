@@ -149,7 +149,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
                 );
               })}
         </div>
-        {q.options.some((o) => o.image) && <p className="mt-2 text-mist">{t("Leave the text next to a picture empty if it gives the answer away.")}</p>}
+        {q.type !== "order" && q.options.some((o) => o.image) && <p className="mt-2 text-mist">{t("Leave the text next to a picture empty if it gives the answer away.")}</p>}
         {q.type === "text" && q.accepted.length < MAX_ACCEPTED && (
           <button className="btn mt-3" onClick={() => set({ accepted: [...q.accepted, ""] })}>{t("Add another spelling")}</button>
         )}

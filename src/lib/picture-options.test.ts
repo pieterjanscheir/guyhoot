@@ -29,9 +29,12 @@ it("calls a picture without a text by its place", () => {
   expect(e.inWords(flags, { choices: ["a", "b"], text: "", correct: false })).toBe("Cuba / 🖼️ 2");
   expect(spoken(open, "nl")).toEqual(["Cuba", "Foto 2", "Chile"]);
   expect(spoken(done, "en")).toEqual(["Right answer: Picture 2, Chile"]);
-  const order: Question = { ...flags, type: "order", correct: [], options: ["a", "b", "c"].map((id) => ({ id, text: "", image: image + id })) };
-  expect(e.quizProblems({ ...quiz, questions: [order] })).toEqual([]);
-  expect(e.inWords(order, { choices: ["c", "a", "b"], text: "", correct: false })).toBe("🖼️ 3 > 🖼️ 1 > 🖼️ 2");
+});
+
+it("needs a text next to pictures to put in order, as their place is the answer", () => {
+  const order = (text: string): Question => ({ ...flags, type: "order", correct: [], options: ["a", "b", "c"].map((id) => ({ id, text: text && text + id, image: image + id })) });
+  expect(e.quizProblems({ ...quiz, questions: [order("")] })[0]!.message).toBe("Question 1: fill in every option.");
+  expect(e.quizProblems({ ...quiz, questions: [order("x")] })).toEqual([]);
 });
 
 it("shows phones the pictures, and only afterwards which one was right", () => {

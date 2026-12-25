@@ -7,9 +7,9 @@ import { ErrorText, useAction } from "./ui";
 /** In days from today. Names stay for a month, so a list cannot be open for longer. */
 const CHOICES = [0, 1, 2, 6, 13, 27];
 
-function useDay() {
+function useDay(options: Intl.DateTimeFormatOptions = {}) {
   const locale = useLanguage() === "nl" ? "nl-BE" : "en-GB";
-  return (at: number) => new Date(at).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
+  return (at: number) => new Date(at).toLocaleString(locale, { weekday: "long", day: "numeric", month: "long", ...options });
 }
 
 /** For the owner: until when scores count. */
@@ -39,8 +39,9 @@ export function ChooseDeadline({ quizId, share }: { quizId: string; share: strin
 /** For the players. Nothing when there is no deadline. */
 export function Deadline({ share }: { share: string }) {
   const t = useT();
-  const day = useDay();
+  // With the time: the end of the owner's day is another moment elsewhere.
+  const moment = useDay({ hour: "2-digit", minute: "2-digit" });
   const closes = useCloses(share);
   if (!closes) return null;
-  return <p className="mt-4 text-mist">{t(serverNow() < closes ? "Your score counts until the end of {day}." : "The list closed at the end of {day}. You can still practise.", { day: day(closes) })}</p>;
+  return <p className="mt-4 text-mist">{t(serverNow() < closes ? "Your score counts until {moment}." : "The list closed on {moment}. You can still practise.", { moment: moment(closes) })}</p>;
 }

@@ -193,7 +193,9 @@ function Editor({ initial }: { initial: Quiz }) {
               }
               onPicture={(done) => {
                 // Several can be on their way at once.
-                const all = Promise.all([picture.current, done]).then(() => {});
+                const all = Promise.allSettled([picture.current, done]).then((results) => {
+                  for (const one of results) if (one.status === "rejected") throw one.reason;
+                });
                 picture.current = all;
                 // Whoever waits for it hears about a failure; later attempts are not held up by it.
                 all.catch(() => { if (picture.current === all) picture.current = Promise.resolve(); });

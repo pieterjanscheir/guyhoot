@@ -330,8 +330,8 @@ export const dutch = {
   "Copy link": "Link kopiëren",
   "New scores count until the end of": "Nieuwe scores tellen tot het einde van",
   "No deadline": "Geen einddatum",
-  "Your score counts until the end of {day}.": "Je score telt tot het einde van {day}.",
-  "The list closed at the end of {day}. You can still practise.": "De lijst is gesloten sinds het einde van {day}. Oefenen kan nog altijd.",
+  "Your score counts until {moment}.": "Je score telt tot {moment}.",
+  "The list closed on {moment}. You can still practise.": "De lijst is gesloten sinds {moment}. Oefenen kan nog altijd.",
   "Stop sharing": "Niet meer delen",
 
   // Editor

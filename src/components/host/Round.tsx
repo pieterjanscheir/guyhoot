@@ -150,7 +150,7 @@ function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers:
           <li key={option.id} className={`flex animate-rise items-center gap-4 rounded-2xl bg-paper px-4 font-bold text-bark ${tight ? "min-h-14 py-1 text-xl sm:text-2xl" : "min-h-18 py-2 text-2xl sm:text-3xl"}`} style={{ animationDelay: `${i * 70}ms` }}>
             {reveal && <span className="w-8 text-right tabular-nums">{i + 1}</span>}
             <Token index={shown.indexOf(option)} className={tight ? "size-10" : "size-13"} />
-            {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: q.options.indexOf(option) + 1 })} className={`max-w-[40%] object-contain ${tight ? "h-14" : "h-20"}`} />}
+            {option.image && <img src={option.image} alt="" className={`max-w-[40%] object-contain ${tight ? "h-14" : "h-20"}`} />}
             <span className="min-w-0 flex-1 break-words">{option.text}</span>
           </li>
         ))}

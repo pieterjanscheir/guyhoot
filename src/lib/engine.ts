@@ -932,10 +932,11 @@ export function quizProblems(
     }
     if (q.type === "cloud" || q.type === "slide") return;
     if (q.options.length < 2) add("needs at least two options.");
-    if (q.options.some((o) => !optionName(q, o))) add("fill in every option.");
+    // Its place would give away the order, so there a picture needs a text.
+    if (q.options.some((o) => !(q.type === "order" ? o.text.trim() : optionName(q, o)))) add("fill in every option.");
     if (q.type === "order") {
       if (q.options.length === 2) add("needs at least three things to put in order.");
-      if (new Set(q.options.map((o) => normalise(o.text) || optionName(q, o))).size < q.options.length) add("has two things that are the same.");
+      if (new Set(q.options.map((o) => normalise(o.text) || o.text.trim())).size < q.options.length) add("has two things that are the same.");
       return;
     }
     if (q.type !== "poll" && q.correct.length === 0) add("mark a right answer.");
