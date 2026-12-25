@@ -273,6 +273,8 @@ export const dutch = {
   "Edit": "Bewerken",
   "Practise": "Oefenen",
   "Copy": "Kopiëren",
+  "Reading aloud": "Leest voor",
+  "Not reading aloud": "Leest niet voor",
   "Print": "Afdrukken",
   "Answers": "Antwoorden",
   "Mark the right spot with a cross.": "Zet een kruisje op de juiste plek.",

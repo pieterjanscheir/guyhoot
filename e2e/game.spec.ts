@@ -269,3 +269,25 @@ test("the host's phone as a remote control", async ({ room }) => {
   await p.getByRole("link", { name: "Go to the other game" }).click();
   await p.waitForURL(`**/remote/${third}`);
 });
+
+test("the big screen reads aloud", async ({ room }) => {
+  const h = await room.open();
+  // The machines that run this have no voices.
+  await h.addInitScript(() => {
+    const said: string[] = [];
+    Object.assign(window, { said });
+    Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], cancel: () => said.push("-"), speak: (u: { text: string }) => said.push(u.text) } });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class { constructor(public text: string) {} } });
+  });
+  const said = () => h.evaluate(() => (window as unknown as { said: string[] }).said.join("|"));
+  const pin = await room.host(h, BELGIUM);
+  const ann = await room.join(pin, "Ann");
+  await h.getByRole("button", { name: "Not reading aloud" }).click();
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await expect.poll(said).toMatch(/-\|How many official languages does Belgium have\?\|One\|Two\|Three\|Four$/);
+  await ann.getByRole("button", { name: "Three" }).click();
+  await expect.poll(said).toMatch(/Four\|-\|Right answer: Three\|Dutch, French and German\.$/);
+  await h.getByRole("button", { name: "Reading aloud", exact: true }).click();
+  await expect.poll(said).toMatch(/German\.\|-$/);
+});

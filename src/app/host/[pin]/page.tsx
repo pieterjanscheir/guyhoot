@@ -1,5 +1,5 @@
 "use client";
-import { T, useT } from "@/lib/i18n";
+import { T, useLanguage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,7 +19,8 @@ import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/
 import { advanceGame, endGame, extendQuestion, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
 import { GRACE_MS } from "@/lib/engine";
-import { play, useMusic, useMuted, useWantsMusic } from "@/lib/sound";
+import { play, useMusic, useMuted, useWantsMusic, useWantsReader } from "@/lib/sound";
+import { canSpeak, useReader } from "@/lib/speech";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
 import type { Game } from "@/lib/types";
@@ -78,6 +79,8 @@ function Host({ game }: { game: Game }) {
   const [muted, toggleMuted] = useMuted();
   const [music, toggleMusic] = useWantsMusic();
   useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" ? "thinking" : null);
+  const [reader, toggleReader] = useWantsReader();
+  useReader(game, reader && !muted, useLanguage());
   useBots(game);
   useWakeLock(phase !== "finished");
 
@@ -151,6 +154,7 @@ function Host({ game }: { game: Game }) {
         )}
         {phase === "question" && <MoreTime pin={pin} index={index} />}
         {phase !== "finished" && !muted && <Icon name={music ? t("Music on") : t("Music off")} on={music} onClick={toggleMusic}>🎵</Icon>}
+        {phase !== "finished" && !muted && canSpeak() && <Icon name={reader ? t("Reading aloud") : t("Not reading aloud")} on={reader} onClick={toggleReader}>🗣️</Icon>}
         {phase !== "finished" && <RemoteControl game={game} />}
         <FullScreen />
         <Icon name={muted ? t("Sound off") : t("Sound on")} on={!muted} onClick={toggleMuted}>{muted ? "🔇" : "🔊"}</Icon>

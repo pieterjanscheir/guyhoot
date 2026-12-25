@@ -4,10 +4,12 @@ import { useEffect, useSyncExternalStore } from "react";
 
 const MUTED = "guyhoot:muted";
 const MUSIC = "guyhoot:music";
+const READER = "guyhoot:reader";
 let ctx: AudioContext | null = null;
 const listeners = new Set<() => void>();
 
 const isMuted = () => localStorage.getItem(MUTED) === "1";
+const wantsReader = () => localStorage.getItem(READER) === "1";
 const wantsMusic = () => localStorage.getItem(MUSIC) === "1";
 
 /** A choice kept in this browser, the same in all its tabs. */
@@ -34,6 +36,7 @@ function useSwitch(key: string, read: () => boolean): [boolean, () => void] {
 }
 
 export const useMuted = () => useSwitch(MUTED, isMuted);
+export const useWantsReader = () => useSwitch(READER, wantsReader);
 export const useWantsMusic = () => useSwitch(MUSIC, wantsMusic);
 
 function note(freq: number, at: number, length: number, volume: number, type: OscillatorType = "sine", bendTo?: number) {
