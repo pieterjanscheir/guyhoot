@@ -76,16 +76,42 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Start Convex on this machine, without an account
-        env:
-          CONVEX_AGENT_MODE: anonymous
+      - name: How to start Convex on this machine, without an account
         run: |
+          cat > "$RUNNER_TEMP/start-convex.sh" <<'END'
           npx convex dev > convex.log 2>&1 &
           for _ in $(seq 120); do
             if grep -q "Convex functions ready" convex.log; then break; fi
             sleep 1
           done
           cat convex.log
+          grep -q "Convex functions ready" convex.log
+          END
+      - name: Fill a database with the version on master
+        env:
+          CONVEX_AGENT_MODE: anonymous
+        run: |
+          git fetch --depth=1 origin master
+          git checkout --detach FETCH_HEAD
+          bash "$RUNNER_TEMP/start-convex.sh"
+          run() { npx convex run "$@"; }
+          owner=$(printf 'e%.0s' {1..48})
+          player=$(printf 'a%.0s' {1..24})
+          run quizzes:seed "{\"owner\":\"$owner\"}"
+          pin=$(run games:create "{\"owner\":\"$owner\",\"quizId\":\"sample-belgium\"}" | grep -oE '[0-9]{6}' | tail -1)
+          run games:join "{\"pin\":\"$pin\",\"id\":\"$player\",\"name\":\"Ann\",\"look\":{\"body\":0,\"eyes\":0,\"hat\":0}}"
+          echo "OLD_PIN=$pin" >> "$GITHUB_ENV"
+          pkill -f "convex dev"
+          sleep 2
+      - name: Update that database to this version, as a deployment would
+        env:
+          CONVEX_AGENT_MODE: anonymous
+        run: |
+          git checkout --detach "$GITHUB_SHA"
+          bash "$RUNNER_TEMP/start-convex.sh"
+          # The game from before is still there, and this version can play it.
+          npx convex run games:play "{\"pin\":\"$OLD_PIN\",\"playerId\":\"$(printf 'a%.0s' {1..24})\"}" | tee old-game.txt
+          grep -q '"Ann"' old-game.txt
           grep "^NEXT_PUBLIC_CONVEX_URL=" .env.local | sed "s/^NEXT_PUBLIC/E2E/" >> "$GITHUB_ENV"
       - run: npm run e2e -- --project=convex --repeat-each=3
       - name: Keep the report of a failure

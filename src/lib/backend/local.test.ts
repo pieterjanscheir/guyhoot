@@ -164,3 +164,47 @@ it("gives a running question more time, once", async () => {
   await local.extendQuestion(pin, 1);
   expect(game(pin).phaseEndsAt).toBe(phaseEndsAt! + 10_000);
 });
+
+describe("the host's phone", () => {
+  it("lets in whoever has the code, once, for every game of the evening", async () => {
+    const pin = await local.createGame("sample-belgium");
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    const prepared = await local.createGame("sample-winter");
+    await expect(local.claimRemote(pin, "c".repeat(24))).rejects.toThrow(/does not work/);
+    await local.inviteRemote(pin);
+    await local.claimRemote(pin, game(pin).remoteCode!);
+    const { remote, remoteCode } = game(pin);
+    expect([remote?.length, remoteCode, game(prepared).remote]).toEqual([24, undefined, remote]);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    const later = await local.createGame("sample-web");
+    expect(game(later).remote).toBe(remote);
+    await local.dropRemote(later);
+    expect([pin, prepared, later].map((one) => game(one).remote)).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+describe("scores under a shared quiz", () => {
+  it("keeps the best try of this browser until sharing stops", async () => {
+    const share = await local.shareQuiz("sample-belgium");
+    const stored = () => JSON.parse(localStorage.getItem(`guyhoot:scores:${share}`) ?? "null");
+    await expect(local.saveScore("nope", { name: "Ann", look, right: 1, total: 7 })).rejects.toThrow(/not shared/);
+    await expect(local.saveScore(share, { name: "Ann", look, right: 8, total: 7 })).rejects.toThrow(/cannot be right/);
+    await local.saveScore(share, { name: "Ann", look, right: 5, total: 7 });
+    await local.saveScore(share, { name: "Ann", look, right: 4, total: 7 });
+    expect(stored()).toMatchObject([{ name: "Ann", right: 5 }]);
+    await local.unshareQuiz("sample-belgium");
+    expect(stored()).toBeNull();
+  });
+});
+
+it("switches the speed bonus off, and gives more time", async () => {
+  const pin = await local.createGame("sample-belgium");
+  await local.joinGame(pin, { name: "Ann", look });
+  await local.setCalm(pin, true);
+  await step(pin);
+  await step(pin);
+  const before = game(pin).phaseEndsAt!;
+  await local.extendQuestion(pin, 0);
+  expect(game(pin)).toMatchObject({ calm: true, phase: "question" });
+  expect(game(pin).phaseEndsAt).toBeGreaterThan(before);
+});
