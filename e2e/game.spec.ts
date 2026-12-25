@@ -270,7 +270,7 @@ test("the host's phone as a remote control", async ({ room }) => {
   await p.waitForURL(`**/remote/${third}`);
 });
 
-test("the big screen reads aloud", async ({ room }) => {
+test("the big screen reads aloud", async ({ room, browserName }) => {
   const h = await room.open();
   // The machines that run this have no voices.
   await h.addInitScript(() => {
@@ -279,10 +279,12 @@ test("the big screen reads aloud", async ({ room }) => {
     Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], cancel: () => said.push("-"), speak: (u: { text: string }) => said.push(u.text) } });
     Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class { constructor(public text: string) {} } });
   });
-  const said = () => h.evaluate(() => (window as unknown as { said: string[] }).said.join("|"));
+  const said = () => h.evaluate(() => (window as unknown as { said: string[] }).said.filter((x) => x !== " ").join("|"));
   const pin = await room.host(h, BELGIUM);
   const ann = await room.join(pin, "Ann");
   await h.getByRole("button", { name: "Not reading aloud" }).click();
+  // Said during the tap itself, or an iPad stays silent for good.
+  await expect.poll(said).toMatch(/Reading aloud$/);
   await start(h);
   await h.getByRole("button", { name: "Skip ahead" }).click();
   await expect.poll(said).toMatch(/-\|How many official languages does Belgium have\?\|One\|Two\|Three\|Four$/);
@@ -290,4 +292,16 @@ test("the big screen reads aloud", async ({ room }) => {
   await expect.poll(said).toMatch(/Four\|-\|Right answer: Three\|Dutch, French and German\.$/);
   await h.getByRole("button", { name: "Reading aloud", exact: true }).click();
   await expect.poll(said).toMatch(/German\.\|-$/);
+
+  // After a refresh a browser is silent until a tap, so it asks for one.
+  await h.getByRole("button", { name: "Not reading aloud" }).click();
+  await h.reload();
+  const tap = h.getByRole("button", { name: "Tap to hear the voice" });
+  if (browserName === "chromium") {
+    await expect(tap).toBeVisible();
+    expect(await said()).not.toContain("Right answer");
+    await tap.click();
+  }
+  await expect.poll(said).toMatch(/Right answer: Three\|Dutch, French and German\.$/);
+  await expect(tap).toHaveCount(0);
 });

@@ -30,6 +30,8 @@ it("autopilot leaves time to read it", () => {
   const g = steps(e.setAuto(seat(quizOf(ROUNDS)), true, 0), 1);
   expect(e.tick(g, 9_999)).toBe(g);
   expect(e.tick(g, 10_000)).toMatchObject({ index: 1, phase: "ready" });
+  const long = steps(e.setAuto(seat({ ...quizOf(ROUNDS), questions: [{ ...quizOf(ROUNDS).questions[0]!, note: "x".repeat(240) }, ...quizOf(ROUNDS).questions.slice(1)] }), true, 0), 1);
+  expect(long.phaseEndsAt! - long.phaseStartedAt).toBeGreaterThan(16_000);
 });
 
 it("shuffling leaves it where it is and loses nothing", () => {

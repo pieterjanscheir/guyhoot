@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
 import { useMessage, useT, type Text } from "@/lib/i18n";
 import { MoonTimer } from "@/components/MoonTimer";
 import { PictureBoard } from "@/components/PictureBoard";
 import { SlowPicture } from "@/components/SlowPicture";
+import { useHidden } from "./hidden";
 import { Token, TOKENS } from "@/components/Token";
 import { Owl } from "@/components/Owl";
 import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
@@ -68,11 +68,11 @@ export function Round({ game }: { game: Game }) {
           : q.type === "pin"
           ? <Pins q={q} game={game} reveal={phase === "reveal"} />
           : q.type === "cloud"
-          ? <Cloud answers={answers} reveal={phase === "reveal"} />
+          ? <Cloud pin={game.pin} question={q.id} answers={answers} reveal={phase === "reveal"} />
           : q.type === "order"
           ? <Order q={q} pin={game.pin} answers={answers} reveal={phase === "reveal"} />
           : q.type === "text"
-          ? <TypedAnswers q={q} answers={answers} reveal={phase === "reveal"} />
+          ? <TypedAnswers pin={game.pin} q={q} answers={answers} reveal={phase === "reveal"} />
           : <Options q={q} answers={answers} reveal={phase === "reveal"} />}
       </div>
       {phase === "reveal" && q.note && <p className="animate-rise rounded-2xl bg-pine px-6 py-4 text-xl"><strong className="text-amber">{t("Did you know?")}</strong> {q.note}</p>}
@@ -130,16 +130,10 @@ function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers:
   );
 }
 
-/** What the host clicked away: not every joke is fit for a big screen. */
-function useHidden(): [Set<string>, (key: string) => void] {
-  const [hidden, setHidden] = useState(new Set<string>());
-  return [hidden, (key) => setHidden((now) => new Set(now).add(key))];
-}
-
 /** Bigger means more people typed it. Nothing shows before the end, so nobody copies. */
-function Cloud({ answers, reveal }: { answers: Answer[]; reveal: boolean }) {
+function Cloud({ pin, question, answers, reveal }: { pin: string; question: string; answers: Answer[]; reveal: boolean }) {
   const t = useT();
-  const [hidden, hide] = useHidden();
+  const [hidden, hide] = useHidden(pin, question);
   if (!reveal) return <p className="text-center text-3xl text-mist">{t("Type a word on your phone")}</p>;
   const words = grouped(answers).filter((w) => !hidden.has(w.key)).slice(0, 40);
   if (words.length === 0 && hidden.size === 0) return <p className="text-center text-3xl text-mist">{t("Nobody found a word")}</p>;
@@ -167,9 +161,9 @@ function grouped(answers: Answer[]): { key: string; text: string; count: number 
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
-function TypedAnswers({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
+function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; answers: Answer[]; reveal: boolean }) {
   const t = useT();
-  const [hidden, hide] = useHidden();
+  const [hidden, hide] = useHidden(pin, q.id);
   if (!reveal) return <p className="text-center text-3xl text-mist">{t("Type your answer on your phone")}</p>;
   const others = grouped(answers.filter((a) => !a.correct)).filter((o) => !hidden.has(o.key)).slice(0, 8);
   return (

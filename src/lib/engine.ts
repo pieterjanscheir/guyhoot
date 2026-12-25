@@ -262,11 +262,15 @@ export function teamRanking(game: Game): TeamStanding[] {
 
 /* ---------- phases ---------- */
 
+/** How long it takes to read a text out loud. */
+const aloud = (text: string) => text.length * 70;
+
 /** Only autopilot puts a clock on the screens between questions. */
 function pause(game: Game, phase: Phase): number | undefined {
   if (!game.auto) return undefined;
-  if (phase === "reveal" && currentQuestion(game)?.type === "slide") return AUTO_SLIDE_MS;
-  if (phase === "reveal") return AUTO_REVEAL_MS + (currentQuestion(game)?.note ? AUTO_NOTE_MS : 0);
+  const q = currentQuestion(game);
+  if (phase === "reveal" && q?.type === "slide") return Math.max(AUTO_SLIDE_MS, aloud(`${q.prompt} ${q.note ?? ""}`));
+  if (phase === "reveal") return AUTO_REVEAL_MS + (q?.note ? Math.max(AUTO_NOTE_MS, aloud(q.note)) : 0);
   return phase === "standings" ? AUTO_STANDINGS_MS : undefined;
 }
 

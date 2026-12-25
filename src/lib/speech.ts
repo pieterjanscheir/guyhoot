@@ -1,14 +1,12 @@
-"use client";
 /** Reads the big screen aloud with the voices of the device itself: nothing is sent to us or paid for. */
-import { useEffect } from "react";
 import { correctLabels, currentQuestion, shownOptions } from "./engine";
 import { translate, translateMessage, type Language } from "./i18n";
 import type { Game, Quiz } from "./types";
 
 /** Small words that nearly every sentence has, and that the other language does not. */
 const TELLTALE: Record<Language, Set<string>> = {
-  en: new Set("the of and what which who how many where when does did you your to are has was were with from first".split(" ")),
-  nl: new Set("de het een van en wat welke welk wie hoe hoeveel waar wanneer je jouw zijn heeft werd met uit eerste niet".split(" ")),
+  en: new Set("the and what which who how many where when does did you your are has were with from first".split(" ")),
+  nl: new Set("de het een van en wat welke welk wie hoe hoeveel waar wanneer je jouw zijn heeft werd uit eerste niet".split(" ")),
 };
 
 /** The language a quiz is written in, which need not be that of the buttons. */
@@ -55,14 +53,8 @@ export function say(lines: string[], language: Language, after: boolean) {
   }
 }
 
-export function useReader(game: Game, on: boolean, otherwise: Language) {
-  const { phase, index } = game;
+/** For the tap that switches it on: the host hears at once which voice it is and how loud. */
+export function announce(game: Game, otherwise: Language) {
   const language = languageOf(game.quiz, otherwise);
-  // A string, so an answer coming in does not start the reading again.
-  const text = on ? spoken(game, language).join("\n") : "";
-  useEffect(() => {
-    // The options wait until the question has been read; anything else is about something new.
-    say(text.split("\n").filter(Boolean), language, on && phase === "question");
-  }, [text, phase, index, on, language]);
-  useEffect(() => () => say([], "en", false), []);
+  say([translate(language, "Reading aloud")], language, false);
 }

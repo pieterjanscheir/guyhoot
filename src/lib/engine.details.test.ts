@@ -157,6 +157,8 @@ it("autopilot leaves more time to read a fact", () => {
     return g.phaseEndsAt! - g.phaseStartedAt;
   };
   expect(auto("A fact")).toBeGreaterThan(auto());
+  // Long enough to be read aloud.
+  expect(auto("x".repeat(240)) - auto()).toBe(240 * 70);
   // Switched on halfway, it also starts the clock of the standings.
   const waiting = next(play(seat(quizOf(ask("1"), ask("2")), "Ann"), { Ann: { pick: "a" } }));
   expect(waiting).toMatchObject({ phase: "standings", phaseEndsAt: null });

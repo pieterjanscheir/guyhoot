@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as e from "./engine";
 import { readyMadeQuizzes } from "./samples";
-import { languageOf, pickVoice, say, spoken } from "./speech";
+import { announce, languageOf, pickVoice, say, spoken } from "./speech";
 import type { Game, Phase, Question } from "./types";
 
 const question = (extra: Partial<Question>) =>
@@ -14,6 +14,9 @@ it("hears the language of every ready-made quiz, whatever the buttons say", () =
   for (const quiz of readyMadeQuizzes) expect([quiz.title, languageOf(quiz, "nl")]).toEqual([quiz.title, languageOf(quiz, "en")]);
   const all = readyMadeQuizzes.map((quiz) => languageOf(quiz, "en"));
   expect(new Set(all)).toEqual(new Set(["en", "nl"]));
+  const short = (...prompts: string[]) => ({ title: "", questions: prompts.map((prompt) => question({ prompt })) });
+  expect(languageOf(short("Koffie of thee?", "Kat of hond?"), "nl")).toBe("nl");
+  expect(languageOf(short("Was Rubens Belg of Nederlander?", "Hoofdstad van Australië?"), "en")).toBe("nl");
   expect(languageOf({ title: "2 + 2", questions: [] }, "nl")).toBe("nl");
 });
 
@@ -61,6 +64,16 @@ it("stops what it was saying, unless this belongs to it", () => {
   say(["One", "Two"], "en", true);
   say([], "en", false);
   expect(log).toEqual(["stop", ["Hoi", "nl-BE", belgian], ["One", "en-GB", null], ["Two", "en-GB", null], "stop"]);
+});
+
+it("says which voice it is when switched on", () => {
+  const speak = vi.fn<(u: unknown) => void>();
+  const speechSynthesis = { getVoices: () => [], cancel: vi.fn<() => void>(), speak };
+  vi.stubGlobal("window", { speechSynthesis });
+  vi.stubGlobal("speechSynthesis", speechSynthesis);
+  vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(public text: string) {} });
+  announce(at("lobby", question({ prompt: "Hoeveel vogels zijn het?" })), "en");
+  expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: "Leest voor", lang: "nl-BE" }));
 });
 
 it("does nothing on a device that cannot speak", () => {

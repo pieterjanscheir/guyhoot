@@ -34,7 +34,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. Runs entirely in the browser.
 - **Dutch or English:** follows the browser; the front page has a switch. Every text lives in `src/lib/dutch.ts`, and the type checker refuses one without a translation. Quizzes stay as they were written.
-- **Read aloud:** 🗣️ on the host screen reads each question, its options and the answer, in the language of the quiz, with the voices of the device.
+- **Read aloud:** 🗣️ on the host screen reads each question, its options and the answer, in the language of the quiz, with the voices of the device. After a refresh the browser wants one tap first.
 - **On paper:** *Print*, under *More* in the library, makes a sheet to fill in, with the answers on a page of their own.
 - **Question bank:** *From another quiz* in the editor copies questions out of your other quizzes.
 - **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link.
@@ -88,6 +88,7 @@ On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dash
 
 - **On every pull request and on `master`** GitHub Actions runs `npm run check` on two Node versions, `npm run e2e` in Chromium, Firefox and WebKit (Safari's engine), an audit of the packages, a check of the workflow files, and CodeQL. It also starts a real Convex server on the test machine and plays on that, with 45 players answering at once. Before that it fills the database with the version on `master` and updates it, so a change that does not fit existing games fails here and not in a deployment. A failed browser test keeps its report for a week.
 - **Before every deployment** `scripts/vercel-build.mjs` runs `npm run check`. If it fails, neither the site nor the Convex functions change.
+- **Going back** to an earlier version: use Instant Rollback in Vercel, which only changes the site; it works with newer Convex functions. An older version in git may not deploy, because Convex refuses a schema that does not know fields already in use.
 - **After every deployment, and once a day,** a browser opens the real site and asks Convex for a PIN that cannot exist. It stores nothing.
 - A robot plants about 2700 mistakes, one at a time, in the game rules (`stryker.config.json`) and in the server functions (`stryker.server.json`). The tests have to notice at least 94% and 90% of them; most of the rest change nothing you could see.
 - `src/lib/engine.property.test.ts` plays hundreds of random games. If one fails, it prints the shortest series of steps that goes wrong.

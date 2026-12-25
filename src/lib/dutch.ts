@@ -275,6 +275,7 @@ export const dutch = {
   "More": "Meer",
   "Copy": "Kopiëren",
   "Reading aloud": "Leest voor",
+  "Tap to hear the voice": "Tik om de stem te horen",
   "Not reading aloud": "Leest niet voor",
   "Print": "Afdrukken",
   "Answers": "Antwoorden",

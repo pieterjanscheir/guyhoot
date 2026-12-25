@@ -9,6 +9,7 @@ import { createGame, saveQuiz, useEvening } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
 import { awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
 import { revengeQuiz } from "@/lib/quiz";
+import { useHidden } from "./hidden";
 import { Teams } from "./Teams";
 import type { Game, Question } from "@/lib/types";
 
@@ -142,6 +143,7 @@ function WholeEvening({ pin }: { pin: string }) {
 /** Everyone who gave the same answer together, right answers first. */
 function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
   const message = useMessage();
+  const [hidden] = useHidden(game.pin, question.id);
   const groups = new Map<string, { text: string; correct: boolean; names: string[] }>();
   for (const [id, a] of Object.entries(game.answers[question.id] ?? {})) {
     const player = game.players[id];
@@ -149,6 +151,7 @@ function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
     const text = inWords(question, a, message);
     // Two options may read the same, and "Bat" and "bat" are one answer.
     const key = isTyped(question) ? normalise(text) || text : (question.type === "order" ? a.choices : a.choices.toSorted()).join();
+    if (isTyped(question) && !a.correct && hidden.has(key)) continue;
     const group = groups.get(key) ?? { text, correct: a.correct === true, names: [] };
     group.names.push(player.name);
     groups.set(key, group);

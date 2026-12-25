@@ -10,6 +10,7 @@ import { Icon } from "@/components/host/Icon";
 import { RemoteControl } from "@/components/host/RemoteControl";
 import { Room } from "@/components/host/Room";
 import { Round } from "@/components/host/Round";
+import { useReader } from "@/components/host/use-reader";
 import { Standings } from "@/components/host/Standings";
 import { nextStep } from "@/components/next-step";
 import { NewVersion } from "@/components/NewVersion";
@@ -20,7 +21,7 @@ import { advanceGame, endGame, extendQuestion, serverNow, setAuto, tickGame, use
 import { useBots } from "@/lib/bots";
 import { GRACE_MS } from "@/lib/engine";
 import { play, useMusic, useMuted, useWantsMusic, useWantsReader } from "@/lib/sound";
-import { canSpeak, useReader } from "@/lib/speech";
+import { announce, canSpeak } from "@/lib/speech";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
 import type { Game } from "@/lib/types";
@@ -80,7 +81,8 @@ function Host({ game }: { game: Game }) {
   const [music, toggleMusic] = useWantsMusic();
   useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" ? "thinking" : null);
   const [reader, toggleReader] = useWantsReader();
-  useReader(game, reader && !muted, useLanguage());
+  const language = useLanguage();
+  const voiceWaits = useReader(game, reader && !muted, language);
   useBots(game);
   useWakeLock(phase !== "finished");
 
@@ -154,7 +156,7 @@ function Host({ game }: { game: Game }) {
         )}
         {phase === "question" && <MoreTime pin={pin} index={index} />}
         {phase !== "finished" && !muted && <Icon name={music ? t("Music on") : t("Music off")} on={music} onClick={toggleMusic}>🎵</Icon>}
-        {phase !== "finished" && !muted && canSpeak() && <Icon name={reader ? t("Reading aloud") : t("Not reading aloud")} on={reader} onClick={toggleReader}>🗣️</Icon>}
+        {phase !== "finished" && !muted && canSpeak() && <Icon name={reader ? t("Reading aloud") : t("Not reading aloud")} on={reader} onClick={() => { toggleReader(); if (!reader) announce(game, language); }}>🗣️</Icon>}
         {phase !== "finished" && <RemoteControl game={game} />}
         <FullScreen />
         <Icon name={muted ? t("Sound off") : t("Sound on")} on={!muted} onClick={toggleMuted}>{muted ? "🔇" : "🔊"}</Icon>
@@ -163,6 +165,7 @@ function Host({ game }: { game: Game }) {
         )}
         {label && <button className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>
+      {voiceWaits && canSpeak() && <button className="btn btn-main mx-auto mt-3">{t("Tap to hear the voice")}</button>}
       <ErrorText>{error}</ErrorText>
       {phase === "lobby" && <Lobby game={game} onStart={next} busy={busy} />}
       {(phase === "ready" || phase === "question" || phase === "reveal") && <Round key={index} game={game} />}
