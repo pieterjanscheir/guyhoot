@@ -112,7 +112,7 @@ function parseSpot(raw: any): Spot | undefined {
 
 /** Rebuild a quiz from an untrusted JSON file, dropping anything unexpected. */
 export function parseQuizFile(json: string): Quiz {
-  const bad = new Error("That file is not a Guyhoot quiz.");
+  const bad = new Error("That file is not a quiz from this app.");
   let raw: any;
   try {
     raw = JSON.parse(json);

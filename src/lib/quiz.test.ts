@@ -78,7 +78,7 @@ describe("a quiz file from someone else", () => {
 
   it("refuses anything that is not a quiz", () => {
     for (const bad of ["", "null", "[]", "3", "{}", '{"title":1,"questions":[]}', '{"title":"x","questions":{}}', '{"title":"x","questions":[null]}'])
-      expect(() => parseQuizFile(bad), bad).toThrow("That file is not a Guyhoot quiz.");
+      expect(() => parseQuizFile(bad), bad).toThrow("That file is not a quiz from this app.");
   });
 });
 

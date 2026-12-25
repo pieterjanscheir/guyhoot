@@ -1,5 +1,5 @@
 /**
- * The rules of Guyhoot as pure functions: (game, input, now) -> game.
+ * The rules of the game as pure functions: (game, input, now) -> game.
  * No browser or framework imports, so Convex mutations can reuse this file.
  */
 import { hits, placeText, readPlace } from "./spot";

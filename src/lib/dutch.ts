@@ -504,6 +504,6 @@ export const dutchMessages: Record<string, string> = {
   "The picture could not be uploaded.": "De foto kon niet verstuurd worden.",
   "This browser's storage is full. Remove a few images or quizzes.": "De opslag van deze browser is vol. Verwijder een paar foto's of quizzen.",
   "This quiz was changed on another device, so your last edit is not saved. Reload to see the newest version.": "Deze quiz is op een ander toestel veranderd, dus je laatste wijziging is niet bewaard. Herlaad om de nieuwste versie te zien.",
-  "That file is not a Guyhoot quiz.": "Dat bestand is geen Guyhoot-quiz.",
+  "That file is not a quiz from this app.": "Dat bestand is geen quiz van deze app.",
   "That file is not an image this browser can read.": "Dat bestand is geen foto die deze browser kan lezen.",
 };

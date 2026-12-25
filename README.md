@@ -66,6 +66,8 @@ false
 
 Rows copied from a spreadsheet work too: question, answers, seconds, and the number of the right answer (`2` or `1,3`), the layout of most quiz templates.
 
+The name of the app is in `src/lib/name.ts`, and nowhere else.
+
 ## Data
 
 Without configuration everything lives in the browser: open the host screen and `/play/<pin>` in two tabs of the same browser to try it.

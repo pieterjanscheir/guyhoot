@@ -1,5 +1,6 @@
 "use client";
 import { useMessage } from "@/lib/i18n";
+import { NAME } from "@/lib/name";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Owl } from "./Owl";
@@ -9,7 +10,7 @@ export function Logo({ href = "/" }: { href?: string }) {
   return (
     <Link href={href} className="inline-flex items-center gap-2 rounded-lg text-2xl font-extrabold tracking-tight">
       <Owl look={{ body: 7, eyes: 0, hat: 0 }} className="size-9" />
-      guyhoot
+      {NAME.toLowerCase()}
     </Link>
   );
 }

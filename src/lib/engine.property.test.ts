@@ -167,7 +167,7 @@ describe("text from people", () => {
       try {
         e.quizProblems(parseQuizFile(json));
       } catch (error) {
-        expect((error as Error).message).toBe("That file is not a Guyhoot quiz.");
+        expect((error as Error).message).toBe("That file is not a quiz from this app.");
       }
     }), { numRuns: 1000 });
   });
