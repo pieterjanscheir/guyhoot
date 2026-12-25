@@ -17,7 +17,7 @@ import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
 import { answerQuestion, joinGame, pickTeam, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
 import { randomName } from "@/lib/names";
-import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, takeSeat } from "@/lib/seat";
+import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, takeOverSeat, takeSeat } from "@/lib/seat";
 import { play } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
@@ -27,7 +27,15 @@ export default function PlayPage() {
   const t = useT();
   const { pin } = useParams<{ pin: string }>();
   const [playerId, setPlayerId] = useState<string | null | undefined>(undefined);
-  useEffect(() => setPlayerId(seatInTab(pin)), [pin]);
+  useEffect(() => {
+    const arrive = () => {
+      takeOverSeat(pin);
+      setPlayerId(seatInTab(pin));
+    };
+    arrive();
+    window.addEventListener("hashchange", arrive);
+    return () => window.removeEventListener("hashchange", arrive);
+  }, [pin]);
   const exists = useGameExists(pin);
   const view = usePlayerGame(pin, playerId ?? null);
 

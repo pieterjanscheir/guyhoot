@@ -31,6 +31,15 @@ export function takeSeat(pin: string, id: string) {
   remember(localStorage, LAST, `${pin}:${id}`);
 }
 
+/** The host can hand someone's seat to another phone. It comes in the address, which keeps no trace of it. */
+export function takeOverSeat(pin: string) {
+  const id = /^#([0-9a-f]{24})$/.exec(location.hash)?.[1];
+  if (!id) return;
+  takeSeat(pin, id);
+  // Next keeps its own state there; without it the Back button breaks.
+  history.replaceState(history.state, "", location.pathname);
+}
+
 export function leaveSeat(pin: string) {
   const id = seatInTab(pin);
   sessionStorage.removeItem(key(pin));

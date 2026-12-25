@@ -281,6 +281,50 @@ test("reactions from a phone fly over the big screen", async ({ room }) => {
   await expect(p.getByRole("button", { name: "Applause" })).toHaveCount(0);
 });
 
+test("an empty battery: carrying on with another phone", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Battery", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no");
+  const pin = await room.host(h, "Battery");
+  const ann = await room.join(pin, "Ann");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await ann.getByRole("button", { name: "yes" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await ann.close();
+  await h.getByRole("button", { name: "let someone in, or out" }).click();
+  const dialog = h.getByRole("dialog", { name: "Who is in" });
+  await dialog.getByRole("button", { name: "Other phone for Ann" }).click();
+  await h.setViewportSize({ width: 360, height: 700 });
+  const box = (await dialog.boundingBox())!;
+  for (const item of await dialog.locator("button, p, a, li").all()) {
+    const { x, width } = (await item.boundingBox())!;
+    expect(x + width, (await item.textContent()) ?? "").toBeLessThanOrEqual(box.x + box.width);
+  }
+  await h.setViewportSize({ width: 1280, height: 720 });
+  await expect(dialog.getByText("The shells come along")).toBeVisible();
+  await accessible(h, "a seat for another phone");
+  const link = await dialog.getByRole("link").getAttribute("href");
+  const other = await room.phone();
+  // Also when that phone already stood in front of the door.
+  await other.goto(`/play/${pin}`);
+  await expect(other.getByRole("button", { name: "Take a seat" })).toBeVisible();
+  await other.goto(link!);
+  await expect(other.getByText("Spot on")).toBeVisible();
+  expect(new URL(other.url()).hash).toBe("");
+  await other.reload();
+  await expect(other.getByText("Spot on")).toBeVisible();
+  await dialog.getByRole("button", { name: "Back to the PIN" }).click();
+  await expect(dialog.getByRole("link")).toHaveAttribute("href", new RegExp(`/play/${pin}$`));
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await h.getByRole("button", { name: "Standings" }).click();
+  await h.getByRole("button", { name: /Next/ }).click();
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await other.getByRole("button", { name: "yes" }).click();
+  await expect(other.getByText("Spot on")).toBeVisible();
+  await h.getByRole("button", { name: "Final results" }).click();
+  await expect(other.getByText(/and 2 right answers, among 1 otter/)).toBeVisible();
+});
+
 test("someone who comes late, and someone who has to go", async ({ room }) => {
   const h = await room.open();
   const pin = await room.host(h, BELGIUM);

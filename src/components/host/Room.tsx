@@ -7,9 +7,10 @@ import { removePlayer, setLocked } from "@/lib/backend";
 import { T, useT } from "@/lib/i18n";
 import type { Game } from "@/lib/types";
 
-export function JoinCode({ pin, size }: { pin: string; size: number }) {
+/** With a `seat` whoever scans it carries on as that player. */
+export function JoinCode({ pin, size, seat }: { pin: string; size: number; seat?: string }) {
   const t = useT();
-  const url = `${location.origin}/play/${pin}`;
+  const url = `${location.origin}/play/${pin}${seat ? `#${seat}` : ""}`;
   return (
     <a href={url} target="_blank" rel="noreferrer" aria-label={t("Open the join page in a new tab")}>
       <QRCodeSVG aria-label={t("QR code to join")} value={url} size={size} bgColor="#fff3e0" fgColor="#4a2f26" />
@@ -21,6 +22,8 @@ export function JoinCode({ pin, size }: { pin: string; size: number }) {
 export function Room({ game }: { game: Game }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [mover, setMover] = useState<string | null>(null);
+  const moving = mover ? game.players[mover] : undefined;
   const { run, queue, error, busy } = useAction();
   const { pin, locked } = game;
   const players = Object.values(game.players).sort((a, b) => a.name.localeCompare(b.name));
@@ -28,20 +31,27 @@ export function Room({ game }: { game: Game }) {
     <>
       <button className="cursor-pointer rounded-lg font-bold tracking-wider text-ink underline decoration-dotted underline-offset-4" title={t("Let someone in, or out")} aria-label={t("PIN {pin}: let someone in, or out", { pin })} onClick={() => setOpen(true)}>{pin}</button>
       {open && (
-        <dialog ref={showModal} onClose={() => setOpen(false)} aria-label={t("Who is in")} className="m-auto w-[min(44rem,94vw)] rounded-2xl bg-pine p-5 text-ink backdrop:bg-black/60">
+        <dialog ref={showModal} onClose={() => { setOpen(false); setMover(null); }} aria-label={t("Who is in")} className="m-auto w-[min(44rem,94vw)] rounded-2xl bg-pine p-5 whitespace-normal text-ink backdrop:bg-black/60">
           <div className="flex flex-wrap items-center justify-center gap-6 rounded-2xl bg-paper p-5 text-bark">
-            <div>
+            {moving ? (
+              <div className="min-w-0 flex-1 basis-60">
+                <p className="text-2xl font-bold break-words">{moving.name}</p>
+                <p className="mt-1 text-lg">{t("Scan this with the other phone. The shells come along.")}</p>
+                <button className="mt-2 cursor-pointer py-1 font-bold underline underline-offset-4" onClick={() => setMover(null)}>{t("Back to the PIN")}</button>
+              </div>
+            ) : <div>
               <p className="text-lg"><T text="Go to {site} and enter" site={<strong>{location.host}</strong>} /></p>
               <p className="text-6xl font-extrabold tracking-wider tabular-nums">{pin.slice(0, 3)} {pin.slice(3)}</p>
               {locked && <p className="mt-1 font-bold">{t("The door is closed: nobody new can come in.")}</p>}
-            </div>
-            <JoinCode pin={pin} size={150} />
+            </div>}
+            <JoinCode pin={pin} size={150} seat={moving?.id} />
           </div>
-          <ul className="mt-4 grid max-h-[40vh] gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-2">
+          <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] max-h-[40vh] gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-[repeat(2,minmax(0,1fr))]">
             {players.map((p) => (
               <li key={p.id} className="flex items-center gap-3">
                 <Otter look={p.look} className="size-9 shrink-0" />
                 <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
+                {!p.bot && <button className="btn btn-quiet px-2 py-1" title={t("For an empty battery: carry on with another phone")} aria-label={t("Other phone for {name}", { name: p.name })} aria-pressed={p === moving} onClick={() => setMover(p.id)}><span aria-hidden>📲</span></button>}
                 <ConfirmButton className="btn-quiet px-2 py-1" confirm={t("Sure?")} onConfirm={() => queue(() => removePlayer(pin, p.id))}>{t("Remove")}<span className="sr-only"> {p.name}</span></ConfirmButton>
               </li>
             ))}
