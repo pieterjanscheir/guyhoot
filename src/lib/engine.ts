@@ -70,7 +70,7 @@ export function createGame(quiz: Quiz, pin: string, now: number): Game {
   };
 }
 
-const SAME_EVENING_MS = 6 * 60 * 60 * 1000;
+export const SAME_EVENING_MS = 6 * 60 * 60 * 1000;
 
 /**
  * Games whose players are probably still in the room when their host opens or
@@ -659,16 +659,19 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
 }
 
 /**
- * Adds up a quiz night: the finished games from the hours before this one, and
- * this one. The name is what ties a player together, as nobody has an account.
+ * Adds up a quiz night: this game, and those that ended in the hours before it.
+ * The name is what ties a player together, as nobody has an account.
  */
 export function evening(
-  game: Pick<Game, "createdAt">,
-  all: { phase: Phase; createdAt: number; players: Pick<Player, "name" | "look" | "score" | "bot">[] }[],
+  game: Pick<Game, "phaseStartedAt">,
+  all: { phase: Phase; phaseStartedAt: number; players: Pick<Player, "name" | "look" | "score" | "bot">[] }[],
 ): Evening {
+  // A finished game has been in its last phase since it ended.
   const rounds = all
-    .filter((g) => g.phase === "finished" && g.players.length > 0 && g.createdAt <= game.createdAt && game.createdAt - g.createdAt < SAME_EVENING_MS)
-    .sort((a, b) => a.createdAt - b.createdAt);
+    .filter((g) => g.phase === "finished" && g.phaseStartedAt <= game.phaseStartedAt && game.phaseStartedAt - g.phaseStartedAt < SAME_EVENING_MS)
+    // Trying a quiz out with practice owls is no round.
+    .filter((g) => g.players.some((p) => !p.bot))
+    .sort((a, b) => a.phaseStartedAt - b.phaseStartedAt);
   const totals = new Map<string, Omit<Evening["standings"][number], "rank">>();
   for (const { players } of rounds)
     for (const { name, look, score } of players.filter((p) => !p.bot)) {
@@ -710,9 +713,11 @@ export function review(game: Game, playerId: string): ReviewLine[] {
 export const sameEvening = (game: Pick<Game, "phase" | "createdAt">, now: number): boolean =>
   game.phase !== "finished" && now - game.createdAt < SAME_EVENING_MS;
 
-/** The phone of the host's previous game, if that was this evening. */
-export const inheritedRemote = (previous: Pick<Game, "remote" | "createdAt"> | null | undefined, now: number): string | undefined =>
-  previous && now - previous.createdAt < SAME_EVENING_MS ? previous.remote : undefined;
+/** The phone the host used last this evening, whatever was opened without one in between. */
+export const inheritedRemote = (games: Pick<Game, "remote" | "createdAt">[], now: number): string | undefined =>
+  games
+    .filter((g) => g.remote && now - g.createdAt < SAME_EVENING_MS)
+    .sort((a, b) => b.createdAt - a.createdAt)[0]?.remote;
 
 const CODE_MS = 10 * 60 * 1000;
 
@@ -730,13 +735,15 @@ export function claims(game: Pick<Game, "phase" | "remote" | "remoteCode" | "rem
 
 /** Where the host went on with this phone: the round that follows, or else the newest lobby or game made after this one. */
 export function remoteNext(
-  game: Pick<Game, "remote" | "nextPin" | "createdAt">,
+  game: Pick<Game, "pin" | "phase" | "remote" | "nextPin" | "createdAt">,
   others: Pick<Game, "pin" | "phase" | "remote" | "createdAt">[],
   now: number,
 ): string | undefined {
-  const mine = others.filter((o) => o.remote !== undefined && o.remote === game.remote && sameEvening(o, now));
+  const mine = others.filter((o) => o.pin !== game.pin && o.remote !== undefined && o.remote === game.remote && sameEvening(o, now));
   const later = mine.filter((o) => o.createdAt > game.createdAt).sort((a, b) => b.createdAt - a.createdAt);
-  return (mine.find((o) => o.pin === game.nextPin) ?? later[0])?.pin;
+  // In a lobby the host may have started an earlier round instead.
+  const running = game.phase === "lobby" ? mine.find((o) => o.phase !== "lobby") : undefined;
+  return (mine.find((o) => o.pin === game.nextPin) ?? later[0] ?? running)?.pin;
 }
 
 /** Needs only the answers to the current question. */

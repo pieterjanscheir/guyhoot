@@ -50,9 +50,10 @@ it("lets one phone in per code, for ten minutes", () => {
 });
 
 it("keeps the phone for one evening", () => {
-  expect(e.inheritedRemote({ remote: key, createdAt: 0 }, 6 * HOUR - 1)).toBe(key);
-  expect(e.inheritedRemote({ remote: key, createdAt: 0 }, 6 * HOUR)).toBeUndefined();
-  expect(e.inheritedRemote(null, 0)).toBeUndefined();
+  expect(e.inheritedRemote([{ remote: key, createdAt: 0 }], 6 * HOUR - 1)).toBe(key);
+  expect(e.inheritedRemote([{ remote: key, createdAt: 0 }], 6 * HOUR)).toBeUndefined();
+  expect(e.inheritedRemote([], 0)).toBeUndefined();
+  expect(e.inheritedRemote([{ remote: "old", createdAt: 1 }, { remote: key, createdAt: 2 }, { createdAt: 3 }], 9)).toBe(key);
   expect(e.sameEvening({ phase: "lobby", createdAt: 0 }, 6 * HOUR - 1)).toBe(true);
   expect(e.sameEvening({ phase: "lobby", createdAt: 0 }, 6 * HOUR)).toBe(false);
   expect(e.sameEvening({ phase: "finished", createdAt: 0 }, 1)).toBe(false);
@@ -60,11 +61,15 @@ it("keeps the phone for one evening", () => {
 
 it("follows the host to the next game", () => {
   const at = (pin: string, createdAt: number, extra: Partial<Game> = {}) => ({ pin, createdAt, phase: "lobby" as const, remote: key, ...extra });
-  const here = { remote: key, createdAt: 10 };
+  const here = { pin: "0", phase: "finished" as Game["phase"], remote: key, createdAt: 10 };
   const next = (others: ReturnType<typeof at>[], from: Partial<Game> = {}) => e.remoteNext({ ...here, ...from }, others, 100);
   expect(next([at("1", 5), at("2", 20), at("3", 30), at("4", 25)])).toBe("3");
   expect(next([at("1", 5), at("2", 20), at("3", 30)], { nextPin: "1" })).toBe("1");
-  expect(next([at("1", 5), at("0", 10)])).toBeUndefined();
+  expect(next([at("1", 5), at("0", 20)])).toBeUndefined();
+  // Back to an earlier round, once that is what the room plays.
+  expect(next([at("1", 5, { phase: "question" })], { phase: "lobby" })).toBe("1");
+  expect(next([at("1", 5)], { phase: "lobby" })).toBeUndefined();
+  expect(next([at("1", 5, { phase: "question" })])).toBeUndefined();
   expect(next([at("2", 20, { remote: "someone else" }), at("3", 30, { phase: "finished" })], { nextPin: "3" })).toBeUndefined();
   expect(next([at("2", 20, { remote: undefined })], { remote: undefined })).toBeUndefined();
 });

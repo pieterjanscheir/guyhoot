@@ -72,6 +72,7 @@ it("keeps answers secret, scores sane and strangers out, in any order of events"
         if (("by" in s && s.by === stranger) || s.do === "steal") expect(now).toEqual(before);
         expect(now.remote).not.toBe(stranger);
         expect(await t.query(api.games.remote, { pin, key: stranger })).toBeNull();
+        expect(await t.query(api.games.remoteNext, { pin, key: stranger })).toBeNull();
         const q = now.quiz.questions[now.index];
         for (const id of phones) {
           const view = await t.query(api.games.play, { pin, playerId: id });

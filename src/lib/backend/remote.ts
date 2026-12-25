@@ -343,7 +343,9 @@ export function useRemoteGame(pin: string): RemoteView | null | undefined {
   useSyncedClock();
   const [key, setKey] = useState<string | null>(null);
   useEffect(() => setKey(remoteKey()), []);
-  return useQuery(api.games.remote, key ? { pin, key } : "skip");
+  const view = useQuery(api.games.remote, key ? { pin, key } : "skip");
+  const nextPin = useQuery(api.games.remoteNext, key ? { pin, key } : "skip") ?? undefined;
+  return view && { ...view, nextPin };
 }
 
 /* ---------- reactions ---------- */

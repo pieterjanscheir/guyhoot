@@ -128,6 +128,12 @@ async function needDriven(ctx: QueryCtx, pin: string, key: string) {
   return game;
 }
 
+/** The host's games since a moment, newest first. */
+const latestGames = (ctx: QueryCtx, owner: string, since = 0) =>
+  ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner).gt("createdAt", since)).order("desc").take(NEARBY_GAMES);
+
+const tonight = (ctx: QueryCtx, owner: string) => latestGames(ctx, owner, Date.now() - engine.SAME_EVENING_MS);
+
 /** Points everyone who is waiting elsewhere with this host to this game. */
 async function bringAlong(ctx: MutationCtx, owner: string, pin: string) {
   const latest = await ctx.db
@@ -175,12 +181,9 @@ export const evening = query({
   handler: async (ctx, { owner, pin }) => {
     const game = await findGame(ctx, pin);
     if (!game || game.owner !== owner) return null;
-    const before = await ctx.db
-      .query("games")
-      .withIndex("by_owner", (q) => q.eq("owner", owner).lte("createdAt", game.createdAt))
-      .order("desc")
-      .take(NEARBY_GAMES);
-    const finished = before.filter((g) => g.phase === "finished");
+    // Rounds may be made in the afternoon, and played in another order.
+    const before = await latestGames(ctx, owner, game.phaseStartedAt - 2 * engine.SAME_EVENING_MS);
+    const finished = before.filter((g) => g.phase === "finished" && game.phaseStartedAt - g.phaseStartedAt < engine.SAME_EVENING_MS);
     return engine.evening(game, await Promise.all(finished.map(async (g) => ({ ...g, players: await loadPlayers(ctx, g._id) }))));
   },
 });
@@ -196,8 +199,7 @@ export const create = mutation({
     while (await findGame(ctx, pin));
     const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
     await bringAlong(ctx, owner, pin);
-    const previous = await ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc").first();
-    await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(previous, Date.now()) });
+    await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(await tonight(ctx, owner), Date.now()) });
     return pin;
   },
 });
@@ -271,9 +273,6 @@ export const setAuto = mutation({
 
 /* ---------- the host's phone ---------- */
 
-const latestGames = (ctx: QueryCtx, owner: string) =>
-  ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc").take(NEARBY_GAMES);
-
 export const inviteRemote = mutation({
   args: { owner: v.string(), pin: v.string(), code: v.string() },
   handler: async (ctx, { owner, pin, code }) => {
@@ -307,7 +306,7 @@ export const claimRemote = mutation({
     const game = await need(ctx, pin);
     if (!rule(() => engine.claims(game, code, key, Date.now()))) return;
     await ctx.db.patch(game._id, { remote: key, remoteCode: undefined });
-    for (const other of await latestGames(ctx, game.owner))
+    for (const other of await tonight(ctx, game.owner))
       if (other._id !== game._id && engine.sameEvening(other, Date.now())) await ctx.db.patch(other._id, { remote: key });
   },
 });
@@ -319,9 +318,17 @@ export const remote = query({
     const game = await findGame(ctx, pin);
     if (!game || game.remote !== key) return null;
     const answers = game.phase === "question" ? await loadAnswers(ctx, game) : [];
-    const view = engine.remoteView(toGame(game, await loadPlayers(ctx, game._id), answers));
-    if (game.phase !== "lobby" && game.phase !== "finished") return view;
-    return { ...view, nextPin: engine.remoteNext(game, await latestGames(ctx, game.owner), Date.now()) };
+    return engine.remoteView(toGame(game, await loadPlayers(ctx, game._id), answers));
+  },
+});
+
+/** Where the host went on. Apart from `remote`, so it does not read every game again when a player joins. */
+export const remoteNext = query({
+  args: { pin: v.string(), key: v.string() },
+  handler: async (ctx, { pin, key }) => {
+    const game = await findGame(ctx, pin);
+    if (!game || game.remote !== key || (game.phase !== "lobby" && game.phase !== "finished")) return null;
+    return engine.remoteNext(game, await tonight(ctx, game.owner), Date.now()) ?? null;
   },
 });
 

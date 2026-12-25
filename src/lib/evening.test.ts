@@ -5,7 +5,7 @@ import type { Phase, Player } from "./types";
 const HOUR = 3600_000;
 const now = 100 * HOUR;
 const p = (name: string, score: number, bot = false) => ({ name, score, bot, look: { body: score, eyes: 0, hat: 0 } }) as Player;
-const game = (pin: string, ago: number, players: Player[], phase: Phase = "finished") => ({ pin, phase, createdAt: now - ago, players });
+const game = (pin: string, ago: number, players: Player[], phase: Phase = "finished") => ({ pin, phase, phaseStartedAt: now - ago, players });
 const last = game("3", 0, [p("Ann", 100), p("Bo", 300)]);
 
 it("adds up the rounds of one evening by name", () => {
@@ -22,7 +22,7 @@ it("shares a rank after a tie, and leaves practice owls out", () => {
 });
 
 it("counts only finished games of the hours before this one", () => {
-  const others = [game("a", 6 * HOUR, [p("Ann", 1)]), game("b", HOUR, [p("Ann", 1)], "standings"), game("c", -1, [p("Ann", 1)]), game("d", HOUR, [])];
+  const others = [game("a", 6 * HOUR, [p("Ann", 1)]), game("b", HOUR, [p("Ann", 1)], "standings"), game("c", -1, [p("Ann", 1)]), game("d", HOUR, []), game("e", HOUR, [p("Otis", 900, true)])];
   expect(evening(last, [last, ...others]).rounds).toBe(1);
   expect(evening(last, [last, game("a", 6 * HOUR - 1, [p("Ann", 1)])]).rounds).toBe(2);
 });

@@ -414,7 +414,8 @@ it("lets one phone of the host move the game on, for the whole evening", async (
   await t.mutation(api.games.end, { owner: phone, pin });
   const later = await t.mutation(api.games.create, { owner, quizId: "sample-web" });
   expect(await see(phone, later)).toMatchObject({ phase: "lobby" });
-  expect((await see(phone))!.nextPin).toBe(later);
+  expect(await t.query(api.games.remoteNext, { pin, key: phone })).toBe(later);
+  expect(await t.query(api.games.remoteNext, { pin, key: thief })).toBeNull();
   await t.mutation(api.games.dropRemote, { owner, pin: later });
   expect(await see(phone, later)).toBeNull();
   expect(await see(phone, prepared)).toBeNull();

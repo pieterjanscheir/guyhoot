@@ -4,9 +4,8 @@ import { useParams } from "next/navigation";
 import { PictureBoard } from "@/components/PictureBoard";
 import { Notice } from "@/components/ui";
 import { useQuiz } from "@/lib/backend";
-import { correctLabels, isMultiple, shownOptions } from "@/lib/engine";
+import { correctLabels, isMultiple, quizProblems, shownOptions } from "@/lib/engine";
 import { useMessage, useT } from "@/lib/i18n";
-import { isBlank } from "@/lib/quiz";
 import type { Question } from "@/lib/types";
 
 /** The quiz on paper: a sheet to fill in, then the answers on a page of their own. */
@@ -17,9 +16,11 @@ export default function PrintPage() {
   const quiz = useQuiz(id);
   if (quiz === undefined) return null;
   if (quiz === null) return <Notice title={t("This quiz is gone")}><Link className="btn btn-main" href="/library">{t("Back to your quizzes")}</Link></Notice>;
-  const questions = quiz.questions.filter((q) => !isBlank(q));
+  if (quizProblems(quiz).length > 0) return <Notice title={t("This quiz is not finished yet")}><Link className="btn btn-main" href={`/edit/${quiz.id}`}>{t("Edit")}</Link></Notice>;
+  // Blank spellings left in the editor are no answer.
+  const questions = quiz.questions.map((q) => ({ ...q, accepted: q.accepted.filter((a) => a.trim()) }));
   const numbers = new Map(questions.filter((q) => q.type !== "slide").map((q, i) => [q.id, i + 1]));
-  const answered = questions.filter((q) => correctLabels(q).length > 0 || q.type === "pin");
+  const answered = questions.filter((q) => q.type !== "slide" && (correctLabels(q).length > 0 || q.type === "pin" || q.note));
   return (
     <main className="min-h-dvh bg-white text-black print:min-h-0">
       <div className="mx-auto max-w-3xl p-6 print:max-w-none print:p-0">

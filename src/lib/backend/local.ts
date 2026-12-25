@@ -230,8 +230,7 @@ export async function createGame(quizId: string): Promise<string> {
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
-  const previous = storedGames().sort((a, b) => b.createdAt - a.createdAt)[0];
-  write(gameKey(pin), { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(previous, now) });
+  write(gameKey(pin), { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now) });
   await bringAlong(pin);
   return pin;
 }
