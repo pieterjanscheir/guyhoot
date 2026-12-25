@@ -195,6 +195,7 @@ test("bad Wi-Fi: an answer, a late one and a click of the host get through once"
   await expect(ann.getByText("Spot on")).toBeVisible();
 
   // The host clicks twice while away: one step, not two.
+  await expect(h.getByRole("button", { name: "Standings" })).toBeVisible();
   await wire.cut();
   await expect(lost(h)).toBeVisible();
   await h.getByRole("button", { name: "Standings" }).click();
