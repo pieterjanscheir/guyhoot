@@ -148,3 +148,76 @@ test("a picture as an answer reaches every phone", async ({ room, browser, baseU
   await ann.getByRole("button", { name: /Picture 1/ }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
 });
+
+/** A line that can be cut and come back, as on bad Wi-Fi. */
+async function line(page: Page) {
+  let up = true;
+  let open: { close: () => Promise<void> }[] = [];
+  await page.routeWebSocket(/./, (socket) => {
+    if (!up) return void socket.close();
+    open.push(socket, socket.connectToServer());
+  });
+  return {
+    cut: async () => {
+      up = false;
+      const all = open;
+      open = [];
+      await Promise.all(all.map((one) => one.close()));
+    },
+    mend: () => { up = true; },
+  };
+}
+
+test("bad Wi-Fi: an answer, a late one and a click of the host get through once", async ({ room, browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const h = await room.open();
+  const wire = await line(h);
+  await write(h, "Wifi", "First?\n* yes\n- no\n\nSecond?\n* yes\n- no\n\nThird?\n* yes\n- no");
+  const pin = await room.host(h, "Wifi");
+  const [ann, bo] = [await device(browser, baseURL!), await device(browser, baseURL!)];
+  const wifi = await line(ann);
+  await Promise.all([sit(ann, pin, "Ann"), sit(bo, pin, "Bo")]);
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  const lost = (page: Page) => page.getByText("Connection lost");
+
+  // Back in time: the answer still counts.
+  await expect(ann.getByRole("button", { name: "yes" })).toBeVisible();
+  await wifi.cut();
+  await ann.getByRole("button", { name: "yes" }).click();
+  await expect(lost(ann)).toBeVisible();
+  await expect(h.getByText("0 of 2")).toBeVisible();
+  wifi.mend();
+  await expect(ann.getByText("Answer’s in")).toBeVisible({ timeout: 20_000 });
+  await expect(lost(ann)).toBeHidden();
+  await bo.getByRole("button", { name: "no" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+
+  // The host clicks twice while away: one step, not two.
+  await wire.cut();
+  await expect(lost(h)).toBeVisible();
+  await h.getByRole("button", { name: "Standings" }).click();
+  await h.keyboard.press("ArrowRight");
+  wire.mend();
+  await expect(h.getByRole("button", { name: /Next/ })).toBeVisible({ timeout: 20_000 });
+  await expect(lost(h)).toBeHidden();
+  await h.getByRole("button", { name: /Next/ }).click();
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+
+  // Back too late: the phone says so and goes along with the rest.
+  await expect(ann.getByRole("button", { name: "yes" })).toBeVisible();
+  await wifi.cut();
+  await ann.getByRole("button", { name: "yes" }).click();
+  await bo.getByRole("button", { name: "yes" }).click();
+  await h.getByRole("button", { name: "Close question" }).click();
+  await expect(bo.getByText("Spot on")).toBeVisible();
+  wifi.mend();
+  await expect(lost(ann)).toBeHidden({ timeout: 20_000 });
+  await expect(ann.getByText("Spot on")).toHaveCount(0);
+  await expect(ann.getByText("Time flew by")).toBeVisible();
+  await h.getByRole("button", { name: "Standings" }).click();
+  await h.getByRole("button", { name: /Next/ }).click();
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await ann.getByRole("button", { name: "yes" }).click();
+  await expect(ann.getByText("Answer’s in")).toBeVisible();
+});
