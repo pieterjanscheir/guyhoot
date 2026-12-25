@@ -74,7 +74,8 @@ function sing(tune: () => void) {
   try {
     ctx ??= new AudioContext();
     // Before the first tap browsers refuse to play; stay silent then.
-    if (ctx.state === "suspended") void ctx.resume();
+    // An iPhone also stops it for a call or a locked screen, and calls that "interrupted".
+    if (ctx.state !== "running") void ctx.resume().catch(() => {});
     tune();
   } catch {
     /* no audio available */
