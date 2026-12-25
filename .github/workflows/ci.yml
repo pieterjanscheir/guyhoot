@@ -101,8 +101,12 @@ jobs:
           pin=$(run games:create "{\"owner\":\"$owner\",\"quizId\":\"sample-belgium\"}" | grep -oE '[0-9]{6}' | tail -1)
           run games:join "{\"pin\":\"$pin\",\"id\":\"$player\",\"name\":\"Ann\",\"look\":{\"body\":0,\"eyes\":0,\"hat\":0}}"
           echo "OLD_PIN=$pin" >> "$GITHUB_ENV"
-          pkill -f "convex dev"
-          sleep 2
+          pkill -f "convex dev" || true
+          pkill -f convex-local-backend || true
+          for _ in $(seq 30); do
+            curl -s -o /dev/null http://127.0.0.1:3210/version || break
+            sleep 1
+          done
       - name: Update that database to this version, as a deployment would
         env:
           CONVEX_AGENT_MODE: anonymous
