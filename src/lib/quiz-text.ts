@@ -102,8 +102,9 @@ export type ParsedText = {
   notes: string[];
 };
 
-export function parseQuizText(source: string): ParsedText {
-  if (isSheet(source)) return parseSheet(source);
+/** `leftover` is what an earlier read handed back: a row without a header, and maybe too short to look like one. */
+export function parseQuizText(source: string, leftover = false): ParsedText {
+  if (isSheet(source) || (leftover && source.includes("\t"))) return parseSheet(source, leftover);
   const blocks = source
     .replace(/\r\n?/g, "\n")
     .split("\n")

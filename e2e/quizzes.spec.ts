@@ -365,19 +365,21 @@ test("nothing typed gets lost: a quick reload, and two tabs with the same quiz",
     await h.reload();
     await expect(h.getByLabel("Description")).toHaveValue("Typed just before");
   }
-  const other = await room.open();
-  await other.goto(h.url());
-  // Both type at the same moment; only one can be first.
-  const typed = (page: typeof h, text: string) => page.evaluate((to) => {
+  // Another device saves in the very moment before this one does.
+  const loser = await room.open();
+  await loser.goto(h.url());
+  await expect(loser.getByLabel("Quiz title")).toHaveValue("Mine");
+  await loser.evaluate(() => {
     const field = document.querySelector<HTMLInputElement>('input[aria-label="Quiz title"]')!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, to);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "From the phone");
     field.dispatchEvent(new Event("input", { bubbles: true }));
-  }, text);
-  await expect(other.getByLabel("Quiz title")).toHaveValue("Mine");
-  await Promise.all([typed(h, "From the phone"), typed(other, "From the laptop")]);
+    const all = JSON.parse(localStorage.getItem("guyhoot:quizzes")!) as { title: string; updatedAt: number }[];
+    const same = all.find((q) => q.title === "Mine")!;
+    Object.assign(same, { title: "From the laptop", updatedAt: Date.now() + 1 });
+    localStorage.setItem("guyhoot:quizzes", JSON.stringify(all));
+  });
   const refused = (page: typeof h) => page.getByRole("button", { name: "Keep mine as a copy" });
-  await expect.poll(async () => (await refused(h).count()) + (await refused(other).count())).toBe(1);
-  const loser = (await refused(h).count()) ? h : other;
+  await expect(refused(loser)).toBeVisible();
   await loser.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await expect(refused(loser)).toBeInViewport({ ratio: 1 });
   await accessible(loser, "a save that was refused");
@@ -386,7 +388,7 @@ test("nothing typed gets lost: a quick reload, and two tabs with the same quiz",
   await loser.getByRole("link", { name: "otterquiz" }).click();
   await expect(loser.getByLabel("Quiz title")).toBeVisible();
   await refused(loser).click();
-  await expect(loser.getByLabel("Quiz title")).toHaveValue(/^From the (phone|laptop) \(copy\)$/);
+  await expect(loser.getByLabel("Quiz title")).toHaveValue("From the phone (copy)");
   await loser.goto("/library");
   await expect(loser.getByRole("heading", { name: "From the" })).toHaveCount(2);
 });

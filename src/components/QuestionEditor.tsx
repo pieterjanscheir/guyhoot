@@ -14,7 +14,7 @@ import { Token } from "./Token";
 import { ConfirmButton, ErrorText, useAction } from "./ui";
 
 const TYPES: { value: QuestionType; label: Text; hint: Text }[] = [
-  { value: "choice", label: "Choice", hint: "Mark one or more right answers." },
+  { value: "choice", label: "Choice", hint: "Mark one or more right answers. With several, a part of them earns a part of the shells." },
   { value: "boolean", label: "True or false", hint: "Mark the right one." },
   { value: "text", label: "Typed answer", hint: "Capitals, accents and punctuation are ignored." },
   { value: "estimate", label: "Estimate", hint: "Everyone guesses a number. The closest third scores, the closest guess scores most." },

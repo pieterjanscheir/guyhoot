@@ -15,10 +15,12 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
   const instructions = language === "nl" ? AI_INSTRUCTIONS.replace("[LANGUAGE]", "Dutch") : AI_INSTRUCTIONS;
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
+  /** Whether the text is what stayed behind. */
+  const [leftover, setLeftover] = useState(false);
   /** How many went in while others stayed behind. */
   const [left, setLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
-  const { questions, problems, notes, failed } = parseQuizText(text);
+  const { questions, problems, notes, failed } = parseQuizText(text, leftover);
 
   const messages = [
     ...(questions.length > room ? [t("A quiz holds 100 questions, so there is room for {n} more.", { n: room })] : []),
@@ -30,6 +32,7 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
     onAdd(questions);
     // What could not be read stays, to repair.
     setText(failed);
+    setLeftover(!!failed);
     setLeft(failed ? questions.length : null);
     if (!failed) dialog.current?.close();
   };
@@ -51,7 +54,7 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
         <p className="mt-1 text-mist">{t("Or copy rows from a spreadsheet: question, answers, seconds, number of the right answer.")}</p>
         <textarea
           className="field mt-4 h-72 font-mono text-base" aria-label={t("Questions as text")} spellCheck={false}
-          placeholder={language === "nl" ? EXAMPLE_NL : EXAMPLE} value={text} onChange={(e) => setText(e.target.value)}
+          placeholder={language === "nl" ? EXAMPLE_NL : EXAMPLE} value={text} onChange={(e) => { setText(e.target.value); setLeft(null); if (!e.target.value.trim()) setLeftover(false); }}
         />
         <div aria-live="polite">
           {left !== null && failed && <p className="mt-2 font-semibold">{t(left === 1 ? "{n} question added. Only what still needs work is left here." : "{n} questions added. Only what still needs work is left here.", { n: left })}</p>}

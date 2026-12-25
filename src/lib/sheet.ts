@@ -14,7 +14,7 @@ const isQuestion = (seconds = "", right = "") => /\d/.test(right) || /^\d+$/.tes
  * question, answers, seconds, and the numbers of the right answers ("1,3").
  * A first column with row numbers and a header are skipped.
  */
-export function parseSheet(source: string): ParsedText {
+export function parseSheet(source: string, leftover = false): ParsedText {
   const out: ParsedText = { questions: [], problems: [], notes: [], failed: "" };
   const trimmed = (row: string[]) => row.slice(0, row.findLastIndex(Boolean) + 1);
   const rows = cells(source).map(trimmed);
@@ -33,7 +33,7 @@ export function parseSheet(source: string): ParsedText {
       failed.push(all.join("\t"));
     };
     // The header, and any title above it. Unless it asks something.
-    if (out.questions.length + out.problems.length === 0 && !isQuestion(row.at(-2), row.at(-1)) && !(row.length > 2 && row[0]!.endsWith("?"))) skipped.push(report);
+    if (!leftover && out.questions.length + out.problems.length === 0 && !isQuestion(row.at(-2), row.at(-1)) && !(row.length > 2 && row[0]!.endsWith("?"))) skipped.push(report);
     else report();
   });
   // Nothing at all was read: better too much said than nothing. The first may still be a header.

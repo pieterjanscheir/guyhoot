@@ -12,8 +12,9 @@ const policy = {
   "default-src": "'self'",
   "script-src": `'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src": "'self' 'unsafe-inline'",
-  "img-src": `'self' data: blob: ${server}`,
-  "media-src": `'self' data: blob: ${server}`,
+  // A quiz from a file may have pictures on another Convex server.
+  "img-src": `'self' data: blob: https://*.convex.cloud ${server}`,
+  "media-src": `'self' data: blob: https://*.convex.cloud ${server}`,
   "connect-src": `'self' data: blob: ${server} ${server.replace(/^http/, "ws")}`,
   "object-src": "'none'",
   "base-uri": "'none'",

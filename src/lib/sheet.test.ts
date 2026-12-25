@@ -127,3 +127,14 @@ it("hands back what it could not read, to repair", () => {
   expect(parseQuizText("One?\n* a\n\nTwo?\n* a\n- b\n\nThree?").failed).toBe("One?\n* a\n\nThree?");
   expect(parseQuizText("Two?\n* a\n- b").failed).toBe("");
 });
+
+it("skips no first row among what was left to repair", () => {
+  const rows = "Capital of France\tParis\tLyon\nCapital of Italy\tRome\tPisa\t20\t1";
+  const again = parseQuizText(rows, true);
+  expect(again.questions).toHaveLength(1);
+  expect(again.problems).toEqual([expect.stringContaining("Row 1 (Capital of France)")]);
+  expect(again.failed).toBe("Capital of France\tParis\tLyon");
+  // Too short to be seen as a row otherwise.
+  expect(parseQuizText(again.failed, true).problems).toEqual([expect.stringContaining("Row 1")]);
+  expect(parseQuizText("One?\n* a\n- b", true).questions).toHaveLength(1);
+});

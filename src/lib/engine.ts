@@ -580,12 +580,13 @@ function isCorrect(
   );
 }
 
-/** How much of an answer in pieces is right, from 0 to 1. A wrong pick undoes a right one, or picking all would pay. */
+/** How much of an answer in pieces is right, from 0 to 1. Wrong picks take away as much as there are wrong ones to pick, so picking all pays nothing. */
 function share(q: Question, { choices }: Pick<Answer, "choices">): number {
   if (q.type === "order") return q.options.filter((o, i) => choices[i] === o.id).length / q.options.length;
   if (!isMultiple(q)) return 0;
   const right = choices.filter((c) => q.correct.includes(c)).length;
-  return Math.max(0, 2 * right - choices.length) / q.correct.length;
+  const wrong = (choices.length - right) / Math.max(1, q.options.length - q.correct.length);
+  return Math.max(0, right / q.correct.length - wrong);
 }
 
 function pointsFor(

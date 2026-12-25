@@ -43,7 +43,7 @@ const step = fc.oneof(
   { weight: 3, arbitrary: fc.record({ do: fc.constant("wait" as const), ms: fc.constantFrom(137, 5300, 33_300) }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("join" as const), who }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("leave" as const), who }) },
-  { weight: 1, arbitrary: fc.record({ do: fc.constant("move" as const), who, to: who }) },
+  { weight: 3, arbitrary: fc.record({ do: fc.constant("move" as const), who, to: who }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("auto" as const, "calm" as const, "lock" as const, "apart" as const), on: fc.boolean() }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constantFrom("teams" as const, "team" as const), who, n: fc.nat(4) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("length" as const), n: fc.constantFrom(0, 5) }) },
@@ -127,6 +127,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 }, asyn
       const played = steps.filter((s) => s.do !== "calm");
       for (const s of [{ do: "join" as const, who: 0 }, { do: "join" as const, who: 1 }, ...played]) {
         const [server, local] = both(s);
+        const earlier = twin;
         const said = await server().then(() => null, (e: { data?: string; message: string }) => e.data ?? e.message);
         const rule = (() => { try { twin = local(); return null; } catch (e) { return (e as Error).message; } })();
         expect(said, `${s.do} during ${twin.phase}`).toBe(rule);
@@ -150,11 +151,13 @@ it("is the same game on the server as in the browser", { timeout: 60_000 }, asyn
           if (!alone) expect(still({ playerCount, teams, top })).toEqual(still({ playerCount: count, teams: sides, top: best }));
           expect(await t.query(api.games.review, { pin, playerId: id })).toEqual(still(twin.phase === "finished" ? engine.review(twin, id) : []));
         }
+        if (s.do === "move" && twin !== earlier && Object.values(twin.answers).some((by) => by[phones[s.to]!])) seen.add("moved with an answer");
         seen.add(rule ? `refused ${s.do}` : `${twin.phase} ${twin.quiz.questions[twin.index]?.type ?? ""}`);
       }
     }),
-    { numRuns: Number(process.env.CHAOS_RUNS ?? 15), seed: Number(process.env.TWIN_SEED ?? 1) },
+    { numRuns: Number(process.env.CHAOS_RUNS ?? 25), seed: Number(process.env.TWIN_SEED ?? 1) },
   );
   // Or it proves less than it seems.
+  expect(seen).toContain("moved with an answer");
   for (const type of ["choice", "estimate", "cloud", "text"]) expect(seen).toContain(`reveal ${type}`);
 });

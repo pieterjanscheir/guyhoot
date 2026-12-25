@@ -609,9 +609,11 @@ describe("an answer that is partly right", () => {
   const three = (extra: Partial<Question> = {}) => ask("1", { options: five, correct: ["a", "b", "c"], ...extra });
   const score = (q: Question, say: Say) => round(seat(quizOf(q), "Ann", "Bo"), { Ann: say }).players.Ann!;
   it("earns a part, and a wrong pick takes a right one away", () => {
-    for (const [pick, points] of [["a", 33], ["ab", 67], ["abd", 33], ["ad", 0], ["abde", 0], ["abcd", 67], ["abcde", 33], ["de", 0]] as const)
+    for (const [pick, points] of [["a", 33], ["ab", 67], ["abd", 17], ["ad", 0], ["abde", 0], ["abcd", 50], ["abcde", 0], ["de", 0]] as const)
       expect(score(three(), { pick: [...pick] }), pick).toMatchObject({ score: points, streak: 0, correctCount: 0 });
     expect(score(three({ double: true }), { pick: ["a", "b"] }).score).toBe(134);
+    // Nothing but right answers.
+    expect(score(ask("1", { options, correct: ["a", "b", "c"] }), { pick: ["a", "b"] }).score).toBe(67);
     // However fast or slow.
     expect(score(three(), { pick: ["a", "b"], ms: 9000 }).score).toBe(67);
   });

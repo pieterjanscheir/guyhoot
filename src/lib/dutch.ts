@@ -422,7 +422,7 @@ export const dutch = {
   "Put in order": "Op volgorde",
   "Word cloud": "Woordwolk",
   "Slide": "Dia",
-  "Mark one or more right answers.": "Duid een of meer juiste antwoorden aan.",
+  "Mark one or more right answers. With several, a part of them earns a part of the shells.": "Duid een of meer juiste antwoorden aan. Zijn het er meer, dan levert een deel ervan een deel van de schelpen op.",
   "Mark the right one.": "Duid het juiste aan.",
   "Capitals, accents and punctuation are ignored.": "Hoofdletters, accenten en leestekens tellen niet mee.",
   "Everyone guesses a number. The closest third scores, the closest guess scores most.": "Iedereen gokt een getal. Het beste derde scoort, de beste gok het meest.",
