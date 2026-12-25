@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { removeScore, saveScore, serverNow, useCloses, useScores } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
+import { sameLine } from "@/lib/scores";
 import { rememberedMe, rememberMe } from "@/lib/seat";
 import { Deadline } from "./Deadline";
 import { Otter, randomLook } from "./Otter";
@@ -19,12 +20,13 @@ export function Scores({ share, mine }: { share: string; mine?: boolean }) {
       <h2 className="mb-2 text-xl font-bold">{t("Who played it")}</h2>
       <ol className="max-h-80 space-y-1.5 overflow-y-auto">
         {scores.map((s, i) => (
-          <li key={i} className="flex items-center gap-3">
+          // Not just its place: a better score may push it down between two taps.
+          <li key={`${s.name} ${s.right} ${s.total} ${scores.slice(0, i).filter((o) => sameLine(o, s)).length}`} className="flex items-center gap-3">
             <span className="w-6 text-right text-mist tabular-nums">{1 + scores.findIndex((o) => o.right / o.total === s.right / s.total)}</span>
             <Otter look={s.look} className="size-9 shrink-0" />
             <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
             <span className="font-bold tabular-nums">{t("{n} of {total}", { n: s.right, total: s.total })}</span>
-            {mine && <ConfirmButton className="btn-quiet !px-3 !py-1" confirm={t("Sure?")} onConfirm={() => queue(() => removeScore(share, s.name))}>{t("Remove")}<span className="sr-only"> {s.name}</span></ConfirmButton>}
+            {mine && <ConfirmButton className="btn-quiet !px-3 !py-1" confirm={t("Sure?")} onConfirm={() => queue(() => removeScore(share, s))}>{t("Remove")}<span className="sr-only"> {s.name}</span></ConfirmButton>}
           </li>
         ))}
       </ol>

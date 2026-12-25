@@ -6,7 +6,7 @@ import * as engine from "../engine";
 import { newId, newPin } from "../ids";
 import { CHANGED_ELSEWHERE } from "../quiz";
 import { accepts, type Cheer } from "../cheers";
-import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, type Score, type ScoreEntry } from "../scores";
+import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, sameLine, type Score, type ScoreEntry } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { currentLanguage, useLanguage } from "../i18n";
 import { startQuizzes } from "../ready-made";
@@ -173,8 +173,8 @@ export function saveScore(share: string, score: Score): Promise<void> {
   });
 }
 
-export const removeScore = (share: string, name: string): Promise<void> => exclusive(scoresKey(share), () => {
-  write(scoresKey(share), (read<ScoreEntry[]>(scoresKey(share)) ?? []).filter((s) => s.name !== name));
+export const removeScore = (share: string, line: Score): Promise<void> => exclusive(scoresKey(share), () => {
+  write(scoresKey(share), (read<ScoreEntry[]>(scoresKey(share)) ?? []).filter((s) => !sameLine(s, line)));
 });
 
 export function setCloses(id: string, at: number | null): Promise<void> {

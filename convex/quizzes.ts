@@ -5,7 +5,7 @@ import type { Quiz } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { addScore as ranked, cleanScore, LIST_CLOSED, possibleDeadline, publicScores } from "../src/lib/scores";
+import { addScore as ranked, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, sameLine } from "../src/lib/scores";
 import { look, quizFields } from "./schema";
 
 const MAX_QUIZZES = 200;
@@ -126,10 +126,10 @@ export const addScore = mutation({
 
 /** The owner of the quiz takes a rude or invented name off the list. */
 export const removeScore = mutation({
-  args: { owner: v.string(), share: v.string(), name: v.string() },
-  handler: async (ctx, { owner, share: code, name }) => {
+  args: { owner: v.string(), share: v.string(), name: v.string(), right: v.number(), total: v.number() },
+  handler: async (ctx, { owner, share: code, ...line }) => {
     if ((await findShared(ctx, code))?.owner !== owner) throw new ConvexError("This quiz is not shared any more.");
-    for (const row of await loadScores(ctx, code)) if (row.name === name) await ctx.db.delete(row._id);
+    for (const row of await loadScores(ctx, code)) if (sameLine(row, line)) await ctx.db.delete(row._id);
   },
 });
 

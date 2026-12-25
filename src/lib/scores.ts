@@ -32,6 +32,9 @@ export function cleanScore({ name, look, right, total }: Score): Score | null {
   return short && whole ? { name: short, look, right, total } : null;
 }
 
+/** What the owner of the list sees of a line, which is all there is to point at it. */
+export const sameLine = (a: Omit<Score, "look">, b: Omit<Score, "look">) => a.name === b.name && a.right === b.right && a.total === b.total;
+
 /** One tablet can go round a class, so the name counts too. */
 const same = (a: ScoreEntry, b: ScoreEntry) => a.player === b.player && a.name.toLowerCase() === b.name.toLowerCase();
 

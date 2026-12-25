@@ -218,8 +218,8 @@ export async function saveScore(share: string, score: Score): Promise<void> {
   await mutate(api.quizzes.addScore, { share, player: thisBrowser(), ...score });
 }
 
-export async function removeScore(share: string, name: string): Promise<void> {
-  await mutate(api.quizzes.removeScore, { owner: ownerKey(), share, name });
+export async function removeScore(share: string, { name, right, total }: Score): Promise<void> {
+  await mutate(api.quizzes.removeScore, { owner: ownerKey(), share, name, right, total });
 }
 
 export async function setCloses(id: string, at: number | null): Promise<void> {

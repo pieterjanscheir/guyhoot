@@ -82,6 +82,8 @@ export async function end(h: Page) {
 export async function accessible(page: Page, name: string) {
   // A colour halfway a transition is nobody's choice.
   await page.emulateMedia({ reducedMotion: "reduce" });
+  // Between two pages Next swaps the title, and for a moment there is none.
+  await expect(page).toHaveTitle(/./);
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), name).toEqual([]);
   await fits(page);

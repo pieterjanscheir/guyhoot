@@ -137,9 +137,11 @@ describe("limits", () => {
     };
     const save = (questions: typeof q[], extra = {}) => t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "é".repeat(80), questions, ...extra } });
     await save(Array(100).fill(q) as typeof q[]);
+    // Counted as right during a game, and then in a quiz made of the hardest questions.
+    await save([{ ...q, accepted: Array(110).fill("a") as string[] }]);
     const long = "a".repeat(65);
     for (const wrong of [
-      { options: Array(7).fill(q.options[0]) }, { correct: Array(7).fill(id) }, { accepted: Array(11).fill("a") }, { id: long }, { options: [{ id: long, text: "a" }] },
+      { options: Array(7).fill(q.options[0]) }, { correct: Array(7).fill(id) }, { accepted: Array(201).fill("a") }, { id: long }, { options: [{ id: long, text: "a" }] },
       { seconds: 0 }, { seconds: 601 }, { seconds: NaN }, { seconds: Infinity }, { prompt: "a".repeat(500_000) },
     ]) await expect(save([{ ...q, ...wrong } as typeof q]), Object.keys(wrong)[0]).rejects.toThrow(/too large/);
     await expect(save([q], { id: long })).rejects.toThrow(/too large/);
@@ -377,8 +379,11 @@ it("lets only the owner take a name off the list of scores", async () => {
   const add = (player: string, name: string) => t.mutation(api.quizzes.addScore, { share, player: player.repeat(24), name, look, right: 1, total: 2 });
   await add("a", "Rude");
   await add("b", "Bo");
-  await expect(t.mutation(api.quizzes.removeScore, { owner: stranger, share, name: "Rude" })).rejects.toThrow(/not shared/);
-  await expect(t.mutation(api.quizzes.removeScore, { owner, share: "nope", name: "Rude" })).rejects.toThrow(/not shared/);
-  await t.mutation(api.quizzes.removeScore, { owner, share, name: "Rude" });
-  expect((await t.query(api.quizzes.scores, { share })).map((s) => s.name)).toEqual(["Bo"]);
+  // Another one of that name, with another score.
+  await t.mutation(api.quizzes.addScore, { share, player: "d".repeat(24), name: "Rude", look, right: 2, total: 2 });
+  const rude = { name: "Rude", right: 1, total: 2 };
+  await expect(t.mutation(api.quizzes.removeScore, { owner: stranger, share, ...rude })).rejects.toThrow(/not shared/);
+  await expect(t.mutation(api.quizzes.removeScore, { owner, share: "nope", ...rude })).rejects.toThrow(/not shared/);
+  await t.mutation(api.quizzes.removeScore, { owner, share, ...rude });
+  expect((await t.query(api.quizzes.scores, { share })).map((s) => `${s.name} ${s.right}`)).toEqual(["Rude 2", "Bo 1"]);
 });

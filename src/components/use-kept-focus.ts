@@ -6,15 +6,11 @@ export const byKeyboard = () => keys;
 
 const lost = () => document.activeElement === null || document.activeElement === document.body;
 
-/** Where to go on when the button itself is gone: what comes next, or else the top of the page. */
+/** Where to go on when the button itself is gone. Elsewhere the browser remembers where it was, and Tab goes on from there. */
 function nearest(): HTMLElement | null {
   const dialog = document.querySelector("dialog[open]");
   if (dialog) return dialog.querySelector("button");
-  const next = document.querySelector<HTMLElement>("[data-next]");
-  if (next) return next;
-  const title = document.querySelector("h1");
-  title?.setAttribute("tabindex", "-1");
-  return title;
+  return document.querySelector<HTMLElement>("[data-next]");
 }
 
 /**
@@ -25,8 +21,14 @@ function nearest(): HTMLElement | null {
 export function useKeptFocus() {
   useEffect(() => {
     let held: HTMLElement | null = null;
-    const take = () => { held = keys && !lost() ? document.activeElement as HTMLElement : null; };
-    const key = () => { keys = true; if (!lost()) take(); };
+    // Only buttons. The lobby lets go of a list on purpose, so that a clicker starts the game.
+    const take = () => { held = keys ? document.activeElement!.closest<HTMLElement>("button") : null; };
+    const key = (e: KeyboardEvent) => {
+      keys = true;
+      take();
+      // The focus now stays on the button that moves the game on: held down, it would run through the questions.
+      if (held && e.repeat && e.key === "Enter") e.preventDefault();
+    };
     const point = () => { keys = false; held = null; };
     const leave = ({ target }: FocusEvent) => setTimeout(() => {
       // Still there and still working, so left on purpose.

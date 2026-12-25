@@ -11,11 +11,14 @@ export const CHANGED_ELSEWHERE =
 /** More than the largest quiz the editor can make. The server reads the whole quiz at every step of a game. */
 const MAX_SIZE = 500_000;
 
-/** Whether the editor could have made it. Someone who writes to the server directly can send anything. */
+/** Answers counted as right during a game come on top of those of the editor: one for each player at most. */
+const MAX_COUNTED = 200;
+
+/** Whether the app could have made it. Someone who writes to the server directly can send anything. */
 export function reasonable(quiz: Quiz): boolean {
   return JSON.stringify(quiz).length <= MAX_SIZE && quiz.id.length <= 64 && quiz.questions.every((q) =>
     q.seconds >= 1 && q.seconds <= 600
-    && q.options.length <= MAX_OPTIONS && q.correct.length <= MAX_OPTIONS && q.accepted.length <= MAX_ACCEPTED
+    && q.options.length <= MAX_OPTIONS && q.correct.length <= MAX_OPTIONS && q.accepted.length <= MAX_COUNTED
     && [q, ...q.options].every(({ id }) => id.length <= 64));
 }
 

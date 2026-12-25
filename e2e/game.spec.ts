@@ -565,3 +565,27 @@ test("a whole round with only the keyboard, and everything read out on the phone
   await expect(h.getByRole("heading", { name: "Break" })).toBeVisible();
   await expect(list).toBeVisible();
 });
+
+test("a key held down moves on once, and a clicker starts the game after choosing the teams", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Held", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no");
+  const pin = await room.host(h, "Held");
+  await room.join(pin, "Ann");
+  // The arrow of a clicker, after the list was used with the keyboard.
+  const teams = h.getByLabel("Play in teams");
+  await teams.focus();
+  await h.keyboard.press("ArrowDown");
+  await expect(teams).not.toHaveValue("0");
+  await h.keyboard.press("ArrowRight");
+  const main = h.locator("[data-next]");
+  await expect(main).toHaveText("Skip ahead");
+  await main.focus();
+  // A second press without letting go is what a browser calls a repeat.
+  for (let i = 0; i < 12; i++) {
+    await h.keyboard.down("Enter");
+    await h.waitForTimeout(40);
+  }
+  await h.keyboard.up("Enter");
+  await expect(main).toHaveText("Close question");
+  await expect(main).toBeFocused();
+});
