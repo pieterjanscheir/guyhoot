@@ -90,11 +90,13 @@ export default function Library() {
                 >{t("Host")}</button>
                 <Link className="btn" href={`/edit/${quiz.id}`}>{t("Edit")}</Link>
                 {ready && <Link className="btn btn-quiet" href={`/practice/${quiz.id}`}>{t("Practise")}</Link>}
-                {ready && <Link className="btn btn-quiet" href={`/print/${quiz.id}`}>{t("Print")}</Link>}
-                <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz, `${quiz.title} ${t("(copy)")}`)))}>{t("Copy")}</button>
                 {(ready || shared.includes(quiz.id)) && <ShareQuiz quiz={quiz} shared={shared.includes(quiz.id)} />}
-                <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>{t("Export")}</button>
-                <ConfirmButton className="btn-quiet" disabled={busy} confirm={t("Really delete?")} onConfirm={() => run(() => deleteQuiz(quiz.id))}>{t("Delete")}</ConfirmButton>
+                <More title={quiz.title}>
+                  {ready && <Link className="btn btn-quiet" href={`/print/${quiz.id}`}>{t("Print")}</Link>}
+                  <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz, `${quiz.title} ${t("(copy)")}`)))}>{t("Copy")}</button>
+                  <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>{t("Export")}</button>
+                  <ConfirmButton className="btn-quiet" disabled={busy} confirm={t("Really delete?")} onConfirm={() => run(() => deleteQuiz(quiz.id))}>{t("Delete")}</ConfirmButton>
+                </More>
               </div>
             </li>
           );
@@ -117,5 +119,17 @@ export default function Library() {
       <RecentGames />
       <OtherDevice />
     </main>
+  );
+}
+
+/** What is not needed every evening. A row of eight buttons on every quiz hides the one you want. */
+function More({ title, children }: { title: string; children: React.ReactNode }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="btn btn-quiet" aria-expanded={open} aria-label={`${t("More")}: ${title}`} onClick={() => setOpen(!open)}>{t("More")} <span aria-hidden>{open ? "▴" : "▾"}</span></button>
+      {open && <div className="flex basis-full flex-wrap gap-2 border-t border-moss pt-2">{children}</div>}
+    </>
   );
 }

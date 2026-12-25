@@ -272,6 +272,7 @@ export const dutch = {
   "Host": "Spelen",
   "Edit": "Bewerken",
   "Practise": "Oefenen",
+  "More": "Meer",
   "Copy": "Kopiëren",
   "Reading aloud": "Leest voor",
   "Not reading aloud": "Leest niet voor",

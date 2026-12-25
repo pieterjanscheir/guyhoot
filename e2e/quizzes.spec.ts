@@ -68,6 +68,8 @@ test("searching a long library", async ({ room }) => {
   await h.goto("/library");
   await expect(h.getByRole("link", { name: "Edit" })).toHaveCount(3);
   await expect(h.getByLabel("Search your quizzes")).toHaveCount(0);
+  await h.getByRole("button", { name: /^More/ }).first().click();
+  await accessible(h, "more to do with a quiz");
   for (let i = 4; i <= 7; i++) {
     await h.getByRole("button", { name: "Copy", exact: true }).first().click();
     await expect(h.getByRole("link", { name: "Edit" })).toHaveCount(i);
@@ -77,6 +79,12 @@ test("searching a long library", async ({ room }) => {
   await expect(h.getByRole("heading", { name: "Things developers argue about", exact: true })).toHaveCount(0);
   await h.getByLabel("Search your quizzes").fill("zebra");
   await expect(h.getByText("No quiz with “zebra”.")).toBeVisible();
+  await h.getByLabel("Search your quizzes").fill("");
+  const copy = h.getByRole("listitem").filter({ hasText: "(copy)" });
+  await copy.first().getByRole("button", { name: /^More/ }).click();
+  await copy.first().getByRole("button", { name: "Delete" }).click();
+  await copy.first().getByRole("button", { name: "Really delete?" }).click();
+  await expect(copy).toHaveCount(3);
 });
 
 test("sharing a quiz by link", async ({ room, browserName }) => {
@@ -232,7 +240,8 @@ test("a quiz on paper keeps the answers on another page", async ({ room, browser
   const h = await room.phone();
   await write(h, "Paper", "Bird?\n* owl\n- ant\n\nHow far?\n~ 12 km\n\nSort\n+ one\n+ two\n+ three");
   await h.goto("/library");
-  await h.getByRole("listitem").filter({ hasText: "Paper" }).first().getByRole("link", { name: "Print" }).click();
+  await h.getByRole("button", { name: "More: Paper" }).click();
+  await h.getByRole("link", { name: "Print" }).click();
   await expect(h.getByRole("heading", { name: "3. Sort" })).toBeVisible();
   await expect(h.getByText("one → two → three")).toBeVisible();
   await accessible(h, "on paper");

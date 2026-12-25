@@ -52,7 +52,6 @@ export function RecentGames() {
 
 /** A big tie would fill the line, so name a few and count the rest. */
 function winners(game: GameSummary, t: Translate): string {
-  
   const all = game.winningTeams.length ? game.winningTeams.map((team) => t("Team {name}", { name: t(TOKENS[team]!.name) })) : game.winners;
   return all.length > 3 ? t("{names} and {n} others", { names: all.slice(0, 2).join(", "), n: all.length - 2 }) : all.join(" & ");
 }

@@ -85,6 +85,7 @@ test("a Dutch browser gets a Dutch game, from library to final screen", async ({
   await allDutch(p, "phone at the end");
   await h.goto("/library");
   await expect(h.getByText("gewonnen door Lotte")).toBeVisible();
+  await h.getByRole("button", { name: /^Meer/ }).first().click();
   await allDutch(h, "library");
 });
 
