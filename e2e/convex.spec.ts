@@ -211,6 +211,7 @@ test("bad Wi-Fi: an answer, a late one and a click of the host get through once"
   await wifi.cut();
   await ann.getByRole("button", { name: "yes" }).click();
   await bo.getByRole("button", { name: "yes" }).click();
+  await expect(h.getByText("1 of 2")).toBeVisible();
   await h.getByRole("button", { name: "Close question" }).click();
   await expect(bo.getByText("Spot on")).toBeVisible();
   wifi.mend();
