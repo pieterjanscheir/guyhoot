@@ -97,12 +97,16 @@ jobs:
           cat convex.log
           grep -q "Convex functions ready" convex.log
           END
-      - name: Fill a database with the version on master
+      - name: Phones, games and quizzes of the live version still fit
+        run: |
+          live=$(bash scripts/live-commit.sh)
+          echo "LIVE_COMMIT=$live" >> "$GITHUB_ENV"
+          node scripts/contract.mjs "$live"
+      - name: Fill a database with the live version
         env:
           CONVEX_AGENT_MODE: anonymous
         run: |
-          git fetch --depth=1 origin master
-          git checkout --detach FETCH_HEAD
+          git checkout --detach "$LIVE_COMMIT"
           bash "$RUNNER_TEMP/start-convex.sh"
           run() { npx convex run "$@"; }
           owner=$(printf 'e%.0s' {1..48})
