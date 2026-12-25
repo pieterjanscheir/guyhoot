@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { hardQuestions } from "../src/lib/engine";
 import { readyMadeQuizzes } from "../src/lib/samples";
+import "./games"; // Now and not in the first test, so mutation testing sees who uses what.
+import "./quizzes";
 import schema from "./schema";
 
 const modules = import.meta.glob(["./**/*.ts", "./**/*.js", "!./**/*.test.ts", "!./**/*.d.ts"]);
@@ -141,7 +143,8 @@ it("handles sixty players answering at the same moment, through to the end", asy
   }
   const done = await game();
   expect(done.phase).toBe("finished");
-  expect(Object.values(done.answers).every((a) => Object.keys(a).length === 60)).toBe(true);
+  // Of every question, not only the last.
+  expect(Object.values(done.answers).map((a) => Object.keys(a).length)).toEqual(Array(total).fill(60));
   expect(done.players[ids[0]!]!.correctCount).toBe(total - 1);
 });
 

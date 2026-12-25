@@ -6,6 +6,8 @@ import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { correctLabels, isScored } from "../src/lib/engine";
 import { api } from "./_generated/api";
+import "./games"; // Now and not in the first test, so mutation testing sees who uses what.
+import "./quizzes";
 import schema from "./schema";
 
 const modules = import.meta.glob(["./**/*.ts", "./**/*.js", "!./**/*.test.ts", "!./**/*.d.ts"]);
