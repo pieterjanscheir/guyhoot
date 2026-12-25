@@ -13,6 +13,7 @@ import type {
   PlayerView,
   Question,
   Quiz,
+  Evening,
   RemoteView,
   ReviewLine,
   TeamStanding,
@@ -655,6 +656,28 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
     teamCount: game.teams ?? 0,
     nextPin: game.phase === "finished" || game.phase === "lobby" ? game.nextPin : undefined,
   };
+}
+
+/**
+ * Adds up a quiz night: the finished games from the hours before this one, and
+ * this one. The name is what ties a player together, as nobody has an account.
+ */
+export function evening(
+  game: Pick<Game, "createdAt">,
+  all: { phase: Phase; createdAt: number; players: Pick<Player, "name" | "look" | "score" | "bot">[] }[],
+): Evening {
+  const rounds = all
+    .filter((g) => g.phase === "finished" && g.players.length > 0 && g.createdAt <= game.createdAt && game.createdAt - g.createdAt < SAME_EVENING_MS)
+    .sort((a, b) => a.createdAt - b.createdAt);
+  const totals = new Map<string, Omit<Evening["standings"][number], "rank">>();
+  for (const { players } of rounds)
+    for (const { name, look, score } of players.filter((p) => !p.bot)) {
+      const key = name.toLowerCase();
+      const known = totals.get(key);
+      totals.set(key, { name, look, score: score + (known?.score ?? 0), rounds: 1 + (known?.rounds ?? 0) });
+    }
+  const sorted = [...totals.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return { rounds: rounds.length, standings: sorted.map((s) => ({ ...s, rank: 1 + sorted.findIndex((o) => o.score === s.score) })) };
 }
 
 /** What someone answered, in words. `say` translates the words that are ours and not the host's. */

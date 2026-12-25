@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Owl } from "@/components/Owl";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { createGame, saveQuiz } from "@/lib/backend";
+import { createGame, saveQuiz, useEvening } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
 import { awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
 import { revengeQuiz } from "@/lib/quiz";
@@ -61,6 +61,7 @@ export function Finale({ game }: { game: Game }) {
         </div>
       )}
       <Tree ranked={ranked.slice(0, 3)} />
+      <WholeEvening pin={game.pin} />
 
       {prizes.length > 0 && (
         <ul className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
@@ -111,6 +112,30 @@ export function Finale({ game }: { game: Game }) {
         </section>
       </div>
     </main>
+  );
+}
+
+/** Only once there is something to add up. */
+function WholeEvening({ pin }: { pin: string }) {
+  const t = useT();
+  const night = useEvening(pin);
+  if (!night || night.rounds < 2) return null;
+  return (
+    <section className="card mx-auto mt-10 max-w-3xl" aria-label={t("The whole evening")}>
+      <h2 className="text-3xl font-extrabold">{t("The whole evening")}</h2>
+      <p className="text-mist">{t("{n} games added up", { n: night.rounds })}</p>
+      <ol className="mt-4 max-h-96 space-y-2 overflow-y-auto">
+        {night.standings.map((s) => (
+          <li key={s.name} className="flex items-center gap-4 text-xl">
+            <span className="w-7 text-right text-mist tabular-nums">{s.rank}</span>
+            <Owl look={s.look} className="size-11 shrink-0" />
+            <span className="min-w-0 flex-1 truncate font-bold">{s.name}</span>
+            {s.rounds < night.rounds && <span className="text-base text-mist">{t(s.rounds === 1 ? "{n} game" : "{n} games", { n: s.rounds })}</span>}
+            <span className="font-bold tabular-nums">{s.score}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

@@ -9,7 +9,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Score } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { newId } from "../ids";
-import type { Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
+import type { Evening, Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
 import { client } from "./client";
 
 /** Anything that is not a rule telling the user no. */
@@ -237,6 +237,11 @@ export function useHostGame(pin: string): Game | null | undefined {
 export function useRecentGames(): GameSummary[] | undefined {
   const owner = useOwner();
   return useQuery(api.games.recent, owner ? { owner } : "skip");
+}
+
+export function useEvening(pin: string): Evening | undefined {
+  const owner = useOwner();
+  return useQuery(api.games.evening, owner ? { owner, pin } : "skip") ?? undefined;
 }
 
 export const createGame = (quizId: string): Promise<string> =>

@@ -24,6 +24,7 @@ export const {
   useScores,
   useHostGame,
   useRecentGames,
+  useEvening,
   createGame,
   advanceGame,
   tickGame,

@@ -133,6 +133,9 @@ export type GameSummary = {
   winningTeams: number[];
 };
 
+/** Several games in a row, added up. */
+export type Evening = { rounds: number; standings: { name: string; look: Look; score: number; rounds: number; rank: number }[] };
+
 /** One question of a finished game, as one player answered it. */
 export type ReviewLine = { type: QuestionType; prompt: string; given: string | null; answers: string[]; correct: boolean };
 

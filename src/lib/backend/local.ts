@@ -8,7 +8,7 @@ import { accepts, type Cheer } from "../cheers";
 import { addScore, cleanScore, publicScores, type Score, type ScoreEntry } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { sampleQuizzes } from "../samples";
-import type { Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
+import type { Evening, Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
 
 const QUIZZES = "guyhoot:quizzes";
 const gameKey = (pin: string) => `guyhoot:game:${pin}`;
@@ -198,6 +198,19 @@ export function useRecentGames(): GameSummary[] | undefined {
         .slice(0, engine.RECENT_GAMES)
         .map(engine.summary);
       return JSON.stringify(games);
+    },
+    () => undefined,
+  );
+  return useMemo(() => (raw === undefined ? undefined : JSON.parse(raw)), [raw]);
+}
+
+/** Every finished game of this evening up to this one, added up. */
+export function useEvening(pin: string): Evening | undefined {
+  const raw = useSyncExternalStore<string | undefined>(
+    subscribe,
+    () => {
+      const game = read<Game>(gameKey(pin));
+      return game ? JSON.stringify(engine.evening(game, storedGames().map((g) => ({ ...g, players: Object.values(g.players) })))) : undefined;
     },
     () => undefined,
   );

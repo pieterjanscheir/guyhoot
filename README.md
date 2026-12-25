@@ -22,6 +22,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.
 - **Your owl:** a phone remembers its name and owl for the next time.
 - **Next game:** when the host opens another game the same evening, everyone still on the final screen can join it with one tap, same name and owl.
+- **The whole evening:** after a second game the final screen also adds up everyone's acorns, by name.
 - **Revenge:** the final screen can turn the questions most of the room got wrong into a new quiz.
 - **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
 - **Who said what:** the final screen shows per question who gave which answer.

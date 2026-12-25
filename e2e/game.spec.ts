@@ -26,6 +26,12 @@ test("a game, the final screen and the next game", async ({ room }) => {
   await expect(ann.getByText("You’re in, Ann")).toBeVisible();
   expect(ann.url()).not.toContain(pin);
   await expect(h.getByText("1 owl in the tree")).toBeVisible();
+  await start(h);
+  await end(h);
+  const night = h.getByRole("region", { name: "The whole evening" });
+  await expect(night.getByText("2 games added up")).toBeVisible();
+  await expect(night.getByRole("listitem")).toHaveText([/^1Ann\d+$/, /^2Bo1 game0$/]);
+  await accessible(h, "the whole evening");
 });
 
 test("autopilot moves on without another click", async ({ room }) => {

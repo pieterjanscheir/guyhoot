@@ -169,6 +169,22 @@ export const recent = query({
   },
 });
 
+/** A quiz night of several games, added up to this one. */
+export const evening = query({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const game = await findGame(ctx, pin);
+    if (!game || game.owner !== owner) return null;
+    const before = await ctx.db
+      .query("games")
+      .withIndex("by_owner", (q) => q.eq("owner", owner).lte("createdAt", game.createdAt))
+      .order("desc")
+      .take(NEARBY_GAMES);
+    const finished = before.filter((g) => g.phase === "finished");
+    return engine.evening(game, await Promise.all(finished.map(async (g) => ({ ...g, players: await loadPlayers(ctx, g._id) }))));
+  },
+});
+
 export const create = mutation({
   args: { owner: v.string(), quizId: v.string() },
   handler: async (ctx, { owner, quizId }) => {

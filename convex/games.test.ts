@@ -449,3 +449,16 @@ it("shows a player their own answers, and only after the end", async () => {
   expect(await back(bo)).toMatchObject([{ correct: true, given: "Three" }]);
   expect(await back("x".repeat(24))).toEqual([]);
 });
+
+it("adds up the games of an evening, for the host only", async () => {
+  const { t, pin } = await setup();
+  await t.mutation(api.games.end, { owner, pin });
+  await vi.advanceTimersByTimeAsync(1000);
+  const second = await t.mutation(api.games.create, { owner, quizId: "sample-winter" });
+  await t.mutation(api.games.join, { pin: second, id: ann, name: "Ann", look });
+  await t.mutation(api.games.end, { owner, pin: second });
+  const night = (await t.query(api.games.evening, { owner, pin: second }))!;
+  expect([night.rounds, night.standings.map((s) => [s.name, s.rounds])]).toEqual([2, [["Ann", 2], ["Bo", 1]]]);
+  expect((await t.query(api.games.evening, { owner, pin }))!.rounds).toBe(1);
+  expect(await t.query(api.games.evening, { owner: "x".repeat(48), pin })).toBeNull();
+});
