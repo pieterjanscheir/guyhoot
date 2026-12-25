@@ -135,7 +135,7 @@ const isTight = (q: Question) => q.options.length > 4 || q.options.some((o) => o
 function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
   const t = useT();
   const { length } = q.options;
-  const height = length > 3 || q.image ? "h-[16vh]" : "h-[45vh]";
+  const height = length > 4 && q.image ? "h-[7.5vh]" : length > 3 || q.image ? "h-[16vh]" : "h-[45vh]";
   return (
     <ul className={`grid gap-3 ${length === 2 || length === 4 || q.image ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
       {q.options.map((option, i) => {

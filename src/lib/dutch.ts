@@ -215,6 +215,7 @@ export const dutch = {
   "Count it after all": "Toch laten tellen",
   "This question does not count": "Deze vraag telt niet",
   "Everyone is back where they were.": "Iedereen staat weer waar die stond.",
+  "This question was just over. You play along from here.": "Deze vraag was net voorbij. Vanaf nu speel je mee.",
   "All together": "Allemaal samen",
   "{right} of {asked} right": "{right} van {asked} juist",
   "{n} of 3 stars": "{n} van 3 sterren",

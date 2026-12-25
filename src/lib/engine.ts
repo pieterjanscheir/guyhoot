@@ -108,6 +108,15 @@ export function currentQuestion(game: Game): Question | null {
 const isScale = (q: Pick<Question, "type" | "options">): boolean =>
   q.type === "poll" && q.options.length > 0 && q.options.every((o) => !o.image && /^-?\d+([.,]\d+)?$/.test(o.text.trim()));
 
+/**
+ * The option a number key stands for: the one that says that number, else the
+ * one in that place. Among nothing but numbers a place would only mislead.
+ */
+export function optionForKey<O extends Pick<Option, "text">>(options: O[], digit: number): O | undefined {
+  const says = options.find((o) => o.text.trim() === String(digit));
+  return says ?? (options.some((o) => /^\d+$/.test(o.text.trim())) ? undefined : options[digit - 1]);
+}
+
 /** What people chose on a scale. Null when nobody did, or when it is no scale. */
 export function average(q: Question, answers: Pick<Answer, "choices">[]): number | null {
   if (!isScale(q)) return null;
@@ -747,7 +756,10 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
   const ranked = ranking(game);
   const mine = q ? game.answers[q.id]?.[playerId] : undefined;
   const revealed = game.phase === "reveal" || game.phase === "standings";
+  const late = revealed && me.joinedAt > (game.closedAt?.[game.index] ?? Infinity);
   return {
+    late: late || undefined,
+    apart: game.apart,
     pin: game.pin,
     title: game.quiz.title,
     phase: game.phase,
@@ -787,13 +799,14 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       ? { choices: mine.choices, text: mine.text, bigHoot: mine.bigHoot }
       : null,
     result:
-      q && revealed && q.type !== "slide"
+      q && revealed && !late && q.type !== "slide"
         ? {
             correct: !isScored(q) ? null : (mine?.correct ?? false),
             off: q.off,
             points: q.off ? 0 : (mine?.points ?? 0),
             answers: correctLabels(q),
             note: q.note,
+            place: q.type === "pin" && game.apart && q.image && q.spot && !q.off ? { image: q.image, spot: q.spot } : undefined,
             pictures: q.options.flatMap((o) => (o.image && q.correct.includes(o.id) ? [o.image] : [])),
           }
         : null,

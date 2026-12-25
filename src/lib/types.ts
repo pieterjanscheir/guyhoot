@@ -228,7 +228,13 @@ export type PlayerView = {
     note?: string;
     /** Of the right options, those that have one. */
     pictures: string[];
+    /** The right spot on the picture, for who does not see the big screen. */
+    place?: { image: string; spot: Spot };
   } | null;
+  /** Came in after this question was over, so it has no result. */
+  late?: boolean;
+  /** Everything is on the phone, so it need not point to the big screen. */
+  apart?: boolean;
   /** The next player above this one, while results are on screen. */
   ahead: { name: string; gap: number } | null;
   top: Standing[];

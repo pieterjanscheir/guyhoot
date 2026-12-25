@@ -8,7 +8,7 @@ import { PictureBoard } from "@/components/PictureBoard";
 import { SlowPicture } from "@/components/SlowPicture";
 import { Token } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { isScored, isTyped, MAX_WORD } from "@/lib/engine";
+import { isScored, isTyped, MAX_WORD, optionForKey } from "@/lib/engine";
 import { placeText, readPlace } from "@/lib/spot";
 import { play } from "@/lib/sound";
 import type { PlayerView } from "@/lib/types";
@@ -51,7 +51,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
     keys.current = (e) => {
       // On a Belgian or French keyboard the digits need Shift, so look at the place of the key too.
       const digit = Number(e.key) || Number(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]);
-      const option = question.options[digit - 1];
+      const option = optionForKey(question.options, digit);
       if (typed || busy || !option || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
       tap(option.id);
@@ -65,10 +65,9 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
 
   return (
     <form className="flex flex-1 animate-rise flex-col gap-4" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
-      <div className="flex items-start gap-3">
-        <h1 className={`flex-1 font-bold break-words ${question.prompt.length > 120 ? "text-lg" : "text-2xl"}`}>{question.prompt}</h1>
-        {view.phaseEndsAt !== null && <span className={`rounded-full px-3 py-1 text-xl font-extrabold tabular-nums ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>{seconds}</span>}
-      </div>
+      {/* Stays in sight when the options need scrolling. */}
+      {view.phaseEndsAt !== null && <div className="sticky top-2 z-10 -mb-4 flex h-0 justify-end"><span className={`h-fit rounded-full px-3 py-1 text-xl font-extrabold tabular-nums shadow-md ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>{seconds}</span></div>}
+      <h1 className={`pr-16 font-bold break-words ${question.prompt.length > 120 ? "text-lg" : "text-2xl"}`}>{question.prompt}</h1>
       {question.clip && <ClipPlayer src={question.clip} playing className="mx-auto" />}
       {question.image && question.type !== "pin" && (question.slow
         ? <SlowPicture src={question.image} startedAt={view.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[26vh]" />
@@ -87,14 +86,14 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       ) : typed ? (
         <input className="field text-2xl font-bold" aria-label={t("Your answer")} placeholder={question.type === "cloud" ? t("A word or two") : t("Type your answer")} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={question.type === "cloud" ? MAX_WORD : 80} value={text} onChange={(e) => setText(e.target.value)} />
       ) : (
-        <div className={pictures || narrow ? "grid flex-1 grid-cols-2 gap-3" : "flex flex-1 flex-col gap-3"}>
+        <div className={pictures || narrow ? "grid flex-1 gap-3 min-[18rem]:grid-cols-2" : "flex flex-1 flex-col gap-3"}>
           {question.options.map((option, i) => {
             const on = picked.includes(option.id);
             return (
               <button
                 key={option.id} type="button" disabled={busy} aria-pressed={collect ? on : undefined}
                 onClick={() => tap(option.id)}
-                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap items-end gap-2" : `flex-1 items-center text-left ${option.text.length > 60 ? "" : "max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
+                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap items-end gap-2" : `flex-1 items-center text-left ${option.text.length > 60 ? "" : "min-[18rem]:max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
               >
                 {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${question.options.length > 4 ? "h-[8dvh]" : "h-[15dvh]"}`} />}
                 <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />
@@ -108,7 +107,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
         </div>
       )}
       {(collect || typed) && (
-        <button className="btn btn-main min-h-14 text-xl" disabled={busy || (typed ? !text.trim() : order ? picked.length < question.options.length : picked.length === 0)}>{t("Send")}</button>
+        <button className="btn btn-main bottom-2 z-10 min-h-14 text-xl shadow-md enabled:sticky" disabled={busy || (typed ? !text.trim() : order ? picked.length < question.options.length : picked.length === 0)}>{t("Send")}</button>
       )}
       <ErrorText>{error}</ErrorText>
       {!solo && isScored(question) && view.me.bigHootAvailable && (

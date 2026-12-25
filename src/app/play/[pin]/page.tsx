@@ -109,8 +109,8 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
         <Otter look={me.look} className="size-11" />
         <span className="min-w-0 flex-1 truncate text-lg font-bold">{me.name}</span>
         {me.team !== undefined && <Token index={me.team} className="size-8" />}
-        {me.streak >= 2 && <span className="rounded-full bg-moss px-3 py-1 text-sm font-semibold">{t("{n} in a row", { n: me.streak })}</span>}
-        <span className="rounded-full bg-paper px-3 py-1 font-bold text-bark"><Counter value={me.score} /> 🐚</span>
+        {me.streak >= 2 && <span className="hidden shrink-0 rounded-full whitespace-nowrap min-[24rem]:inline bg-moss px-3 py-1 text-sm font-semibold">{t("{n} in a row", { n: me.streak })}</span>}
+        <span className="shrink-0 rounded-full bg-paper px-3 py-1 font-bold whitespace-nowrap text-bark"><Counter value={me.score} /> 🐚</span>
       </header>
       <main className="flex flex-1 flex-col px-4 pb-6">
         {phase === "lobby" && (
@@ -140,8 +140,15 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
           : <AnswerForm key={question.id} view={view} question={question} onAnswer={(input) => answerQuestion(view.pin, playerId, input)} />)}
         {phase === "reveal" && question?.type === "slide" && (
           <Slide key={question.id} slide={question}>
-            {!question.image && !question.clip && !question.note && <p className="mt-4 text-lg text-mist">{t("Have a look at the big screen.")}</p>}
+            {!view.apart && !question.image && !question.clip && !question.note && <p className="mt-4 text-lg text-mist">{t("Have a look at the big screen.")}</p>}
           </Slide>
+        )}
+        {view.late && question?.type !== "slide" && (
+          <Centre>
+            <Otter look={me.look} className="mx-auto size-40 animate-bob" />
+            <h1 className="mt-5 text-3xl font-bold break-words">{t("You’re in, {name}", { name: me.name })}</h1>
+            <p className="mt-2 text-lg text-mist">{t("This question was just over. You play along from here.")}</p>
+          </Centre>
         )}
         {(phase === "reveal" || phase === "standings") && result && <Result view={view} result={result} />}
         {phase === "finished" && (
@@ -191,14 +198,14 @@ function TeamPicker({ view, playerId }: { view: PlayerView; playerId: string }) 
   return (
     <fieldset className="mt-6" disabled={busy}>
       <legend className="mx-auto mb-2 text-lg font-bold">{t("Your team")}</legend>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 min-[18rem]:grid-cols-2">
         {Array.from({ length: view.teamCount }, (_, team) => (
           <button
             key={team} aria-pressed={view.me.team === team} onClick={() => run(() => pickTeam(view.pin, playerId, team))}
             className={`flex items-center gap-3 rounded-2xl p-3 text-left font-bold ${view.me.team === team ? "bg-paper text-bark" : "bg-moss"}`}
           >
             <Token index={team} />
-            <span>{t(TOKENS[team]!.name)}<span className="block text-sm font-normal opacity-75">{t("{n} in", { n: view.teams.find((other) => other.team === team)?.players ?? 0 })}</span></span>
+            <span className="min-w-0 break-words">{t(TOKENS[team]!.name)}<span className="block text-sm font-normal opacity-75">{t("{n} in", { n: view.teams.find((other) => other.team === team)?.players ?? 0 })}</span></span>
           </button>
         ))}
       </div>

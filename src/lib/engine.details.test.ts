@@ -467,3 +467,34 @@ describe("a question that turns out to be wrong", () => {
     expect([e.remoteView(out).accepted, e.remoteView(out).others]).toEqual([[], []]);
   });
 });
+
+it("lets a number key pick what it says, before the place it stands for", () => {
+  const key = (digit: number, ...texts: string[]) => e.optionForKey(texts.map((text) => ({ text })), digit)?.text;
+  expect([key(3, "2", "3", "4", "5"), key(2, "2", " 3 "), key(1, "2", "3")]).toEqual(["3", "2", undefined]);
+  expect([key(1, "yes", "no"), key(2, "yes", "no"), key(3, "yes", "no"), key(0, "yes")]).toEqual(["yes", "no", undefined, undefined]);
+  expect([key(1, "1 leg", "2 legs"), key(2, "none", "12")]).toEqual(["1 leg", undefined]);
+});
+
+describe("what a phone shows after a question", () => {
+  const spot = { x: 5, y: 5, r: 10, ratio: 1 };
+  const quiz = quizOf(ask("1", { type: "pin", options: [], correct: [], image: "i", spot }), ask("2"));
+  const open = () => {
+    const g = e.setApart(seat(quiz, "Ann", "Bo"), true);
+    return e.advance(e.advance(g, 100_000), 100_000);
+  };
+  const shown = (g: Game) => e.advance(g, 101_000);
+  it("has the right spot for people at home, and only then", () => {
+    expect(JSON.stringify(e.playerView(open(), "Ann"))).not.toContain('"spot"');
+    expect(e.playerView(shown(open()), "Ann")!.result!.place).toEqual({ image: "i", spot });
+    expect(e.playerView(shown({ ...open(), apart: undefined }), "Ann")!.result!.place).toBeUndefined();
+    expect(e.playerView(e.setCounts(shown(open()), "1", false), "Ann")!.result!.place).toBeUndefined();
+  });
+  it("blames nobody for a question from before they came in", () => {
+    const g = e.join(shown(open()), { id: "Eve", name: "Eve", look }, 102_000);
+    expect(e.playerView(g, "Eve")).toMatchObject({ late: true, result: null });
+    expect(e.playerView(g, "Ann")!.late).toBeUndefined();
+    expect(e.playerView({ ...g, closedAt: undefined }, "Eve")!.late).toBeUndefined();
+    const on = e.advance(e.advance(g, 103_000), 104_000);
+    expect(e.playerView(on, "Eve")!.late).toBeUndefined();
+  });
+});

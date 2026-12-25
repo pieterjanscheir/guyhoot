@@ -349,3 +349,29 @@ test("a score from 1 to 5, with one time for every question", async ({ room }) =
   await expect(h.getByText("Average: 4.5")).toBeVisible();
   await accessible(h, "a score with its average");
 });
+
+test("a long list on a small phone keeps the clock and the button in sight", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Long", "Which of these swim very well, also when it is cold outside?\n* otters\n* seals\n* ducks\n- cats\n- hens\n- goats");
+  const pin = await room.host(h, "Long");
+  const p = await room.join(pin, "Ann");
+  await p.setViewportSize({ width: 320, height: 568 });
+  await start(h);
+  await p.getByRole("button", { name: "seals" }).click();
+  await expect(p.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
+  await p.getByRole("button", { name: "goats" }).scrollIntoViewIfNeeded();
+  await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect(p.getByRole("timer")).toBeInViewport({ ratio: 1 });
+  await expect(p.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
+  // Twice as big, as some people have it.
+  await p.setViewportSize({ width: 195, height: 422 });
+  await p.getByRole("button", { name: "otters" }).click();
+  await p.setViewportSize({ width: 320, height: 568 });
+  await accessible(p, "a long list on a small phone");
+  const late = await room.phone();
+  await h.getByRole("button", { name: "Close question" }).click();
+  await late.goto(`/play/${pin}`);
+  await late.getByLabel("Your name").fill("Bo");
+  await late.getByRole("button", { name: "Take a seat" }).click();
+  await expect(late.getByText("You play along from here.")).toBeVisible();
+});
