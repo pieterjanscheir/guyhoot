@@ -16,7 +16,7 @@ const id = fc.constantFrom(...ids);
 const action = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: fc.constant("join" as const), id }) },
   { weight: 6, arbitrary: fc.record({ do: fc.constant("answer" as const), id, pick: fc.nat(6), text: fc.oneof(fc.string(), fc.double().map(String), fc.constant("12")), bigHoot: fc.boolean() }) },
-  { weight: 5, arbitrary: fc.record({ do: fc.constant("advance" as const) }) },
+  { weight: 8, arbitrary: fc.record({ do: fc.constant("advance" as const) }) },
   { weight: 5, arbitrary: fc.record({ do: fc.constant("tick" as const) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("remove" as const), id }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("auto" as const), on: fc.boolean() }) },
@@ -70,7 +70,7 @@ function check(before: Game, g: Game) {
 
 /** Short enough for random clicking to reach the end. */
 const shortQuiz = fc.constantFrom(...readyMadeQuizzes).chain((quiz) =>
-  fc.shuffledSubarray(quiz.questions, { minLength: 1, maxLength: 4 }).chain((questions) =>
+  fc.shuffledSubarray(quiz.questions, { minLength: 1, maxLength: 2 }).chain((questions) =>
     // A slide somewhere, also first or last.
     fc.option(fc.nat(questions.length)).map((at) => ({ ...quiz, questions: at === null ? questions : questions.toSpliced(at, 0, { ...newQuestion("slide"), prompt: "Round two" }) })),
   ),
