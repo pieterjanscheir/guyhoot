@@ -4,18 +4,16 @@ permissions:
   contents: read
 jobs:
   webkit:
-    name: Probe ${{ matrix.ref }} ${{ matrix.workers }}
+    name: Probe ${{ matrix.variant }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        ref: [28bc60bb2013c2b6846f8fe47511267c27f1aa3a, 6b264b13592dbcfbef4c494851e6c8aa0e4ef84a, ebe58579845fac4fec13875dd879260e3388f127]
-        workers: [1, 2]
+        variant: [as-is, no-animation, no-emoji-font]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.ref }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -23,4 +21,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps webkit
-      - run: npm run e2e -- --project=webkit --repeat-each=10 --retries=0 --trace off --workers=${{ matrix.workers }} -g "deleting a question|ready-made|taken, leaving|teams and shuffle|writing a quiz"
+      - run: sudo apt-get install -y gdb
+      - if: matrix.variant == 'no-animation'
+        run: echo '*, ::before, ::after { animation:none !important; transition:none !important; }' >> src/app/globals.css
+      - if: matrix.variant == 'no-emoji-font'
+        run: sudo apt-get remove -y fonts-noto-color-emoji
+      - run: npm run e2e -- --project=webkit --repeat-each=30 --retries=0 --trace off --workers=1 --timeout=120000 -g "taken, leaving"

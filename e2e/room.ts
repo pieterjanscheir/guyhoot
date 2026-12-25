@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { execSync } from "node:child_process";
 import { expect, test as base, type Page } from "@playwright/test";
 
 const PHONE = { width: 360, height: 740 };
@@ -44,7 +45,19 @@ export const test = base.extend<{ room: Room }>({
         return page;
       },
     });
-    for (const page of pages) if (!page.isClosed()) await fits(page);
+    for (const [i, page] of pages.entries()) {
+      if (page.isClosed()) continue;
+      const alive = await Promise.race([page.evaluate(() => true), new Promise((r) => setTimeout(() => r(false), 4000))]);
+      if (!alive) {
+        console.log(`HANG page ${i} of ${pages.length} ${page.url()}`);
+        const sh = (c: string) => { try { return execSync(c, { encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "ignore"] }); } catch (e) { return String((e as { stdout?: string }).stdout ?? e); } };
+        console.log(sh("ps -eLo pid,tid,pcpu,stat,wchan:20,comm --sort=-pcpu | head -14").replace(/^/gm, "HANG "));
+        for (const pid of sh("pgrep -f WebProcess").trim().split("\n"))
+          console.log(sh(`sudo timeout 40 gdb -p ${pid} -batch -ex "bt 28" 2>/dev/null | grep "^#" | cut -c1-190`).replace(/^/gm, `HANG ${pid} `));
+        throw new Error("hang");
+      }
+      await fits(page);
+    }
     expect(errors).toEqual([]);
   },
 });
