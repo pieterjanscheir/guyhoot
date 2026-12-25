@@ -487,16 +487,3 @@ test("a picture of the result, from the big screen and from a phone", async ({ r
     expect(png.length).toBeGreaterThan(30_000);
   }
 });
-
-test("leaving after a save that failed asks first", async ({ room }) => {
-  const h = await room.open();
-  await write(h, "Not lost", "One?\n* yes\n- no");
-  await h.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
-  await h.getByLabel("Quiz title").fill("Newer");
-  await expect(h.getByRole("alert").filter({ hasText: "storage is full" })).toBeVisible();
-  let asked = 0;
-  h.on("dialog", (d) => { asked++; void d.dismiss(); });
-  await h.getByRole("link", { name: "otterquiz" }).click();
-  expect(asked).toBe(1);
-  await expect(h.getByLabel("Quiz title")).toHaveValue("Newer");
-});

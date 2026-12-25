@@ -2,7 +2,7 @@
 import { useLanguage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { NewVersion } from "@/components/NewVersion";
 import { OfferedLibrary, OtherDevice } from "@/components/OtherDevice";
 import { RecentGames, RunningGame } from "@/components/RecentGames";
@@ -44,7 +44,8 @@ export default function Library() {
   const wanted = normalise(search);
   const found = quizzes?.filter((q) => normalise(`${q.title} ${q.description}`).includes(wanted));
 
-  const missing = quizzes ? readyMadeFor(language).filter((r) => !quizzes.some((q) => q.id === r.id)) : [];
+  // By its content too: one from a backup has another id.
+  const missing = useMemo(() => (quizzes ? notYetIn(quizzes, readyMadeFor(language).filter((r) => !quizzes.some((q) => q.id === r.id))) : []), [quizzes, language]);
 
   const create = () => run(async () => {
     const quiz = newQuiz();
@@ -127,7 +128,7 @@ export default function Library() {
               <li key={quiz.id} className="flex items-center gap-4 rounded-xl bg-pine px-4 py-3">
                 <span className="text-2xl" aria-hidden>{quiz.emoji}</span>
                 <span className="min-w-0 flex-1"><span className="block font-bold">{quiz.title}</span><span className="text-mist">{t("{n} questions", { n: asking(quiz.questions) })}. {quiz.description}</span></span>
-                <button className="btn shrink-0" aria-label={t("Add {title}", { title: quiz.title })} disabled={busy} onClick={() => run(() => saveQuiz(quiz, quiz.updatedAt))}>{t("Add")}</button>
+                <button className="btn shrink-0" aria-label={t("Add {title}", { title: quiz.title })} disabled={busy} onClick={() => { setSearch(""); void run(() => saveQuiz(quiz, quiz.updatedAt)); }}>{t("Add")}</button>
               </li>
             ))}
           </ul>

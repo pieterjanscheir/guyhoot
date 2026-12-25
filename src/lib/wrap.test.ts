@@ -16,5 +16,7 @@ it("breaks a headline into lines, and makes it smaller only when it has to", () 
 
 it("stops shrinking when it can no longer be read", () => {
   expect(wrap("x".repeat(500), 100, 1, 40, measure)).toEqual({ size: 24, rows: ["x".repeat(500)] });
+  expect(wrap(`1. ${"W".repeat(16)}`, 100, 1, 40, measure).rows).toEqual([`1. ${"W".repeat(16)}`]);
+  expect(wrap("aaaaaa bbbbbb cccccc", 80, 2, 40, measure).rows).toEqual(["aaaaaa", "bbbbbb cccccc"]);
   expect(wrap("", 100, 1, 40, measure)).toEqual({ size: 40, rows: [""] });
 });

@@ -104,7 +104,11 @@ export function Finale({ game }: { game: Game }) {
         {crowned && !game.together && (
           <SharePicture
             headline={crowned} title={game.quiz.title}
-            best={ranked.slice(0, 3).map(({ player, rank }) => ({ look: player.look, name: `${rank}. ${player.name}`, line: t("{n} shells", { n: player.score }), winner: rank === 1 }))}
+            best={ranked.slice(0, 3).map(({ player, rank }) => ({
+              look: player.look, name: `${rank}. ${player.name}`, line: [t("{n} shells", { n: player.score }), ...(player.team === undefined || teams.length === 0 ? [] : [t(TOKENS[player.team]!.name)])].join(", "),
+              // With teams the crown is for the whole team.
+              winner: teams.length > 0 ? teams.some((other) => other.team === player.team && other.rank === 1) : rank === 1,
+            }))}
           />
         )}
         <Link className="btn" href="/library">{t("Your quizzes")}</Link>

@@ -1,6 +1,6 @@
 "use client";
 import { useAnswerText, useT } from "@/lib/i18n";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { amount } from "@/lib/engine";
 import { readNumber } from "@/lib/number";
 
@@ -30,6 +30,15 @@ export function NumberInput({ label, placeholder, unit, initial, onChange, big =
     setExact(false);
     onChange(readNumber(next, unit)?.value);
   };
+  // Another unit may turn "102 m" into a number, or into none. What was a number stays that number.
+  const before = useRef(unit);
+  useEffect(() => {
+    const old = readNumber(text, before.current);
+    before.current = unit;
+    if (exact || readNumber(text, unit)?.value === old?.value) return;
+    if (old) setText(say(String(old.value)));
+    else onChange(readNumber(text, unit)?.value);
+  }, [unit, text, exact, say, onChange]);
   return (
     <div className="min-w-0 flex-1">
       <div className="flex gap-2">

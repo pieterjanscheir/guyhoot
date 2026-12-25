@@ -424,3 +424,57 @@ test("pasted questions that cannot be read stay to be repaired, and a backup of 
   await expect(h.getByText(/Already here: 1/)).toBeVisible();
   await expect(h.getByRole("heading", { name: "Paste" })).toHaveCount(1);
 });
+
+test("leaving after a save that failed asks first", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Not lost", "One?\n* yes\n- no");
+  await h.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
+  await h.getByLabel("Quiz title").fill("Newer");
+  let asked = 0;
+  h.on("dialog", (d) => { asked++; void d.dismiss(); });
+  // At once, before it is known that the save fails.
+  await h.getByRole("link", { name: "otterquiz" }).click();
+  await expect(h.getByRole("alert").filter({ hasText: "storage is full" })).toBeVisible();
+  expect(asked).toBe(0);
+  await h.getByRole("link", { name: "otterquiz" }).click();
+  expect(asked).toBe(1);
+  await expect(h.getByLabel("Quiz title")).toHaveValue("Newer");
+});
+
+test("a number with its unit stays right when the unit changes", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Units", "How far?\n~ 5");
+  const [value, unit] = [h.getByLabel("True value"), h.getByLabel("Unit")];
+  await value.fill("102 m");
+  await expect(h.getByText("That is not a number")).toBeVisible();
+  await expect(h.getByRole("button", { name: "Host this quiz" })).toBeDisabled();
+  await unit.pressSequentially("m");
+  await expect(h.getByText("That is not a number")).toBeHidden();
+  await expect(h.getByRole("button", { name: "Host this quiz" })).toBeEnabled();
+  await unit.pressSequentially("eter");
+  await expect(value).toHaveValue("102");
+  await expect(h.getByText("That is not a number")).toBeHidden();
+  await expect(h.getByRole("button", { name: "Host this quiz" })).toBeEnabled();
+});
+
+test("a ready-made quiz back from a backup is not offered again, and an added one is in sight", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Mine", Array.from({ length: 3 }, (_, i) => `Q${i}?\n* yes\n- no`).join("\n\n"));
+  await h.goto("/library");
+  const add = h.getByRole("button", { name: "Add Do you know your otters?" });
+  const quiz = h.getByRole("heading", { name: "Do you know your otters?" });
+  await add.click();
+  await expect(quiz).toBeVisible();
+  const saved = h.waitForEvent("download");
+  await h.getByRole("button", { name: "Download all quizzes" }).click();
+  const path = await (await saved).path();
+  const row = h.getByRole("listitem").filter({ has: quiz });
+  await row.getByRole("button", { name: /^More/ }).click();
+  await row.getByRole("button", { name: "Delete" }).click();
+  await row.getByRole("button", { name: "Really delete?" }).click();
+  await expect(quiz).toHaveCount(0);
+  await expect(add).toBeVisible();
+  await h.getByLabel("Import a quiz file").setInputFiles(path);
+  await expect(quiz).toBeVisible();
+  await expect(add).toHaveCount(0);
+});

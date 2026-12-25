@@ -266,16 +266,26 @@ export async function createGame(quizId: string): Promise<string> {
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
   const game = { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now) };
+  const store = () => write(gameKey(pin), game);
   try {
-    write(gameKey(pin), game);
+    store();
   } catch {
     // Each game has its own copy of the pictures and sounds. One that is over can do without.
-    for (const old of storedGames()) {
-      if (old.phase === "finished") write(gameKey(old.pin), withoutMedia(old));
-      // Opened, and left again before anyone came in.
-      if (old.phase === "lobby" && old.quiz.id === quizId && Object.keys(old.players).length === 0) localStorage.removeItem(gameKey(old.pin));
+    for (const old of storedGames()) if (old.phase === "finished") write(gameKey(old.pin), withoutMedia(old));
+    try {
+      store();
+    } catch (e) {
+      // Next, one of the same quiz where nobody came in. Unless that does not help either.
+      const empty = storedGames().filter((g) => g.phase === "lobby" && g.quiz.id === quizId && Object.keys(g.players).length === 0);
+      if (empty.length === 0) throw e;
+      for (const old of empty) localStorage.removeItem(gameKey(old.pin));
+      try {
+        store();
+      } catch (still) {
+        for (const old of empty) write(gameKey(old.pin), old);
+        throw still;
+      }
     }
-    write(gameKey(pin), game);
   }
   await bringAlong(pin);
   return pin;

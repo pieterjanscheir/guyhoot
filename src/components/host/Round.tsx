@@ -152,7 +152,7 @@ function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]
             <div className="mt-auto flex items-center gap-3 text-xl font-bold sm:text-2xl">
               <Token index={i} className="size-10" />
               <span className="min-w-0 flex-1 break-words">{option.text}</span>
-              {reveal && right && <span className="absolute top-2 right-2 rounded-full bg-[#2f6b45] px-3 py-0.5 text-lg text-white">{t("✓ Right")}</span>}
+              {reveal && right && <span className={`rounded-full bg-[#2f6b45] px-3 py-0.5 text-lg text-white ${option.image ? "absolute top-2 right-2" : ""}`}>{t("✓ Right")}</span>}
               {reveal && <span className="tabular-nums" aria-label={t("{n} votes", { n: votes })}>{votes}</span>}
             </div>
           </li>

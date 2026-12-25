@@ -7,6 +7,8 @@ export function wrap(text: string, width: number, lines: number, size: number, m
       if (rows.at(-1) && measure(longer, s) > width) rows.push(word);
       else rows[rows.length - 1] = longer;
     }
-    if (s <= 24 || (rows.length <= lines && rows.every((row) => measure(row, s) <= width))) return { size: s, rows: rows.slice(0, lines) };
+    if (rows.length <= lines && rows.every((row) => measure(row, s) <= width)) return { size: s, rows };
+    // Too long all the same: nothing may go missing, so the last line gets the rest.
+    if (s <= 24) return { size: s, rows: [...rows.slice(0, lines - 1), rows.slice(lines - 1).join(" ")] };
   }
 }

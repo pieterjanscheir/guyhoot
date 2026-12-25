@@ -65,13 +65,24 @@ describe("a game in this browser", () => {
     const quiz = (await import("../ready-made")).startQuizzes("en")[0]!;
     const base = { ...quiz.questions.find((q) => q.type === "choice")!, image, clip: "data:audio/mpeg;base64,AAAA" };
     localStorage.setItem("guyhoot:quizzes", JSON.stringify([{ ...quiz, id: "heavy", questions: [{ ...base, options: base.options.map((o) => ({ ...o, image: "data:image/png;base64,AAAA" })) }] }]));
+    let limit = 125_000;
     const store = localStorage.setItem.bind(localStorage);
     const size = () => Object.values(localStorage).join("").length;
     Object.defineProperty(localStorage, "setItem", { value: (key: string, value: string) => {
-      if (size() - (localStorage.getItem(key)?.length ?? 0) + value.length > 125_000) throw new Error("full");
+      if (size() - (localStorage.getItem(key)?.length ?? 0) + value.length > limit) throw new Error("full");
       store(key, value);
     } });
     const left = await local.createGame("heavy");
+    // Not when that would not be enough: then both would be gone.
+    const stored = localStorage.getItem("guyhoot:quizzes")!;
+    localStorage.removeItem("guyhoot:quizzes");
+    limit = 1_000_000;
+    localStorage.setItem("guyhoot:quizzes", stored.replace(image, image + "A".repeat(70_000)));
+    limit = size() + 1000;
+    await expect(local.createGame("heavy")).rejects.toThrow(/storage is full/);
+    expect(game(left).phase).toBe("lobby");
+    localStorage.setItem("guyhoot:quizzes", stored);
+    limit = 125_000;
     // Nobody came in there, so it makes way.
     const first = await local.createGame("heavy");
     expect(localStorage.getItem(`guyhoot:game:${left}`)).toBeNull();

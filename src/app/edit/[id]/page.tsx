@@ -40,6 +40,8 @@ function Editor({ initial }: { initial: Quiz }) {
   const [refused, setRefused] = useState(false);
   const latest = useRef(initial);
   const dirty = useRef(false);
+  /** Also while a save is under way, unlike `dirty`. */
+  const unsaved = useRef(false);
   /** The stored version our edits build on. */
   const version = useRef(initial.updatedAt);
   /** Done when no picture is being shrunk any more. */
@@ -61,6 +63,7 @@ function Editor({ initial }: { initial: Quiz }) {
             throw e;
           }
         }
+        unsaved.current = false;
         setSaved(true);
       });
     saving.current = latestSave;
@@ -82,6 +85,7 @@ function Editor({ initial }: { initial: Quiz }) {
   const update = (edit: (quiz: Quiz) => Quiz) => {
     latest.current = edit(latest.current);
     dirty.current = true;
+    unsaved.current = true;
     setSaved(false);
     setQuiz(latest.current);
   };
@@ -100,7 +104,7 @@ function Editor({ initial }: { initial: Quiz }) {
     const save = () => void flush().catch(() => {});
     // A reload is too fast for a save. While the browser asks, it gets done.
     const ask = (e: BeforeUnloadEvent) => {
-      if (!dirty.current) return;
+      if (!unsaved.current) return;
       save();
       e.preventDefault();
     };
@@ -174,22 +178,28 @@ function Editor({ initial }: { initial: Quiz }) {
       await saveQuiz({ ...kept, id, title: `${kept.title} ${t("(copy)")}` });
     }
     dirty.current = false;
+    unsaved.current = false;
     router.push(`/edit/${id}`);
   });
   // The browser itself only asks when the page is left for good.
   const stuck = refused || error !== null;
+  const leaving = useRef(false);
   useEffect(() => {
-    if (!stuck) return;
-    const ask = (e: MouseEvent) => {
+    const leave = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.("a[href]");
-      if (!link || link.getAttribute("href")!.startsWith("#") || !dirty.current) return;
-      if (confirm(t("Your last edit is not saved. Leave without it?"))) return;
+      const to = link?.getAttribute("href");
+      if (!to || to.startsWith("#") || !unsaved.current || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // Whoever clicks again does not want to wait any longer.
+      if ((stuck || leaving.current) && confirm(t("Your last edit is not saved. Leave without it?"))) return;
       e.preventDefault();
       e.stopPropagation();
+      if (stuck || leaving.current) return;
+      leaving.current = true;
+      flush().then(() => router.push(to), (failed: Error) => setError(failed.message)).finally(() => { leaving.current = false; });
     };
-    document.addEventListener("click", ask, true);
-    return () => document.removeEventListener("click", ask, true);
-  }, [stuck, t]);
+    document.addEventListener("click", leave, true);
+    return () => document.removeEventListener("click", leave, true);
+  }, [stuck, t, flush, router, setError]);
 
   const undo = () => {
     insert(removed!.question, Math.min(removed!.at, quiz.questions.length));
@@ -255,8 +265,8 @@ function Editor({ initial }: { initial: Quiz }) {
 
         <main ref={editor} className="min-w-0 scroll-mt-4">
           {removed && (
-            <div role="status" className="mb-4 flex items-center gap-3 rounded-xl bg-moss px-4 py-2">
-              <span className="min-w-0 flex-1 truncate">{t("Deleted: {question}", { question: removed.question.prompt || t("Empty question") })}</span>
+            <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 rounded-xl bg-moss px-4 py-2">
+              <span className="min-w-0 flex-1 basis-60 truncate">{t("Deleted: {question}", { question: removed.question.prompt || t("Empty question") })}</span>
               <button className="btn btn-main" disabled={full} onClick={undo}>{t("Undo")}</button>
               <button className="btn btn-quiet" aria-label={t("Hide this message")} onClick={() => setRemoved(null)}>✕</button>
             </div>

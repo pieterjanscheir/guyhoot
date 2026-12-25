@@ -21,12 +21,12 @@ export function Scores({ share, mine }: { share: string; mine?: boolean }) {
       <ol className="max-h-80 space-y-1.5 overflow-y-auto">
         {scores.map((s, i) => (
           // Not just its place: a better score may push it down between two taps.
-          <li key={`${s.name} ${s.right} ${s.total} ${scores.slice(0, i).filter((o) => sameLine(o, s)).length}`} className="flex items-center gap-3">
+          <li key={`${s.name} ${s.right} ${s.total} ${scores.slice(0, i).filter((o) => sameLine(o, s)).length}`} className={`flex items-center gap-x-3 ${mine ? "flex-wrap" : ""}`}>
             <span className="w-6 text-right text-mist tabular-nums">{1 + scores.findIndex((o) => o.right / o.total === s.right / s.total)}</span>
             <Otter look={s.look} className="size-9 shrink-0" />
-            <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
+            <span className={`flex-1 truncate font-semibold ${mine ? "min-w-28" : "min-w-0"}`}>{s.name}</span>
             <span className="font-bold tabular-nums">{t("{n} of {total}", { n: s.right, total: s.total })}</span>
-            {mine && <ConfirmButton className="btn-quiet !px-3 !py-1" confirm={t("Sure?")} onConfirm={() => queue(() => removeScore(share, s))}>{t("Remove")}<span className="sr-only"> {s.name}</span></ConfirmButton>}
+            {mine && <ConfirmButton className="btn-quiet ml-auto !px-3 !py-1" confirm={t("Sure?")} onConfirm={() => queue(() => removeScore(share, s))}>{t("Remove")}<span className="sr-only"> {s.name}</span></ConfirmButton>}
           </li>
         ))}
       </ol>

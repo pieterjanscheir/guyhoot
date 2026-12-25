@@ -224,3 +224,23 @@ test("bad Wi-Fi: an answer, a late one and a click of the host get through once"
   await ann.getByRole("button", { name: "yes" }).click();
   await expect(ann.getByText("Answer’s in")).toBeVisible();
 });
+
+test("leaving the editor on bad Wi-Fi waits for the save, and asks who does not want to", async ({ room }) => {
+  const h = await room.open();
+  const wire = await line(h);
+  await write(h, "Slow", "One?\n* yes\n- no");
+  await wire.cut();
+  await h.getByLabel("Quiz title").fill("Slow but kept");
+  let asked = 0;
+  h.on("dialog", (d) => { asked++; void d.dismiss(); });
+  const home = h.getByRole("link", { name: "otterquiz" });
+  await home.click();
+  expect(asked).toBe(0);
+  await home.click();
+  expect(asked).toBe(1);
+  await expect(h.getByLabel("Quiz title")).toHaveValue("Slow but kept");
+  // Once it is in, the page goes where the first click asked for.
+  wire.mend();
+  await h.waitForURL(/\/library/, { timeout: 30_000 });
+  await expect(h.getByRole("heading", { name: "Slow but kept" })).toBeVisible();
+});
