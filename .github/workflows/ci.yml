@@ -49,9 +49,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      # Not in package.json: nothing else needs it, and Vercel would install it for every build.
-      - run: npm install --no-save --ignore-scripts @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0
-      - run: npx --no-install stryker run
+      - run: npm run test:mutation
 
   workflows:
     name: Workflow files

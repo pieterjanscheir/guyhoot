@@ -10,6 +10,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "lint": "oxlint --deny-warnings && knip",
+    "test:mutation": "stryker run",
     "test:coverage": "vitest run --coverage",
     "check": "npm run lint && npm run typecheck && npm run test:coverage"
   },
@@ -25,6 +26,8 @@
     "@axe-core/playwright": "^4.14.1",
     "@edge-runtime/vm": "^5.0.0",
     "@playwright/test": "^1.63.0",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
