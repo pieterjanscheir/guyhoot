@@ -1,9 +1,11 @@
 @import "tailwindcss";
 @import "@fontsource-variable/baloo-2";
 
+@custom-variant dark (&:where([data-theme="dark"] *));
+
 @theme {
   --font-sans: "Baloo 2 Variable", ui-rounded, system-ui, sans-serif;
-  /* These follow the light or dark of the device; dark is further down. */
+  /* These differ between light and dark; dark is further down. */
   --color-night: #c8eeea;
   --color-pine: #fff8ec;
   --color-moss: #9adad3;
@@ -38,24 +40,23 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-night: #1d4a50;
-    --color-pine: #143a40;
-    --color-moss: #2d656c;
-    --color-mist: #bfe0dc;
-    --color-ink: #fdf3e4;
-    --color-gold: #ffd66b;
-    --color-yes: #bdebc4;
-    --color-no: #ffc2bb;
-    --color-wave: #5fb9c0;
-    --color-shallow: #184148;
-    --color-deep: #143a40;
-  }
+:root[data-theme="dark"] {
+  --color-night: #1d4a50;
+  --color-pine: #143a40;
+  --color-moss: #2d656c;
+  --color-mist: #bfe0dc;
+  --color-ink: #fdf3e4;
+  --color-gold: #ffd66b;
+  --color-yes: #bdebc4;
+  --color-no: #ffc2bb;
+  --color-wave: #5fb9c0;
+  --color-shallow: #184148;
+  --color-deep: #143a40;
 }
 
 @layer base {
-  html { color-scheme: light dark; background: var(--color-night); }
+  html { color-scheme: light; background: var(--color-night); }
+  html[data-theme="dark"] { color-scheme: dark; }
   body { @apply min-h-dvh text-ink antialiased; }
   button:not(:disabled), select, summary { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; }

@@ -12,6 +12,8 @@ export const dutch = {
   "Join the game": "Doe mee",
   "or {link}": "of {link}",
   "host one yourself": "geef er zelf een",
+  "Light colours": "Lichte kleuren",
+  "Dark colours": "Donkere kleuren",
   "Language": "Taal",
 
   // Everywhere

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { NAME } from "@/lib/name";
 import { Providers } from "@/components/Providers";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,7 +18,8 @@ export const viewport: Viewport = { themeColor: [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body><Providers>{children}</Providers></body>
     </html>
   );

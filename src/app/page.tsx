@@ -1,5 +1,6 @@
 "use client";
 import { LanguagePicker } from "@/components/LanguagePicker";
+import { ThemeButton } from "@/components/ThemeButton";
 import { T, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,7 +44,7 @@ export default function Home() {
           <p className="text-center text-mist"><T text="or {link}" link={<Link href="/library" className="inline-block py-2 font-semibold text-ink underline underline-offset-4">{t("host one yourself")}</Link>} /></p>
         </form>
       </div>
-      <LanguagePicker />
+      <footer className="flex flex-wrap items-center justify-center gap-x-6"><LanguagePicker /><ThemeButton /></footer>
     </main>
   );
 }

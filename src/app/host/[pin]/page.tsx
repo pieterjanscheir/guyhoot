@@ -15,6 +15,7 @@ import { Standings } from "@/components/host/Standings";
 import { nextStep } from "@/components/next-step";
 import { NewVersion } from "@/components/NewVersion";
 import { useSecondsLeft } from "@/components/BubbleTimer";
+import { ThemeButton } from "@/components/ThemeButton";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { advanceGame, endGame, extendQuestion, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
@@ -158,6 +159,7 @@ function Host({ game }: { game: Game }) {
         {phase !== "finished" && !muted && <Icon name={music ? t("Music on") : t("Music off")} on={music} onClick={toggleMusic}>🎵</Icon>}
         {phase !== "finished" && !muted && canSpeak() && <Icon name={reader ? t("Reading aloud") : t("Not reading aloud")} on={reader} onClick={() => { toggleReader(); if (!reader) announce(game, language); }}>🗣️</Icon>}
         {phase !== "finished" && <RemoteControl game={game} />}
+        {phase === "lobby" && <ThemeButton small />}
         <FullScreen />
         <Icon name={muted ? t("Sound off") : t("Sound on")} on={!muted} onClick={toggleMuted}>{muted ? "🔇" : "🔊"}</Icon>
         {phase !== "finished" && phase !== "lobby" && (
