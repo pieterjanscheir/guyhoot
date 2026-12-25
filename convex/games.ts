@@ -274,7 +274,7 @@ export const setAuto = mutation({
 export const accept = mutation({
   args: { owner: v.string(), pin: v.string(), questionId: v.string(), text: v.string() },
   handler: async (ctx, { owner, pin, questionId, text }) =>
-    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.accept(g, questionId, text)),
+    change(ctx, await needDriven(ctx, pin, owner), (g) => engine.accept(g, questionId, text)),
 });
 
 /* ---------- the host's phone ---------- */
@@ -323,7 +323,7 @@ export const remote = query({
   handler: async (ctx, { pin, key }) => {
     const game = await findGame(ctx, pin);
     if (!game || game.remote !== key) return null;
-    const answers = game.phase === "question" ? await loadAnswers(ctx, game) : [];
+    const answers = game.phase === "question" || game.phase === "reveal" ? await loadAnswers(ctx, game) : [];
     return engine.remoteView(toGame(game, await loadPlayers(ctx, game._id), answers));
   },
 });

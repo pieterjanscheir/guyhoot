@@ -27,7 +27,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
 - **Who said what:** the final screen shows per question who gave which answer.
 - **What you missed:** at the end every phone lists its own mistakes with the right answers.
-- **Right after all:** the ✓ next to a typed answer on the big screen counts it as right, for everyone who gave it, streaks included. The final screen can add it to the quiz for next time.
+- **Right after all:** the ✓ next to a typed answer on the big screen counts it as right, for everyone who gave it, streaks included. The remote control can do it too. The final screen can add it to the quiz for next time.
 - **Rude words:** click a word in a cloud, or a typed answer, and it leaves the big screen.
 - **Reactions:** between questions phones can send 👏 😂 😮 🔥 ❤️, which float over the big screen.
 - **Music:** quiet and made up on the spot, off until the host turns it on.

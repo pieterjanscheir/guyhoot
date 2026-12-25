@@ -152,7 +152,9 @@ export type RemoteView = {
   phaseEndsAt: number | null;
   players: number;
   answered: number;
-  question: { type: QuestionType; prompt: string; answers: string[]; note?: string } | null;
+  question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string } | null;
+  /** Typed answers that were wrong, so the host can still count one as right. */
+  others: { key: string; text: string; count: number }[];
   /** The question after this one. */
   upNext?: string;
   nextPin?: string;

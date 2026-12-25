@@ -6,7 +6,7 @@ import { Connection } from "@/components/Connection";
 import { useSecondsLeft } from "@/components/BubbleTimer";
 import { nextStep } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
-import { advanceGame, claimRemote, endGame, extendQuestion, useRemoteGame } from "@/lib/backend";
+import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, useRemoteGame } from "@/lib/backend";
 import { useMessage, useT } from "@/lib/i18n";
 import { remoteKey } from "@/lib/seat";
 import type { RemoteView } from "@/lib/types";
@@ -78,6 +78,19 @@ function Remote({ view }: { view: RemoteView }) {
       )}
       {phase === "question" && question?.type !== "slide" && (
         <p className="flex justify-between text-lg"><span>{t("{n} of {total} answered", { n: view.answered, total: view.players })}</span><span className="font-bold tabular-nums">{t("{n} s", { n: seconds })}</span></p>
+      )}
+      {question && view.others.length > 0 && (
+        <section>
+          <h2 className="font-bold">{t("Other answers")}</h2>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {view.others.map((o) => (
+              <li key={o.key} className="flex max-w-full items-center rounded-full bg-moss">
+                <span className="min-w-0 py-1.5 pl-4 break-words">{o.text}{o.count > 1 && ` ×${o.count}`}</span>
+                <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, question.id, o.text, remoteKey()))}>✓</ConfirmButton>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {view.upNext && <p className="break-words text-mist">{t("After this: {question}", { question: view.upNext })}</p>}
 

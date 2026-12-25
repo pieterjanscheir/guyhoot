@@ -329,7 +329,13 @@ it("stores an answer that was right after all, and only for this game", async ()
   for (const phase of ["lobby", "ready"]) await t.mutation(api.games.advance, { owner, pin, from: { phase, index: phase === "lobby" ? -1 : 0 } });
   await t.mutation(api.games.answer, { pin, playerId: ann, questionId: "t", choices: [], text: "Ostend", bigHoot: true });
   await t.mutation(api.games.advance, { owner, pin, from: { phase: "question", index: 0 } });
-  await t.mutation(api.games.accept, { owner, pin, questionId: "t", text: "Ostend" });
+  const phone = "f".repeat(24);
+  const code = "c".repeat(24);
+  await t.mutation(api.games.inviteRemote, { owner, pin, code });
+  await t.mutation(api.games.claimRemote, { pin, code, key: phone });
+  expect((await t.query(api.games.remote, { pin, key: phone }))!.others).toMatchObject([{ text: "Ostend", count: 1 }]);
+  await expect(t.mutation(api.games.accept, { owner: ann, pin, questionId: "t", text: "Ostend" })).rejects.toThrow(/Only the host/);
+  await t.mutation(api.games.accept, { owner: phone, pin, questionId: "t", text: "Ostend" });
   const game = (await t.query(api.games.host, { owner, pin }))!;
   expect(game.quiz.questions[0]!.accepted).toEqual(["Oostende", "Ostend"]);
   expect(game.players[ann]).toMatchObject({ score: 300, streak: 1, correctCount: 1 });
@@ -427,7 +433,7 @@ it("lets one phone of the host move the game on, for the whole evening", async (
   await t.mutation(api.games.advance, { owner: phone, pin, from });
   expect((await game()).phase).toBe("ready");
   expect((await see(phone))!.question!.answers).toHaveLength(1);
-  // It moves the game on and nothing else.
+  // It drives the game and changes nothing about the room.
   expect(await t.query(api.games.host, { owner: phone, pin })).toBeNull();
   await expect(t.mutation(api.games.setLocked, { owner: phone, pin, locked: true })).rejects.toThrow(/Only the host/);
   expect(JSON.stringify(await t.query(api.games.play, { pin, playerId: ann }))).not.toContain(phone);

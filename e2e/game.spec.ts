@@ -321,8 +321,15 @@ test("a typed answer that was right after all", async ({ room }) => {
   }
   await expect(ann.getByText("Not this time")).toBeVisible();
   await accessible(h, "typed answers");
-  await h.getByRole("button", { name: "Count “Adinkerke” as right" }).click();
-  await h.getByRole("button", { name: "Count as right?" }).click();
+  await expect(h.getByRole("button", { name: "Count “Adinkerke” as right" })).toBeVisible();
+  await h.getByRole("button", { name: "Remote control" }).click();
+  const link = (await h.getByRole("link", { name: "Open the remote control" }).getAttribute("href"))!;
+  const remote = await room.phone();
+  await remote.goto(link);
+  await h.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await remote.getByRole("button", { name: "Count “Adinkerke” as right" }).click();
+  await accessible(remote, "remote control with typed answers");
+  await remote.getByRole("button", { name: "Count as right?" }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
   await expect(bo.getByText("Not this time")).toBeVisible();
   await expect(h.getByText("1 got it")).toBeVisible();

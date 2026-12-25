@@ -26,6 +26,15 @@ it("shows the answer at once, and what comes after", () => {
   expect(e.remoteView({ ...game, phase: "finished", index: 0 }).upNext).toBeUndefined();
 });
 
+it("lists what else was typed, once the answer is out", () => {
+  const asked: Game = ["Bo", "Cas", "Dee"].reduce((g, id) => e.join(g, { id, name: id, look: { body: 0, eyes: 0, hat: 0 } }, 0), { ...game, phase: "question", index: 1, phaseEndsAt: 10_000 } as Game);
+  const said = Object.entries({ Ann: "owl", Bo: "Bat", Cas: "bat!", Dee: "Wren" }).reduce((g, [id, text]) => e.submitAnswer(g, id, { questionId: "2", choices: [], text, bigHoot: false }, 5000), asked);
+  expect(e.remoteView(said).others).toEqual([]);
+  const open = e.advance(said, 6000);
+  expect(e.remoteView(open).others.map((o) => [o.text, o.count])).toEqual([["Bat", 2], ["Wren", 1]]);
+  expect(e.remoteView(e.accept(open, "2", "Bat")).others.map((o) => o.text)).toEqual(["Wren"]);
+});
+
 it("never tells a player about it", () => {
   const view = JSON.stringify(e.playerView({ ...game, remote: "the-key", remoteCode: "the-code" }, "Ann"));
   expect(view).not.toMatch(/the-key|the-code/);

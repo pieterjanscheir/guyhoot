@@ -8,7 +8,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer } from "@/lib/backend";
-import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
+import { amount, currentQuestion, grouped, isMultiple, shownOptions } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
@@ -177,18 +177,6 @@ function Cloud({ pin, question, answers, reveal }: { pin: string; question: stri
       ))}
     </ul>
   );
-}
-
-/** Same answer, other spelling: one group, spelled like the first who sent it. Most given first. */
-function grouped(answers: Answer[]): { key: string; text: string; count: number }[] {
-  const groups = new Map<string, { key: string; text: string; count: number }>();
-  for (const { text } of answers.toSorted((a, b) => a.ms - b.ms)) {
-    const key = normalise(text) || text;
-    const known = groups.get(key);
-    if (known) known.count++;
-    else groups.set(key, { key, text, count: 1 });
-  }
-  return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
 function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; answers: Answer[]; reveal: boolean }) {

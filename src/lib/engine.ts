@@ -625,10 +625,10 @@ export function correctLabels(q: Question): string[] {
 /** 12500, "km" -> "12 500 km". Spaces read the same in every language. */
 export function amount(value: number, unit?: string): string {
   const [whole, decimals] = String(value).split(".") as [string, string?];
-  const grouped = /^-?\d{5,}$/.test(whole)
+  const spaced = /^-?\d{5,}$/.test(whole)
     ? whole.replace(/\B(?=(\d{3})+$)/g, "\u202f")
     : whole;
-  return `${grouped}${decimals ? `.${decimals}` : ""}${unit ? ` ${unit}` : ""}`;
+  return `${spaced}${decimals ? `.${decimals}` : ""}${unit ? ` ${unit}` : ""}`;
 }
 
 function nextAbove(ranked: { player: Player }[], me: Player): { name: string; gap: number } | null {
@@ -794,6 +794,18 @@ export function remoteNext(
   return (mine.find((o) => o.pin === game.nextPin) ?? later[0] ?? running)?.pin;
 }
 
+/** Same answer, other spelling: one group, spelled like the first who sent it. Most given first. */
+export function grouped(answers: Pick<Answer, "text" | "ms">[]): { key: string; text: string; count: number }[] {
+  const groups = new Map<string, { key: string; text: string; count: number }>();
+  for (const { text } of answers.toSorted((a, b) => a.ms - b.ms)) {
+    const key = normalise(text) || text;
+    const known = groups.get(key);
+    if (known) known.count++;
+    else groups.set(key, { key, text, count: 1 });
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
 /** Needs only the answers to the current question. */
 export function remoteView(game: Game): RemoteView {
   const q = currentQuestion(game);
@@ -807,7 +819,8 @@ export function remoteView(game: Game): RemoteView {
     phaseEndsAt,
     players: Object.keys(game.players).length,
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
-    question: q && { type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note },
+    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note },
+    others: phase === "reveal" && q?.type === "text" ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
     upNext: phase === "finished" ? undefined : quiz.questions[index + 1]?.prompt,
   };
 }
