@@ -28,8 +28,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Now and then the download hangs, so it gets a second try.
-      - run: timeout 180 npx playwright install --with-deps chromium || npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh chromium
       - run: npm run e2e -- --project=live
         env:
           LIVE_URL: https://guyhoot.vercel.app

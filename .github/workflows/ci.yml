@@ -85,8 +85,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      # Now and then the download hangs, so it gets a second try.
-      - run: timeout 180 npx playwright install --with-deps chromium || npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh chromium
       - name: How to start Convex on this machine, without an account
         run: |
           cat > "$RUNNER_TEMP/start-convex.sh" <<'END'
@@ -156,8 +155,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      # Now and then the download hangs, so it gets a second try.
-      - run: timeout 180 npx playwright install --with-deps ${{ matrix.browser }} || npx playwright install --with-deps ${{ matrix.browser }}
+      - run: bash scripts/install-browser.sh ${{ matrix.browser }}
       - run: npm run e2e -- --project=${{ matrix.browser }} --repeat-each=${{ matrix.browser == 'chromium' && 3 || 1 }}
       - name: Keep the report of a failure
         if: failure()

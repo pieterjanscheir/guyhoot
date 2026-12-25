@@ -89,7 +89,7 @@ On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dash
 - **On every pull request and on `master`** GitHub Actions runs `npm run check` on two Node versions, `npm run e2e` in Chromium, Firefox and WebKit (Safari's engine), an audit of the packages, a check of the workflow files, and CodeQL. It also starts a real Convex server on the test machine and plays on that, with 45 players answering at once. Before that it fills the database with the version on `master` and updates it, so a change that does not fit existing games fails here and not in a deployment. A failed browser test keeps its report for a week.
 - **Before every deployment** `scripts/vercel-build.mjs` runs `npm run check`. If it fails, neither the site nor the Convex functions change.
 - **After every deployment, and once a day,** a browser opens the real site and asks Convex for a PIN that cannot exist. It stores nothing.
-- A robot plants about 1900 mistakes in the game rules, one at a time (`stryker.config.json`). The tests have to notice at least 94% of them; most of the rest change nothing you could see.
+- A robot plants about 2700 mistakes, one at a time, in the game rules (`stryker.config.json`) and in the server functions (`stryker.server.json`). The tests have to notice at least 94% and 90% of them; most of the rest change nothing you could see.
 - `src/lib/engine.property.test.ts` plays hundreds of random games. If one fails, it prints the shortest series of steps that goes wrong.
 - Browser tests run on browser storage or on that local server, so they never touch a Convex project in the cloud.
 - A push builds nothing on Vercel (`git.deploymentEnabled` in `vercel.json`), only `master` does.
