@@ -152,7 +152,8 @@ describe("text from people", () => {
     fc.assert(fc.property(fc.array(line, { maxLength: 30 }), (lines) => {
       const { questions } = parseQuizText(lines.join("\n"));
       const quiz = { id: "q", title: "T", description: "", emoji: "x", updatedAt: 0, questions };
-      if (questions.length) expect(e.quizProblems(quiz)).toEqual([]);
+      // Only slides is fine to paste, but not a quiz by itself, hence one real question.
+      expect(e.quizProblems({ ...quiz, questions: [...questions, ...parseQuizText("Q?\ntrue").questions] })).toEqual([]);
       expect(parseQuizFile(JSON.stringify(quiz)).questions.map((q) => q.prompt)).toEqual(questions.map((q) => q.prompt));
       expect(duplicateQuiz(quiz).questions).toHaveLength(questions.length);
     }), { numRuns: 1000 });
