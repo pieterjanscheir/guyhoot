@@ -376,3 +376,24 @@ test("a long list on a small phone keeps the clock and the button in sight", asy
   await late.getByRole("button", { name: "Take a seat" }).click();
   await expect(late.getByText("You play along from here.")).toBeVisible();
 });
+
+test("a brainstorm: words first, then a vote on them", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Trip", "Where shall we go?\n?");
+  const pin = await room.host(h, "Trip");
+  const [ann, bo, cas] = [await room.join(pin, "Ann"), await room.join(pin, "Bo"), await room.join(pin, "Cas")];
+  await start(h);
+  for (const [p, word] of [[ann, "Beach"], [bo, "Zoo"], [cas, "Rude"]] as const) {
+    await p.getByLabel("Your answer").fill(word);
+    await p.getByRole("button", { name: "Send" }).click();
+  }
+  await h.getByRole("button", { name: /^Rude/ }).click();
+  await accessible(h, "words to vote on");
+  await h.getByRole("button", { name: "Vote on these" }).click();
+  await expect(h.getByText("Question 2 of 2")).toBeVisible();
+  for (const p of [ann, bo, cas]) await p.getByRole("button", { name: "Zoo" }).click();
+  await expect(ann.getByText("Thanks for voting")).toBeVisible();
+  await expect(h.getByRole("main").getByRole("listitem")).toHaveCount(2);
+  await expect(h.getByRole("main").getByRole("listitem").filter({ hasText: "Zoo" })).toContainText("3");
+  await expect(h.getByRole("main").getByText("Rude")).toHaveCount(0);
+});

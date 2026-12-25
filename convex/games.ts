@@ -301,6 +301,12 @@ export const setCounts = mutation({
     change(ctx, await needDriven(ctx, pin, owner), (g) => engine.setCounts(g, questionId, counts)),
 });
 
+export const voteOn = mutation({
+  args: { owner: v.string(), pin: v.string(), questionId: v.string(), words: v.array(v.string()) },
+  handler: async (ctx, { owner, pin, questionId, words }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.voteOn(g, questionId, words, Date.now())),
+});
+
 /* ---------- the host's phone ---------- */
 
 export const inviteRemote = mutation({

@@ -9,7 +9,7 @@ import { useHidden } from "./hidden";
 import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
-import { acceptAnswer } from "@/lib/backend";
+import { acceptAnswer, voteOn } from "@/lib/backend";
 import { amount, average, currentQuestion, grouped, isMultiple, shownOptions, stragglers } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
@@ -183,18 +183,27 @@ function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers:
 function Cloud({ pin, question, answers, reveal }: { pin: string; question: string; answers: Answer[]; reveal: boolean }) {
   const t = useT();
   const [hidden, hide] = useHidden(pin, question);
+  const { run, error, busy } = useAction();
   if (!reveal) return <p className="text-center text-3xl text-mist">{t("Type a word on your phone")}</p>;
   const words = grouped(answers).filter((w) => !hidden.has(w.key)).slice(0, 40);
   if (words.length === 0 && hidden.size === 0) return <p className="text-center text-3xl text-mist">{t("Nobody found a word")}</p>;
   const most = words[0]?.count ?? 1;
   return (
-    <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label={t("Everyone's words")}>
-      {words.map((w, i) => (
-        <li key={w.text} className="max-w-full animate-pop rounded-2xl px-4 leading-tight font-extrabold break-words text-bark" style={{ fontSize: `${1.4 + 2.6 * (w.count / most)}rem`, background: TOKENS[i % TOKENS.length]!.color, animationDelay: `${i * 40}ms` }}>
-          <button className="max-w-full rounded-lg break-words hover:line-through" title={t("Hide this")} onClick={() => hide(w.key)}>{w.text}{w.count > 1 && <span className="sr-only">, {t("{n} times", { n: w.count })}</span>}</button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label={t("Everyone's words")}>
+        {words.map((w, i) => (
+          <li key={w.text} className="max-w-full animate-pop rounded-2xl px-4 leading-tight font-extrabold break-words text-bark" style={{ fontSize: `${1.4 + 2.6 * (w.count / most)}rem`, background: TOKENS[i % TOKENS.length]!.color, animationDelay: `${i * 40}ms` }}>
+            <button className="max-w-full rounded-lg break-words hover:line-through" title={t("Hide this")} onClick={() => hide(w.key)}>{w.text}{w.count > 1 && <span className="sr-only">, {t("{n} times", { n: w.count })}</span>}</button>
+          </li>
+        ))}
+      </ul>
+      {words.length > 1 && (
+        <p className="mt-8 text-center">
+          <button className="btn text-lg" disabled={busy} title={t("The words given most become the options of a poll")} onClick={() => run(() => voteOn(pin, question, words.map((w) => w.key)))}>{t("Vote on these")}</button>
+        </p>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </>
   );
 }
 

@@ -41,6 +41,7 @@ describe("a stranger", () => {
       shuffle: () => t.mutation(api.games.shuffle, as),
       extend: () => t.mutation(api.games.extend, { ...as, index: -1 }),
       accept: () => t.mutation(api.games.accept, { ...as, questionId: "x", text: "x" }),
+      voteOn: () => t.mutation(api.games.voteOn, { ...as, questionId: "x", words: [] }),
       setCounts: () => t.mutation(api.games.setCounts, { ...as, questionId: "x", counts: false }),
       setLength: () => t.mutation(api.games.setLength, { ...as, length: 5 }),
       setCalm: () => t.mutation(api.games.setCalm, { ...as, calm: true }),

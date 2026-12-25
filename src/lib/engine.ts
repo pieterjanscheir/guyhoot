@@ -745,6 +745,24 @@ export function setCounts(game: Game, questionId: string, counts: boolean): Game
   return { ...game, players, quiz: { ...game.quiz, questions: game.quiz.questions.map((other) => (other === old ? q : other)) } };
 }
 
+/** As many as a phone has tokens for. */
+const MAX_VOTE = 6;
+
+/** Of a brainstorm: the words of the room become a poll, and that is the next question. */
+export function voteOn(game: Game, questionId: string, words: string[], now: number): Game {
+  const q = currentQuestion(game);
+  if (game.phase !== "reveal" || q?.id !== questionId || q.type !== "cloud") return game;
+  // Only what somebody sent, without what the host has hidden.
+  const chosen = grouped(Object.values(game.answers[q.id] ?? {})).filter((w) => words.includes(w.key)).slice(0, MAX_VOTE);
+  if (chosen.length < 2) throw new GameError("There is nothing to choose from yet.");
+  const poll: Question = {
+    ...q, id: `${q.id}-vote`, type: "poll", clip: undefined, note: undefined,
+    options: chosen.map((w, i) => ({ id: `${q.id}-${i}`, text: w.text })),
+  };
+  const next = game.index + 1;
+  return show({ ...game, quiz: { ...game.quiz, questions: game.quiz.questions.toSpliced(next, 0, poll) } }, next, now);
+}
+
 /* ---------- reading ---------- */
 
 export function ranking(game: Game): { player: Player; rank: number }[] {

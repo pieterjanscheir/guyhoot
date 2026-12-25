@@ -548,3 +548,31 @@ describe("only some questions of a long quiz", () => {
     expect(() => e.setLength(begin(5), 10)).toThrow("The rules are fixed");
   });
 });
+
+describe("voting on the words of the room", () => {
+  const names = ["Ann", "Bo", "Cas", "Dee", "Eve", "Fay", "Gus", "Hal"];
+  const quiz = quizOf(ask("1", { type: "cloud", options: [], correct: [], note: "n" }), ask("2"));
+  const words = (says: string[]) => round(seat(quiz, ...names), Object.fromEntries(says.map((text, i) => [names[i]!, { text, ms: i }])));
+  const keys = (g: Game) => e.grouped(Object.values(g.answers["1"]!)).map((w) => w.key);
+  it("asks a poll next, with what was given most and without what the host hid", () => {
+    const g = words(["Sea", "wood", "Zoo", "WOOD", "beach", "zoo", "Zoo", "rude"]);
+    const now = e.voteOn(g, "1", keys(g).filter((k) => k !== "rude"), 9);
+    expect(now).toMatchObject({ phase: "ready", index: 1 });
+    expect(now.quiz.questions.map((q) => q.id)).toEqual(["1", "1-vote", "2"]);
+    expect(now.quiz.questions[1]).toMatchObject({ type: "poll", prompt: quiz.questions[0]!.prompt, note: undefined });
+    expect(now.quiz.questions[1]!.options.map((o) => o.text)).toEqual(["Zoo", "wood", "Sea", "beach"]);
+    expect(new Set(now.quiz.questions[1]!.options.map((o) => o.id)).size).toBe(4);
+    const voted = round({ ...now, phase: "ready" }, {});
+    expect(voted.quiz.questions).toHaveLength(3);
+    expect(e.voteOn(now, "1", keys(g), 9)).toBe(now);
+  });
+  it("takes six at most, two at least, and nothing nobody said", () => {
+    const g = words(["a", "b", "c", "d", "e", "f", "g", "h"]);
+    expect(e.voteOn(g, "1", [...keys(g), "x"], 9).quiz.questions[1]!.options).toHaveLength(6);
+    expect(e.voteOn(g, "1", ["a", "b"], 9).quiz.questions[1]!.options).toHaveLength(2);
+    expect(() => e.voteOn(g, "1", ["a", "x"], 9)).toThrow("There is nothing to choose from yet.");
+    expect(e.voteOn(g, "2", keys(g), 9)).toBe(g);
+    const other = round(seat(quizOf(ask("1")), "Ann"), { Ann: { pick: "a" } });
+    expect(e.voteOn(other, "1", ["a", "b"], 9)).toBe(other);
+  });
+});
