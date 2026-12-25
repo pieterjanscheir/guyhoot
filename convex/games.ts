@@ -518,8 +518,12 @@ export const closeIfDone = internalMutation({
   args: { game: v.id("games") },
   handler: async (ctx, { game }) => {
     const doc = await ctx.db.get(game);
-    if (doc?.phase === "question")
-      await change(ctx, doc, (g) => engine.closeIfEveryoneAnswered(g, Date.now()));
+    if (doc?.phase !== "question") return;
+    // Runs after every answer. Up to the first who still thinks is far less to read than everything.
+    const { id } = doc.quiz.questions[doc.index]!;
+    for await (const player of ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game)))
+      if (!(await findAnswer(ctx, game, id, player.id))) return;
+    await change(ctx, doc, (g) => engine.closeIfEveryoneAnswered(g, Date.now()));
   },
 });
 
