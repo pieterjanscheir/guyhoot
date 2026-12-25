@@ -178,6 +178,21 @@ it("deletes everything of an old game, and nothing of a recent one", async () =>
   expect(await t.run((ctx) => ctx.db.query("players").collect())).toEqual([]);
 });
 
+it("only stores pictures that were uploaded, also for an option", async () => {
+  const { t, quiz } = await setup();
+  const save = (picture: string, option: string) => {
+    const [first, ...rest] = quiz.questions;
+    const options = first!.options.map((o, i) => (i ? o : { ...o, text: "", image: option }));
+    return t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, questions: [{ ...first!, image: picture, options }, ...rest] } });
+  };
+  const good = "https://example.convex.cloud/api/storage/x";
+  const bad = "data:image/png;base64,AAAA";
+  await expect(save(bad, good)).rejects.toThrow(/not uploaded properly/);
+  await expect(save(good, bad)).rejects.toThrow(/not uploaded properly/);
+  await save(good, good);
+  expect((await t.query(api.quizzes.get, { owner, id: quiz.id }))!.questions[0]!.options[0]).toMatchObject({ text: "", image: good });
+});
+
 describe("a shared quiz", () => {
   const code = "c".repeat(24);
   it("keeps a list of scores while it is shared, for a month at most", async () => {

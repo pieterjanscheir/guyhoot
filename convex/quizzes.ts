@@ -68,7 +68,7 @@ export const save = mutation({
   handler: async (ctx, { owner, quiz, base }) => {
     if (!(await findOwner(ctx, owner))) throw new ConvexError("Open your quizzes first.");
     if (quiz.questions.length > 100) throw new ConvexError("A quiz can have 100 questions at most.");
-    if (quiz.questions.some((q) => q.image && !STORED.test(q.image)))
+    if (quiz.questions.flatMap((q) => [q, ...q.options]).some(({ image }) => image && !STORED.test(image)))
       throw new ConvexError("That picture was not uploaded properly.");
     const existing = await findQuiz(ctx, owner, quiz.id);
     if (existing && base !== undefined && existing.updatedAt > base) throw new ConvexError(CHANGED_ELSEWHERE);

@@ -87,6 +87,7 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
   const message = useMessage();
   // Five or six options still have to fit on a 720p projector without scrolling.
   const tight = q.options.length > 4;
+  if (q.options.some((o) => o.image)) return <PictureOptions q={q} answers={answers} reveal={reveal} />;
   return (
     <ul className={tight ? "space-y-2" : "space-y-3"}>
       {q.options.map((option, i) => {
@@ -111,6 +112,32 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
   );
 }
 
+/** Side by side, and all of them on one screen. */
+function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
+  const t = useT();
+  const { length } = q.options;
+  const height = length > 3 || q.image ? "h-[16vh]" : "h-[45vh]";
+  return (
+    <ul className={`grid gap-3 ${length === 2 || length === 4 || q.image ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
+      {q.options.map((option, i) => {
+        const votes = answers.filter((a) => a.choices.includes(option.id)).length;
+        const right = q.correct.includes(option.id);
+        return (
+          <li key={option.id} className={`flex animate-rise flex-col gap-2 rounded-2xl bg-paper p-3 text-bark ${reveal && right ? "outline-6 outline-good" : ""} ${reveal && q.type !== "poll" && !right ? "opacity-60" : ""}`} style={{ animationDelay: `${i * 70}ms` }}>
+            {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${height}`} />}
+            <div className="mt-auto flex items-center gap-3 text-xl font-bold sm:text-2xl">
+              <Token index={i} className="size-10" />
+              <span className="min-w-0 flex-1 break-words">{option.text}</span>
+              {reveal && right && <span className="rounded-full bg-[#2f6b45] px-3 py-0.5 text-lg text-white">{t("✓ Right")}</span>}
+              {reveal && <span className="tabular-nums" aria-label={t("{n} votes", { n: votes })}>{votes}</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Mixed while everyone thinks; then the right order, each with its place. */
 function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers: Answer[]; reveal: boolean }) {
   const t = useT();
@@ -123,6 +150,7 @@ function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers:
           <li key={option.id} className={`flex animate-rise items-center gap-4 rounded-2xl bg-paper px-4 font-bold text-bark ${tight ? "min-h-14 py-1 text-xl sm:text-2xl" : "min-h-18 py-2 text-2xl sm:text-3xl"}`} style={{ animationDelay: `${i * 70}ms` }}>
             {reveal && <span className="w-8 text-right tabular-nums">{i + 1}</span>}
             <Token index={shown.indexOf(option)} className={tight ? "size-10" : "size-13"} />
+            {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: q.options.indexOf(option) + 1 })} className={`max-w-[40%] object-contain ${tight ? "h-14" : "h-20"}`} />}
             <span className="min-w-0 flex-1 break-words">{option.text}</span>
           </li>
         ))}

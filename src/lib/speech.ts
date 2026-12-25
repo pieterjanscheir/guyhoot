@@ -1,5 +1,5 @@
 /** Reads the big screen aloud with the voices of the device itself: nothing is sent to us or paid for. */
-import { correctLabels, currentQuestion, shownOptions } from "./engine";
+import { correctLabels, currentQuestion, optionName, shownOptions } from "./engine";
 import { translate, translateMessage, type Language } from "./i18n";
 import type { Game, Quiz } from "./types";
 
@@ -22,9 +22,9 @@ export function spoken(game: Game, language: Language): string[] {
   const q = currentQuestion(game);
   if (!q) return [];
   if (q.type === "slide") return game.phase === "reveal" ? [q.prompt, q.note ?? ""].filter(Boolean) : [];
-  const inWords = (text: string) => (q.type === "boolean" ? translateMessage(language, text) : text);
+  const inWords = (text: string) => (q.type === "boolean" ? translateMessage(language, text) : text.replace(/^🖼️ (\d)$/, (_, n: string) => translate(language, "Picture {n}", { n })));
   if (game.phase === "ready") return [q.prompt];
-  if (game.phase === "question") return shownOptions(q, game.pin).map((o) => inWords(o.text));
+  if (game.phase === "question") return shownOptions(q, game.pin).map((o) => inWords(optionName(q, o)));
   if (game.phase !== "reveal") return [];
   const right = correctLabels(q).map(inWords);
   return [right.length > 0 ? `${translate(language, "Right answer")}: ${right.join(", ")}` : "", q.note ?? ""].filter(Boolean);

@@ -4,6 +4,7 @@
  */
 import { hits, placeText, readPlace } from "./spot";
 import type {
+  Option,
   Answer,
   Game,
   GameSummary,
@@ -122,6 +123,10 @@ export function shownOptions(q: Question, pin: string): Question["options"] {
     .map((x) => x.option);
   return mixedUp.every((o, i) => o === q.options[i]) ? [...mixedUp.slice(1), ...mixedUp.slice(0, 1)] : mixedUp;
 }
+
+/** What to call an option in a list of results. A picture without a text goes by its place in the question. */
+export const optionName = (q: Pick<Question, "options">, option: Option): string =>
+  option.text.trim() || (option.image ? `🖼️ ${q.options.indexOf(option) + 1}` : "");
 
 export function isMultiple(q: Question): boolean {
   return q.type === "choice" && q.correct.length > 1;
@@ -611,10 +616,10 @@ export function ranking(game: Game): { player: Player; rank: number }[] {
 
 export function correctLabels(q: Question): string[] {
   if (!isScored(q)) return [];
-  if (q.type === "order") return q.options.map((o) => o.text);
+  if (q.type === "order") return q.options.map((o) => optionName(q, o));
   if (q.type === "text") return q.accepted.slice(0, 1);
   if (q.type === "estimate") return [amount(q.target ?? 0, q.unit)];
-  return q.options.filter((o) => q.correct.includes(o.id)).map((o) => o.text);
+  return q.options.filter((o) => q.correct.includes(o.id)).map((o) => optionName(q, o));
 }
 
 /** 12500, "km" -> "12 500 km". Spaces read the same in every language. */
@@ -678,6 +683,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
             points: mine?.points ?? 0,
             answers: correctLabels(q),
             note: q.note,
+            pictures: q.options.flatMap((o) => (o.image && q.correct.includes(o.id) ? [o.image] : [])),
           }
         : null,
     ahead: revealed ? nextAbove(ranked, me) : null,
@@ -730,8 +736,8 @@ export function inWords(q: Question, a: Pick<Answer, "text" | "choices" | "corre
   if (q.type === "pin") return say(a.correct ? "On the spot" : "Next to it");
   if (isTyped(q)) return a.text;
   // The order they tapped matters only here.
-  if (q.type === "order") return a.choices.map((id) => q.options.find((o) => o.id === id)?.text).join(" > ");
-  return q.options.filter((o) => a.choices.includes(o.id)).map((o) => (q.type === "boolean" ? say(o.text) : o.text)).join(" / ");
+  if (q.type === "order") return a.choices.map((id) => q.options.filter((o) => o.id === id).map((o) => optionName(q, o))).join(" > ");
+  return q.options.filter((o) => a.choices.includes(o.id)).map((o) => (q.type === "boolean" ? say(o.text) : optionName(q, o))).join(" / ");
 }
 
 /**
@@ -926,10 +932,10 @@ export function quizProblems(
     }
     if (q.type === "cloud" || q.type === "slide") return;
     if (q.options.length < 2) add("needs at least two options.");
-    if (q.options.some((o) => !o.text.trim())) add("fill in every option.");
+    if (q.options.some((o) => !optionName(q, o))) add("fill in every option.");
     if (q.type === "order") {
       if (q.options.length === 2) add("needs at least three things to put in order.");
-      if (new Set(q.options.map((o) => normalise(o.text) || o.text.trim())).size < q.options.length) add("has two things that are the same.");
+      if (new Set(q.options.map((o) => normalise(o.text) || optionName(q, o))).size < q.options.length) add("has two things that are the same.");
       return;
     }
     if (q.type !== "poll" && q.correct.length === 0) add("mark a right answer.");

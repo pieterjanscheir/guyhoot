@@ -198,3 +198,44 @@ test("tapping the right spot on a picture, by finger and by keyboard", async ({ 
   await h.getByRole("button", { name: "Send" }).click();
   await expect(h.getByText("Not this time")).toBeVisible();
 });
+
+test("answers that are pictures", async ({ room, browserName }) => {
+  const h = await room.open();
+  await write(h, "Colours", "Which one is red?\n* Rood\n- Blauw\n- Groen");
+  const paint = (colour: string) => h.evaluate(async (c) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 300, height: 200 });
+    const brush = canvas.getContext("2d")!;
+    brush.fillStyle = c;
+    brush.fillRect(0, 0, 300, 200);
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  }, colour);
+  const colours = ["#d33", "#36c", "#3a5"];
+  const files = await Promise.all(colours.map(async (c) => ({ name: "x.png", mimeType: "image/png", buffer: Buffer.from(await paint(c), "base64") })));
+  // Not one after the other: hosting waits for all of them.
+  for (const [i, file] of files.entries()) await h.getByLabel(`Picture for option ${i + 1}`).setInputFiles(file);
+  for (const n of [1, 2]) {
+    await expect(h.getByRole("button", { name: `Remove the picture of option ${n}` })).toBeVisible();
+    await h.getByRole("textbox", { name: `Option ${n}` }).fill("");
+  }
+  if (browserName === "chromium") await accessible(h, "picture options in the editor");
+  await h.getByRole("button", { name: "Host" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  const pin = h.url().split("/").pop()!;
+  const ann = await room.join(pin, "Ann");
+  const bo = await room.join(pin, "Bo");
+  await start(h);
+  await expect(h.getByRole("img", { name: "Picture 2" })).toBeVisible();
+  await expect(ann.getByRole("button", { name: /Picture 1/ })).toBeVisible();
+  if (browserName === "chromium") {
+    await accessible(h, "picture options");
+    await accessible(ann, "picture options on a phone");
+  }
+  // Everything on one screen, without scrolling.
+  for (const page of [h, ann]) expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  await ann.getByRole("button", { name: /Picture 1/ }).click();
+  await bo.getByRole("button", { name: /Groen/ }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await expect(bo.getByText("🖼️ 1")).toBeVisible();
+  await expect(bo.locator("main img")).toHaveCount(1);
+  await expect(h.getByText("✓ Right")).toBeVisible();
+});

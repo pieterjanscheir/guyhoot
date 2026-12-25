@@ -38,7 +38,7 @@ function Editor({ initial }: { initial: Quiz }) {
   const dirty = useRef(false);
   /** The stored version our edits build on. */
   const version = useRef(initial.updatedAt);
-  /** The latest picture being shrunk. */
+  /** Done when no picture is being shrunk any more. */
   const picture = useRef<Promise<void>>(Promise.resolve());
   const saving = useRef<Promise<void>>(Promise.resolve());
 
@@ -192,9 +192,11 @@ function Editor({ initial }: { initial: Quiz }) {
                 update((now) => ({ ...now, questions: now.questions.map((q) => (q.id === active.id ? edit(q) : q)) }))
               }
               onPicture={(done) => {
-                picture.current = done;
+                // Several can be on their way at once.
+                const all = Promise.all([picture.current, done]).then(() => {});
+                picture.current = all;
                 // Whoever waits for it hears about a failure; later attempts are not held up by it.
-                done.catch(() => { if (picture.current === done) picture.current = Promise.resolve(); });
+                all.catch(() => { if (picture.current === all) picture.current = Promise.resolve(); });
               }}
               toolbar={
                 <div className="flex flex-wrap gap-2">

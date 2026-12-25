@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { PictureBoard } from "@/components/PictureBoard";
 import { Notice } from "@/components/ui";
 import { useQuiz } from "@/lib/backend";
-import { correctLabels, isMultiple, quizProblems, shownOptions } from "@/lib/engine";
+import { correctLabels, isMultiple, optionName, quizProblems, shownOptions } from "@/lib/engine";
 import { useMessage, useT } from "@/lib/i18n";
 import type { Question } from "@/lib/types";
 
@@ -73,7 +73,7 @@ function Space({ q, seed }: { q: Question; seed: string }) {
       {isMultiple(q) && <p>{t("More than one answer is right")}</p>}
       <ul className="mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2 print:grid-cols-2">
         {shownOptions(q, seed).map((o) => (
-          <li key={o.id} className="flex items-center gap-2"><span className="size-5 shrink-0 border border-black" aria-hidden /><span className="min-w-0 break-words">{q.type === "boolean" ? message(o.text) : o.text}</span></li>
+          <li key={o.id} className="flex items-center gap-2"><span className="size-5 shrink-0 border border-black" aria-hidden />{o.image && <img src={o.image} alt="" className="max-h-32 min-w-0 object-contain" />}<span className="min-w-0 break-words">{q.type === "boolean" ? message(o.text) : optionName(q, o)}</span></li>
         ))}
       </ul>
     </>

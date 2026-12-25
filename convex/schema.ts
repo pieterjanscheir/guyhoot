@@ -16,7 +16,7 @@ export const quizFields = {
       slow: v.optional(v.boolean()),
       seconds: v.number(),
       double: v.boolean(),
-      options: v.array(v.object({ id: v.string(), text: v.string() })),
+      options: v.array(v.object({ id: v.string(), text: v.string(), image: v.optional(v.string()) })),
       correct: v.array(v.string()),
       accepted: v.array(v.string()),
       target: v.optional(v.number()),

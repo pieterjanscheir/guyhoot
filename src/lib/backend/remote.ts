@@ -184,10 +184,10 @@ function upload(dataUrl: string): Promise<string> {
  * Resolves to the new version.
  */
 export async function saveQuiz(quiz: Quiz, base?: number): Promise<number> {
+  const stored = async <T extends { image?: string }>(one: T): Promise<T> =>
+    one.image?.startsWith("data:") ? { ...one, image: await upload(one.image) } : one;
   const questions = await Promise.all(
-    quiz.questions.map(async (q) =>
-      q.image?.startsWith("data:") ? { ...q, image: await upload(q.image) } : q,
-    ),
+    quiz.questions.map(async (q) => ({ ...(await stored(q)), options: await Promise.all(q.options.map(stored)) })),
   );
   return mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions }, base });
 }

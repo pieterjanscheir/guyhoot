@@ -31,8 +31,10 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
 }) {
   const t = useT();
   const message = useMessage();
-  const { run, error, busy } = useAction();
   const set = (patch: Partial<Question>) => onChange((now) => ({ ...now, ...patch }));
+  // By id: the options may have changed while a picture was being shrunk.
+  const setOptionPicture = (id: string, image: string | undefined) =>
+    onChange((now) => ({ ...now, options: now.options.map((o) => (o.id === id ? { ...o, image } : o)) }));
   const slide = q.type === "slide";
   const type = TYPES.find((one) => one.value === q.type)!;
 
@@ -64,29 +66,14 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
 
       <div className="flex flex-wrap items-center gap-3">
         {q.image && q.type !== "pin" && <img src={q.image} alt={t("Chosen for this question")} className="max-h-40 rounded-xl" />}
-        <label className="btn has-focus-visible:outline-3 has-focus-visible:outline-amber">
-          {busy ? t("Shrinking…") : q.image ? t("Replace picture") : t("Add picture")}
-          <input
-            type="file" accept="image/*" className="sr-only" disabled={busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) {
-                const shrinking = compressImage(file).then((image) => set({ image, spot: undefined }));
-                onPicture(shrinking);
-                run(() => shrinking);
-              }
-            }}
-          />
-        </label>
-        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined, slow: undefined, spot: undefined })}>{t("Remove picture")}</button>}
+        <PictureButton className="btn" onPicture={onPicture} onPicked={(image) => set({ image, spot: undefined })}>{q.image ? t("Replace picture") : t("Add picture")}</PictureButton>
+        {q.image && <button className="btn btn-quiet" onClick={() => set({ image: undefined, slow: undefined, spot: undefined })}>{t("Remove picture")}</button>}
         {q.image && !slide && q.type !== "pin" && (
           <label className="flex min-h-11 items-center gap-2 font-semibold">
             <input type="checkbox" className="size-5 accent-amber" checked={!!q.slow} onChange={(e) => set({ slow: e.target.checked || undefined })} />
             {t("Starts blurred, slowly gets sharp")}
           </label>
         )}
-        <ErrorText>{error}</ErrorText>
       </div>
 
       {q.type === "pin" && q.image && (
@@ -135,7 +122,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
                   <div key={option.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     {q.type === "order" ? <span className="w-8 text-right text-xl font-bold text-amber">{i + 1}</span> : <Token index={i} className="size-10" />}
                     <input
-                      className="field min-w-0 flex-1" maxLength={120} value={q.type === "boolean" ? message(option.text) : option.text} aria-label={t("Option {n}", { n: i + 1 })}
+                      className={`field min-w-0 flex-1 ${q.type === "boolean" ? "" : "basis-[calc(100%-3.5rem)] sm:basis-0"}`} maxLength={120} value={q.type === "boolean" ? message(option.text) : option.text} aria-label={t("Option {n}", { n: i + 1 })}
                       placeholder={t("Option {n}", { n: i + 1 })}
                       onChange={(e) => set({ options: q.options.with(i, { ...option, text: e.target.value }) })}
                     />
@@ -145,6 +132,13 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
                         className={`btn w-24 ${right ? "!bg-good !text-bark" : ""}`}
                       >{right ? t("✓ Right") : t("Wrong")}</button>
                     )}
+                    {q.type !== "boolean" && (option.image ? (
+                      <button className="shrink-0 rounded-xl" aria-label={t("Remove the picture of option {n}", { n: i + 1 })} onClick={() => setOptionPicture(option.id, undefined)}>
+                        <span className="relative block"><img src={option.image} alt="" className="size-11 rounded-xl object-cover" /><span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-bad text-xs font-bold text-bark" aria-hidden>✕</span></span>
+                      </button>
+                    ) : (
+                      <PictureButton className="btn btn-quiet px-3" label={t("Picture for option {n}", { n: i + 1 })} longest={480} onPicture={onPicture} onPicked={(image) => setOptionPicture(option.id, image)}>🖼️</PictureButton>
+                    ))}
                     {q.type !== "boolean" && q.options.length > 2 && (
                       <button
                         className="btn btn-quiet px-3" aria-label={t("Remove option {n}", { n: i + 1 })}
@@ -155,6 +149,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
                 );
               })}
         </div>
+        {q.options.some((o) => o.image) && <p className="mt-2 text-mist">{t("Leave the text next to a picture empty if it gives the answer away.")}</p>}
         {q.type === "text" && q.accepted.length < 10 && (
           <button className="btn mt-3" onClick={() => set({ accepted: [...q.accepted, ""] })}>{t("Add another spelling")}</button>
         )}
@@ -183,5 +178,38 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
         <input className="field" maxLength={240} value={q.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
       </label>
     </div>
+  );
+}
+
+/** Picks a picture from the device and shrinks it. */
+function PictureButton({ className, label, longest, onPicked, onPicture, children }: {
+  className: string;
+  /** For when the button shows only a sign. */
+  label?: string;
+  longest?: number;
+  onPicked: (image: string) => void;
+  onPicture: (done: Promise<void>) => void;
+  children: React.ReactNode;
+}) {
+  const t = useT();
+  const { run, error, busy } = useAction();
+  return (
+    <>
+      <label className={`${className} has-focus-visible:outline-3 has-focus-visible:outline-amber`}>
+        {busy ? (label ? "…" : t("Shrinking…")) : children}
+        <input
+          type="file" accept="image/*" className="sr-only" disabled={busy} aria-label={label}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file) return;
+            const shrinking = compressImage(file, longest).then(onPicked);
+            onPicture(shrinking);
+            run(() => shrinking);
+          }}
+        />
+      </label>
+      <ErrorText>{error}</ErrorText>
+    </>
   );
 }

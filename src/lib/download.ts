@@ -22,12 +22,12 @@ export function csv(rows: (string | number)[][]): string {
     .join("\r\n");
 }
 
-/** Shrinks a picture so it fits in storage: 900 px at most, JPEG. */
-export async function compressImage(file: File): Promise<string> {
+/** Shrinks a picture so it fits in storage: JPEG, and no side longer than this. */
+export async function compressImage(file: File, longest = 900): Promise<string> {
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error("That file is not an image this browser can read.");
   });
-  const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));

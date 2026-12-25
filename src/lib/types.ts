@@ -2,7 +2,8 @@ import type { Spot } from "./spot";
 
 export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate" | "order" | "cloud" | "pin" | "slide";
 
-type Option = { id: string; text: string };
+/** With a picture the text may be empty: under a flag it would give the answer away. */
+export type Option = { id: string; text: string; image?: string };
 
 export type Question = {
   id: string;
@@ -198,6 +199,8 @@ export type PlayerView = {
     points: number;
     answers: string[];
     note?: string;
+    /** Of the right options, those that have one. */
+    pictures: string[];
   } | null;
   /** The next player above this one, while results are on screen. */
   ahead: { name: string; gap: number } | null;

@@ -30,6 +30,7 @@ export function newQuestion(type: QuestionType = "choice"): Question {
 
 export const isBlank = (q: Question): boolean =>
   !q.image &&
+  !q.options.some((o) => o.image) &&
   q.target === undefined &&
   !q.spot &&
   ![q.prompt, q.note ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
@@ -123,6 +124,10 @@ export function parseQuizFile(json: string): Quiz {
     throw bad;
   const str = (v: unknown, max: number) =>
     typeof v === "string" ? v.slice(0, max) : "";
+  const picture = (v: unknown) => {
+    const image = str(v, 600_000);
+    return IMAGE_SOURCE.test(image) ? image : undefined;
+  };
   const types = new Set<QuestionType>(["choice", "boolean", "text", "poll", "estimate", "order", "cloud", "pin", "slide"]);
   const questions = raw.questions.slice(0, MAX_QUESTIONS).map((q: any): Question => {
     if (!q || !types.has(q.type)) throw bad;
@@ -133,14 +138,13 @@ export function parseQuizFile(json: string): Quiz {
       .map((o: any) => {
         const id = newId();
         ids.set(String(o?.id), id);
-        return { id, text: str(o?.text, 120) };
+        return { id, text: str(o?.text, 120), image: picture(o?.image) };
       });
-    const image = str(q.image, 600_000);
     return {
       id: newId(),
       type: q.type,
       prompt: str(q.prompt, 240),
-      image: IMAGE_SOURCE.test(image) ? image : undefined,
+      image: picture(q.image),
       slow: q.slow === true || undefined,
       seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
       double: q.double === true && isScored(q),
