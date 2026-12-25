@@ -54,6 +54,8 @@ false
 
 `*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `!` seconds and double points, `# Round two` a slide. *Copy instructions for an AI* puts a prompt for this format on the clipboard.
 
+Rows copied from a spreadsheet work too: question, answers, seconds, and the number of the right answer (`2` or `1,3`), the layout of most quiz templates.
+
 ## Data
 
 Without configuration everything lives in the browser: open the host screen and `/play/<pin>` in two tabs of the same browser to try it.

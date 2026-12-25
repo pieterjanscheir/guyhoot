@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnswerForm } from "@/components/player/AnswerForm";
 import { Centre, Result } from "@/components/player/Result";
+import { SlowPicture } from "@/components/SlowPicture";
 import { Logo } from "@/components/ui";
+import { serverNow } from "@/lib/backend";
 import { answer, correctLabels, isScored, playerView, practise, practiseNext } from "@/lib/engine";
 import { newPin } from "@/lib/ids";
 import { play } from "@/lib/sound";
 import type { Game, Question, Quiz } from "@/lib/types";
 
-const fresh = (quiz: Quiz) => practise(quiz, newPin(), Date.now());
+const fresh = (quiz: Quiz) => practise(quiz, newPin(), serverNow());
 
 /** One person, no host, no clock. The game lives in this tab only and is gone after a refresh. */
 export function Practice({ quiz }: { quiz: Quiz }) {
@@ -18,6 +20,7 @@ export function Practice({ quiz }: { quiz: Quiz }) {
   const [game, setGame] = useState(() => fresh(quiz));
   const view = playerView(game, "me")!;
   const { question, result } = view;
+  const { image, slow } = game.quiz.questions[Math.min(game.index, view.total - 1)]!;
   // The button that led here is gone. Without this, a keyboard or screen reader starts at the top again.
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -32,11 +35,13 @@ export function Practice({ quiz }: { quiz: Quiz }) {
       <main ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {game.phase === "question" && question && (
           <>
-            {game.quiz.questions[game.index]!.image && <img src={game.quiz.questions[game.index]!.image} alt="" className="mx-auto mb-4 max-h-[30vh] rounded-2xl object-contain" />}
+            {image && (slow
+              ? <div className="mb-4"><SlowPicture key={question.id} src={image} startedAt={game.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[30vh]" /></div>
+              : <img src={image} alt="" className="mx-auto mb-4 max-h-[30vh] rounded-2xl object-contain" />)}
             <AnswerForm
               key={question.id} view={view} question={question} solo
               onAnswer={async (input) => {
-                const next = answer(game, "me", input, Date.now());
+                const next = answer(game, "me", input, serverNow());
                 const { correct } = playerView(next, "me")!.result!;
                 if (correct !== null) play(correct ? "right" : "wrong");
                 setGame(next);
@@ -47,7 +52,7 @@ export function Practice({ quiz }: { quiz: Quiz }) {
         {game.phase === "reveal" && (
           <>
             {result ? <Result view={view} result={result} solo /> : <Slide key={game.index} slide={game.quiz.questions[game.index]!} />}
-            <button key={game.index} autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, Date.now()))}>{view.index + 1 < view.total ? (result ? t("Next question") : t("Next")) : t("See how you did")}</button>
+            <button key={game.index} autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, serverNow()))}>{view.index + 1 < view.total ? (result ? t("Next question") : t("Next")) : t("See how you did")}</button>
           </>
         )}
         {game.phase === "finished" && <Done game={game} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}

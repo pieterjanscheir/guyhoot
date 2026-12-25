@@ -1,6 +1,7 @@
 "use client";
 import { useMessage, useT, type Text } from "@/lib/i18n";
 import { MoonTimer } from "@/components/MoonTimer";
+import { SlowPicture } from "@/components/SlowPicture";
 import { Token, TOKENS } from "@/components/Token";
 import { Owl } from "@/components/Owl";
 import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
@@ -55,7 +56,9 @@ export function Round({ game }: { game: Game }) {
         )}
       </div>
       <div className={`grid flex-1 items-center gap-6 ${q.image ? "lg:grid-cols-2" : ""}`}>
-        {q.image && <img src={q.image} alt="" className="mx-auto max-h-[52vh] rounded-3xl object-contain" />}
+        {q.image && (q.slow
+          ? <SlowPicture src={q.image} startedAt={game.phaseStartedAt} seconds={q.seconds} clear={phase === "reveal"} className="max-h-[52vh]" />
+          : <img src={q.image} alt="" className="mx-auto max-h-[52vh] rounded-3xl object-contain" />)}
         {q.type === "estimate"
           ? <Estimates q={q} game={game} reveal={phase === "reveal"} />
           : q.type === "cloud"

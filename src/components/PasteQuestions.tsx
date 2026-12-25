@@ -44,6 +44,7 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
             right={mark("*")} wrong={mark("-")} typed={mark("=")} estimate={mark("~")} order={mark("+")} cloud={mark("?")} fact={mark(">")}
           />
         </p>
+        <p className="mt-1 text-mist">{t("Or copy rows from a spreadsheet: question, answers, seconds, number of the right answer.")}</p>
         <textarea
           className="field mt-4 h-72 font-mono text-base" aria-label={t("Questions as text")} spellCheck={false}
           placeholder={language === "nl" ? EXAMPLE_NL : EXAMPLE} value={text} onChange={(e) => setText(e.target.value)}

@@ -9,6 +9,11 @@ const file = (question: object, quiz: object = {}) =>
   parseQuizFile(JSON.stringify({ title: "T", questions: [{ type: "choice", prompt: "p", ...question }], ...quiz }));
 
 describe("editing", () => {
+  it("keeps a slow picture slow", () => {
+    const slow = (value: unknown) => parseQuizFile(JSON.stringify({ title: "T", questions: [{ type: "poll", slow: value }] })).questions[0]!.slow;
+    expect([slow(true), slow("yes"), slow(undefined)]).toEqual([true, undefined, undefined]);
+  });
+
   it("starts blank, and stops being blank once anything is filled in", () => {
     for (const type of types) expect(isBlank(newQuestion(type)), type).toBe(true);
     const q = newQuestion();

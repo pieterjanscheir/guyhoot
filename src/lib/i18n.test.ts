@@ -20,7 +20,7 @@ it("every translation is used, and keeps the names and numbers of the original",
 
 it("everything the rules, the server and the paste box say has a translation", () => {
   const found = [
-    ...rules.matchAll(/(?:Error|\badd|\breturn) ?\(?(?:"([^"\n]+\.)"|`([^`\n]+\.)`)/g),
+    ...rules.matchAll(/(?:Error|\badd|\breturn|\bproblem) ?\(?(?:"([^"\n]+\.)"|`([^`\n]+\.)`)/g),
     ...rules.matchAll(/message: "([^"]+)"/g),
     ...rules.matchAll(/remark\(`([^`]+)`/g),
   ].map((m) => (m[1] ?? m[2])!.replace(/\$\{.*?\}(?=[^}]|$)/g, "7"))

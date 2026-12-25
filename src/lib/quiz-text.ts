@@ -1,6 +1,7 @@
 import { amount, normalise } from "./engine";
 import { newId } from "./ids";
 import { MAX_OPTIONS, TIME_CHOICES, newQuestion } from "./quiz";
+import { isSheet, parseSheet } from "./sheet";
 import type { Question } from "./types";
 
 /**
@@ -99,6 +100,7 @@ export type ParsedText = {
 };
 
 export function parseQuizText(source: string): ParsedText {
+  if (isSheet(source)) return parseSheet(source);
   const blocks = source
     .replace(/\r\n?/g, "\n")
     .split("\n")

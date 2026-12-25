@@ -8,6 +8,8 @@ export type Question = {
   prompt: string;
   /** Data URL, or a Convex storage URL once saved there. */
   image?: string;
+  /** The picture starts blurred and gets sharp while the time runs. */
+  slow?: boolean;
   seconds: number;
   double: boolean;
   /** For "order" these are in the right order; screens show them mixed, see `shownOptions`. */

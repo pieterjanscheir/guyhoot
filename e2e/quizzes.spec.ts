@@ -1,4 +1,4 @@
-import { accessible, expect, test } from "./room";
+import { accessible, expect, start, test, write } from "./room";
 
 test("writing a quiz and hosting it", async ({ room }) => {
   const h = await room.open();
@@ -150,4 +150,27 @@ test("a tab from before an update offers to reload, and only then", async ({ roo
   await comeBack();
   await h.getByRole("button", { name: "Reload" }).click();
   await expect(h.getByRole("button", { name: "Reload" })).toHaveCount(0);
+});
+
+test("a picture that slowly gets sharp", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Zoom", "What is it?\n* Owl\n- Fox\n! 10");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await h.getByLabel("Starts blurred, slowly gets sharp").check();
+  await h.getByRole("button", { name: "Host this quiz" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  await room.join(h.url().split("/").pop()!, "Ann");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  const haze = () => h.locator("[data-haze]").getAttribute("data-haze").then(Number);
+  const first = await haze();
+  expect(first).toBeGreaterThan(20);
+  await expect.poll(haze).toBeLessThan(first / 2);
+  await h.getByRole("button", { name: "Close question" }).click();
+  await expect.poll(haze).toBe(0);
+
+  await h.goto("/library");
+  await h.getByRole("listitem").filter({ hasText: "Zoom" }).first().getByRole("link", { name: "Practise" }).click();
+  expect(await haze()).toBeGreaterThan(10);
 });

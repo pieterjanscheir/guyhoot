@@ -76,7 +76,13 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
             }}
           />
         </label>
-        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined })}>{t("Remove picture")}</button>}
+        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined, slow: undefined })}>{t("Remove picture")}</button>}
+        {q.image && !slide && (
+          <label className="flex min-h-11 items-center gap-2 font-semibold">
+            <input type="checkbox" className="size-5 accent-amber" checked={!!q.slow} onChange={(e) => set({ slow: e.target.checked || undefined })} />
+            {t("Starts blurred, slowly gets sharp")}
+          </label>
+        )}
         <ErrorText>{error}</ErrorText>
       </div>
 
