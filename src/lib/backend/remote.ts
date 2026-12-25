@@ -300,6 +300,9 @@ export async function setApart(pin: string, apart: boolean): Promise<void> {
 export async function setLength(pin: string, length: number): Promise<void> {
   await mutate(api.games.setLength, { owner: ownerKey(), pin, length });
 }
+export async function setDice(pin: string, dice: boolean): Promise<void> {
+  await mutate(api.games.setDice, { owner: ownerKey(), pin, dice });
+}
 export async function setRoomy(pin: string, roomy: boolean): Promise<void> {
   await mutate(api.games.setRoomy, { owner: ownerKey(), pin, roomy });
 }

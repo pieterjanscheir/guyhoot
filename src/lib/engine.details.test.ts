@@ -761,3 +761,14 @@ it("offers the remote no words to count as right in a word cloud", () => {
   const g = round(seat(quizOf(ask("1", { type: "cloud", options: [], correct: [] })), "Ann"), { Ann: { text: "nice" } });
   expect(e.remoteView(g).others).toEqual([]);
 });
+
+it("only lets in names from the dice when the host wants that", () => {
+  const g = e.setDice(e.createGame(quizOf(ask("1")), "123456", 0), true);
+  const join = (name: string) => e.join(g, { id: "x", name, look }, 0);
+  expect(() => join("Sleepy Bum")).toThrow("the dice picks your name");
+  expect(join("Dappere Das").players.x!.name).toBe("Dappere Das");
+  expect(join("Brave Fox").players.x!.name).toBe("Brave Fox");
+  expect(e.door(g, null)).toEqual({ dice: true });
+  expect(e.setDice(g, false).dice).toBeUndefined();
+  expect(() => e.setDice(e.advance(join("Brave Fox"), 0), false)).toThrow("rules are fixed");
+});

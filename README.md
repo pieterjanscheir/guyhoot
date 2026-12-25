@@ -23,6 +23,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
 - **Speed:** *Rules* can switch the speed bonus off, so a right answer always earns the same, and can give twice the time for every question.
 - **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
+- **Made-up names:** under *Rules*, *Own names* becomes *Names from the dice*, for a class where someone would type a rude one.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door. 📲 there lets a player with an empty battery carry on elsewhere, shells included.
 - **Shuffle:** under *Rules*, mixes questions and options for that game. Opening polls stay first.
 - **Your otter:** a phone remembers its name and otter for the next time.

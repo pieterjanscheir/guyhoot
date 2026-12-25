@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { randomLook } from "@/components/Otter";
 import { answerQuestion, joinGame } from "@/lib/backend";
 import { currentQuestion, secondsFor } from "./engine";
+import { randomName } from "./names";
 import { place, placeText } from "./spot";
 import type { Game, Question } from "./types";
 
@@ -22,7 +23,10 @@ export function freeName(taken: string[]): string {
 }
 
 export async function addBot(game: Game) {
-  const name = freeName(Object.values(game.players).map((p) => p.name));
+  const taken = Object.values(game.players).map((p) => p.name);
+  let name = freeName(taken);
+  // At most 100 of the 144 are taken.
+  if (game.dice) do name = randomName(); while (taken.includes(name));
   await joinGame(game.pin, { name, look: randomLook(), bot: true });
 }
 

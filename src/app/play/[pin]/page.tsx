@@ -25,6 +25,8 @@ import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
 import type { Door, Look, PlayerView } from "@/lib/types";
 
+const TAKEN = "Someone already has that name.";
+
 export default function PlayPage() {
   const t = useT();
   const { pin } = useParams<{ pin: string }>();
@@ -93,12 +95,25 @@ function JoinForm({ pin, door, onJoined }: { pin: string; door: Door; onJoined: 
   const message = useMessage();
   // Known from the start: filled in a moment later, it could replace what someone is typing.
   const [me] = useState(rememberedMe);
-  const [name, setName] = useState(me?.name ?? "");
+  const [own, setName] = useState(me?.name ?? "");
   const language = useLanguage();
+  const [thrown, setThrown] = useState(() => randomName("", language));
+  const name = door.dice ? thrown : own;
   const [look, setLook] = useState<Look>(() => me?.look ?? randomLook());
   const { run, error, busy } = useAction();
   const [earlier] = useState(() => lastSeat(pin));
   const before = usePlayerGame(pin, earlier);
+  const join = async () => {
+    let id: string | undefined;
+    for (let named = name; !id; named = randomName(named, language))
+      id = await joinGame(pin, { name: named, look }).catch((e: Error) => {
+        // Nobody can help it that the dice threw a name twice.
+        if (!door.dice || e.message !== TAKEN) throw e;
+        return undefined;
+      });
+    rememberMe({ name: own.trim(), look });
+    onJoined(id);
+  };
   const cycle = (part: keyof Look, count: number) => setLook((l) => ({ ...l, [part]: (l[part] + 1) % count }));
   const back = earlier && before && (
         <button className="card flex items-center gap-4 border-2 border-gold text-left" onClick={() => onJoined(earlier)}>
@@ -129,10 +144,10 @@ function JoinForm({ pin, door, onJoined }: { pin: string; door: Door; onJoined: 
         <button className="btn flex-col gap-0" onClick={() => cycle("eyes", EYES.length)}><span>{t("Eyes")}</span><span className="text-xs font-normal text-mist">{t(EYES[look.eyes]!)}</span></button>
         <button className="btn flex-col gap-0" onClick={() => cycle("hat", HATS.length)}><span>{t("Extra")}</span><span className="text-xs font-normal text-mist">{t(HATS[look.hat]!)}</span></button>
       </div>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); play("splash"); run(async () => { const id = await joinGame(pin, { name, look }); rememberMe({ name: name.trim(), look }); onJoined(id); }); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); play("splash"); run(join); }}>
         <div className="flex gap-2">
-          <input className="field min-w-0 flex-1 text-center text-2xl font-bold" aria-label={t("Your name")} placeholder={t("Your name")} autoComplete="nickname" value={name} onChange={(e) => setName(shortName(e.target.value))} />
-          <button type="button" className="btn px-3 text-2xl" aria-label={t("Pick a name for me")} onClick={() => { play("tap"); setName((now) => randomName(now, language)); }}>🎲</button>
+          <input className="field min-w-0 flex-1 text-center text-2xl font-bold" aria-label={t("Your name")} placeholder={t("Your name")} autoComplete="nickname" value={name} readOnly={door.dice} onChange={(e) => setName(shortName(e.target.value))} />
+          <button type="button" className="btn px-3 text-2xl" aria-label={t("Pick a name for me")} onClick={() => { play("tap"); (door.dice ? setThrown : setName)((now) => randomName(now, language)); }}>🎲</button>
         </div>
         <ErrorText>{error}</ErrorText>
         <button className="btn btn-main w-full text-xl" disabled={!name.trim() || busy}>{t("Take a seat")}</button>
@@ -263,7 +278,7 @@ function NextGame({ pin, me }: { pin: string; me: PlayerView["me"] }) {
     <div className="mt-4 animate-pop">
       <button className="btn btn-main min-h-14 w-full text-xl" disabled={busy} onClick={() => { play("splash"); go(); }}>{t("Join the next game")}</button>
       <ErrorText>{error}</ErrorText>
-      {error === "Someone already has that name." && <Link className="btn mt-2" href={`/play/${pin}`}>{t("Join with another name")}</Link>}
+      {(error === TAKEN || error === "In this game the dice picks your name.") && <Link className="btn mt-2" href={`/play/${pin}`}>{t("Join with another name")}</Link>}
     </div>
   );
 }

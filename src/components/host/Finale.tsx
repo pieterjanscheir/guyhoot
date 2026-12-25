@@ -7,7 +7,7 @@ import { Otter } from "@/components/Otter";
 import { SharePicture } from "@/components/SharePicture";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { createGame, saveQuiz, setApart, setAuto, setCalm, setLength, setRoomy, setTeams, shuffleGame, useEvening, useOpinions, useQuiz } from "@/lib/backend";
+import { createGame, saveQuiz, setApart, setAuto, setCalm, setDice, setLength, setRoomy, setTeams, shuffleGame, useEvening, useOpinions, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
 import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, TOGETHER, together, wearsCrown } from "@/lib/engine";
 import { OPINIONS } from "@/lib/cheers";
@@ -52,6 +52,7 @@ export function Finale({ game }: { game: Game }) {
     if (game.length) await setLength(pin, game.length);
     if (game.calm) await setCalm(pin, true);
     if (game.roomy) await setRoomy(pin, true);
+    if (game.dice) await setDice(pin, true);
     if (game.apart) await setApart(pin, true);
     if (game.shuffled) await shuffleGame(pin);
     if (game.auto) await setAuto(pin, true);

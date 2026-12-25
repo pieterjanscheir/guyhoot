@@ -82,6 +82,7 @@ export default defineSchema({
     shuffled: v.optional(v.boolean()),
     calm: v.optional(v.boolean()),
     roomy: v.optional(v.boolean()),
+    dice: v.optional(v.boolean()),
     apart: v.optional(v.boolean()),
     remote: v.optional(v.string()),
     remoteCode: v.optional(v.string()),

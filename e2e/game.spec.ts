@@ -719,3 +719,31 @@ test("a door that is closed says so before anyone builds an otter", async ({ roo
   await late.getByRole("link", { name: "Join the next game" }).click();
   await late.waitForURL(`**/play/${next}`);
 });
+
+test("names from the dice only", async ({ room }) => {
+  const h = await room.open();
+  const old = await room.host(h, BELGIUM);
+  const ann = await room.join(old, "Ann");
+  const pin = await room.host(h, BELGIUM);
+  await rules(h);
+  await h.getByRole("button", { name: "Own names" }).click();
+  await expect(h.getByRole("button", { name: "Names from the dice" })).toBeVisible();
+  const p = await room.phone();
+  await p.goto(`/play/${pin}`);
+  const name = p.getByLabel("Your name");
+  await expect(name).not.toBeEditable();
+  const first = await name.inputValue();
+  expect(first).toMatch(/^\w+ \w+$/);
+  await p.getByRole("button", { name: "Pick a name for me" }).click();
+  await expect(name).not.toHaveValue(first);
+  await accessible(p, "a name from the dice");
+  await p.getByRole("button", { name: "Take a seat" }).click();
+  await expect(p.getByText("You’re in")).toBeVisible();
+  await h.getByRole("button", { name: "Add practice otter" }).click();
+  await expect(h.getByText("2 otters in the water")).toBeVisible();
+  // Whoever comes from another game with an own name gets the dice too.
+  await ann.getByRole("button", { name: "Join the next game" }).click();
+  await ann.getByRole("link", { name: "Join with another name" }).click();
+  await ann.getByRole("button", { name: "Take a seat" }).click();
+  await expect(h.getByText("3 otters in the water")).toBeVisible();
+});

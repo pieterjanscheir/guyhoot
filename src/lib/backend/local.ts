@@ -332,6 +332,8 @@ export const setApart = (pin: string, apart: boolean) =>
   mutateGame(pin, (g) => engine.setApart(g, apart));
 export const setLength = (pin: string, length: number) =>
   mutateGame(pin, (g) => engine.setLength(g, length));
+export const setDice = (pin: string, dice: boolean) =>
+  mutateGame(pin, (g) => engine.setDice(g, dice));
 export const setRoomy = (pin: string, roomy: boolean) =>
   mutateGame(pin, (g) => engine.setRoomy(g, roomy));
 

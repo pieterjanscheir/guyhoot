@@ -1,4 +1,4 @@
-import type { Language } from "./i18n";
+type Language = "en" | "nl";
 
 const NAMES: Record<Language, { first: string[]; last: string[] }> = {
   en: {
@@ -13,6 +13,10 @@ const NAMES: Record<Language, { first: string[]; last: string[] }> = {
 };
 
 const pick = (list: string[], random: () => number) => list[Math.floor(random() * list.length)]!;
+
+/** Whether the dice can throw it, in any language. */
+export const isDiceName = (name: string): boolean =>
+  Object.values(NAMES).some(({ first, last }) => first.some((f) => last.some((l) => name === `${f} ${l}`)));
 
 /** A friendly name for whoever has no inspiration, never the same twice in a row. */
 export function randomName(now = "", language: Language = "en", random = Math.random): string {

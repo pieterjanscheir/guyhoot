@@ -2,6 +2,7 @@
  * The rules of the game as pure functions: (game, input, now) -> game.
  * No browser or framework imports, so Convex mutations can reuse this file.
  */
+import { isDiceName } from "./names";
 import { CLIP_SECONDS } from "./clip";
 import { hits, placeText, readPlace } from "./spot";
 import type {
@@ -98,9 +99,10 @@ export function preparedNext(game: Pick<Game, "createdAt">, others: Pick<Game, "
 }
 
 /** What someone finds who types the PIN: before they build an otter, not after. */
-export function door(game: Pick<Game, "phase" | "locked" | "nextPin">, next: Pick<Game, "phase"> | null | undefined): Door {
+export function door(game: Pick<Game, "phase" | "locked" | "dice" | "nextPin">, next: Pick<Game, "phase"> | null | undefined): Door {
   return {
     closed: game.phase === "finished" ? "over" : game.locked ? "locked" : undefined,
+    dice: game.dice,
     nextPin: canJoin(next) ? game.nextPin : undefined,
   };
 }
@@ -201,6 +203,7 @@ export function join(
   if (!visible) throw new GameError("Pick a name first.");
   if (game.phase === "finished") throw new GameError("This game is over.");
   if (game.locked) throw new GameError("The host has closed the door.");
+  if (game.dice && !isDiceName(name)) throw new GameError("In this game the dice picks your name.");
   if (Object.keys(game.players).length >= MAX_PLAYERS)
     throw new GameError("The water is full.");
   const taken = Object.values(game.players).some(
@@ -365,6 +368,12 @@ export function together(game: Pick<Game, "quiz" | "closedAt" | "closestAt" | "p
 export function setCalm(game: Game, calm: boolean): Game {
   if (game.phase !== "lobby") throw new GameError("The rules are fixed once the game has started.");
   return { ...game, calm: calm || undefined };
+}
+
+/** Who joins from now on throws the dice for a name. */
+export function setDice(game: Game, dice: boolean): Game {
+  if (game.phase !== "lobby") throw new GameError("The rules are fixed once the game has started.");
+  return { ...game, dice: dice || undefined };
 }
 
 /** Twice the time, for a room with children or grandparents. */

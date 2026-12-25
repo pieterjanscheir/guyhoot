@@ -115,6 +115,8 @@ export type Game = {
   calm?: boolean;
   /** Every question stays open twice as long. */
   roomy?: boolean;
+  /** Only names from the dice, so nobody makes up a rude one. */
+  dice?: boolean;
   /** Phones show pictures and play sounds too, for people who do not see the big screen. */
   apart?: boolean;
   /** Everyone against the quiz: one score for the whole room, and no ranking. */
@@ -194,7 +196,7 @@ export type TogetherScore = { right: number; asked: number; stars: number };
 export type TeamStanding = { team: number; score: number; players: number; rank: number };
 
 /** What a PIN leads to, for someone who is not in yet. */
-export type Door = { closed?: "over" | "locked"; nextPin?: string };
+export type Door = { closed?: "over" | "locked"; dice?: boolean; nextPin?: string };
 
 /** What a phone is allowed to know. Never contains answers before the reveal. */
 export type PlayerView = {
