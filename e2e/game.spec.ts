@@ -1,0 +1,175 @@
+import { end, expect, start, test } from "./room";
+
+const BELGIUM = "Belgium, more or less";
+
+test("a game, the final screen and the next game", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const ann = await room.join(pin, "Ann");
+  const bo = await room.join(pin, "Bo");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await ann.getByRole("button", { name: "Three" }).click();
+  await bo.getByRole("button", { name: "Two" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await expect(bo.getByText("Not this time")).toBeVisible();
+  await end(h);
+  await expect(h.getByText("rules the roost")).toBeVisible();
+  await expect(ann.getByText("1st")).toBeVisible();
+  // Who said what, per question.
+  await h.getByText("How many official languages does Belgium have?").click();
+  await expect(h.getByText("Three ✓ Ann")).toBeVisible();
+  await expect(h.getByText("Two Bo")).toBeVisible();
+
+  await h.getByRole("button", { name: "Play again" }).click();
+  await ann.getByRole("button", { name: "Join the next game" }).click();
+  await expect(ann.getByText("You’re in, Ann")).toBeVisible();
+  expect(ann.url()).not.toContain(pin);
+  await expect(h.getByText("1 owl in the tree")).toBeVisible();
+});
+
+test("autopilot moves on without another click", async ({ room }) => {
+  test.setTimeout(60_000);
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const ann = await room.join(pin, "Ann");
+  await h.getByRole("button", { name: "Autopilot off" }).click();
+  await start(h);
+  await expect(ann.getByText("Question 1 of")).toBeVisible();
+  await expect(ann.getByRole("button", { name: "Three" })).toBeVisible({ timeout: 15_000 });
+  await ann.getByRole("button", { name: "Three" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await expect(ann.getByText("Question 2 of")).toBeVisible({ timeout: 30_000 });
+});
+
+test("a phone that refreshes, or closes its tab, keeps its seat", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const ann = await room.join(pin, "Ann");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await ann.reload();
+  await ann.getByRole("button", { name: "Three" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await ann.close();
+  const again = await room.phone();
+  await again.goto(`/play/${pin}`);
+  await again.getByRole("button", { name: "Carry on as Ann" }).click();
+  await expect(again.getByText("Spot on")).toBeVisible();
+});
+
+test("a host who refreshes carries on, and can use a clicker", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const ann = await room.join(pin, "Ann");
+  await start(h);
+  await expect(h.getByRole("button", { name: "Skip ahead" })).toBeVisible();
+  await h.reload();
+  await expect(h.getByRole("button", { name: "Skip ahead" })).toBeVisible();
+  await h.keyboard.press("PageDown");
+  await ann.getByRole("button", { name: "Three" }).click();
+  await expect(h.getByRole("button", { name: "Standings" })).toBeVisible();
+  await h.keyboard.press("ArrowRight");
+  await expect(h.getByRole("button", { name: "Standings" })).toHaveCount(0);
+});
+
+test("a lobby the host leaves, and returns to", async ({ room }) => {
+  const h = await room.open();
+  const first = await room.host(h, BELGIUM);
+  const ann = await room.join(first, "Ann");
+  const bo = await room.join(first, "Bo");
+  const second = await room.host(h, "Winter night quiz");
+  await bo.getByRole("button", { name: "Join the next game" }).click();
+  await bo.waitForURL(`**/play/${second}`);
+  await h.goto(`/host/${first}`);
+  await start(h);
+  await expect(ann.getByText("Question 1 of")).toBeVisible();
+  await bo.getByRole("button", { name: "Join the next game" }).click();
+  await bo.waitForURL(`**/play/${first}`);
+});
+
+test("rounds prepared in advance", async ({ room }) => {
+  const h = await room.open();
+  const first = await room.host(h, BELGIUM);
+  const second = await room.host(h, "Winter night quiz");
+  await room.host(h, "Things developers argue about");
+  const ann = await room.join(first, "Ann");
+  await expect(ann.getByRole("button", { name: "Join the next game" })).toHaveCount(0);
+  await h.goto(`/host/${first}`);
+  await start(h);
+  await end(h);
+  await ann.getByRole("button", { name: "Join the next game" }).click();
+  await ann.waitForURL(`**/play/${second}`);
+  await expect(ann.getByText("You’re in, Ann")).toBeVisible();
+});
+
+test("names that are taken, leaving, and closing the door", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const ann = await room.join(pin, "Ann");
+  const twin = await room.phone();
+  await twin.goto(`/play/${pin}`);
+  await twin.getByLabel("Your name").fill("ann");
+  await twin.getByRole("button", { name: "Take a seat" }).click();
+  await expect(twin.getByText("already has that name")).toBeVisible();
+  await ann.getByRole("button", { name: "Leave the game" }).click();
+  await expect(h.getByText("0 owls in the tree")).toBeVisible();
+  await h.getByRole("button", { name: "Close the door" }).click();
+  await ann.getByRole("button", { name: "Take a seat" }).click();
+  await expect(ann.getByText("closed the door")).toBeVisible();
+});
+
+test("teams and shuffle", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const ann = await room.join(pin, "Ann");
+  await h.getByRole("combobox").selectOption("3");
+  await ann.getByRole("button", { name: /Berry/ }).click();
+  await expect(ann.locator("[aria-pressed=true]", { hasText: "Berry" })).toBeVisible();
+  await h.getByRole("button", { name: "Shuffle" }).click();
+  await expect(h.getByText("Shuffled")).toBeVisible();
+});
+
+test("joining from the front page, and a PIN that does not exist", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const p = await room.phone();
+  await p.goto("/");
+  const join = p.getByRole("button", { name: "Join the game" });
+  await expect(join).toBeDisabled();
+  await p.getByLabel("Got a PIN?").fill(`${pin.slice(0, 3)} ${pin.slice(3)}`);
+  await join.click();
+  await expect(p.getByLabel("Your name")).toBeVisible();
+  await p.goto("/play/000000");
+  await expect(p.getByText("No game with that PIN")).toBeVisible();
+});
+
+test("a PIN typed before the page has finished loading", async ({ room }) => {
+  const p = await room.phone();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await p.route("**/*.js*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await p.goto("/", { waitUntil: "commit" });
+  await p.getByLabel("Got a PIN?").fill("123456");
+  release();
+  await expect(p.getByRole("button", { name: "Join the game" })).toBeEnabled();
+  await expect(p.getByLabel("Got a PIN?")).toHaveValue("123456");
+});
+
+test("music is a choice that stays, and the app can be installed", async ({ room }) => {
+  const h = await room.open();
+  await room.host(h, BELGIUM);
+  await h.getByRole("button", { name: "Music off" }).click();
+  await h.reload();
+  await expect(h.getByRole("button", { name: "Music on" })).toBeVisible();
+  await h.getByRole("button", { name: "Sound on" }).click();
+  await expect(h.getByRole("button", { name: /Music/ })).toHaveCount(0);
+  const manifest = await (await h.request.get("/manifest.webmanifest")).json();
+  for (const icon of manifest.icons) {
+    const response = await h.request.get(icon.src);
+    expect(response.headers()["content-type"], icon.src).toContain(icon.type);
+  }
+});

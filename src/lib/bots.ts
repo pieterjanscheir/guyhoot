@@ -1,0 +1,67 @@
+"use client";
+/** Practice owls, so one person can try a whole game alone. */
+import { useEffect } from "react";
+import { randomLook } from "@/components/Owl";
+import { answerQuestion, joinGame } from "./backend";
+import { currentQuestion } from "./engine";
+import type { Game, Question } from "./types";
+
+const NAMES = ["Wilma", "Otis", "Pip", "Juniper", "Bram", "Saffi", "Moss", "Tuur", "Clove", "Hazel", "Nox", "Fien"];
+
+const WORDS = ["Cosy", "Hoot", "Snacks", "Moonlight", "Owls", "Fun"];
+
+/** A name nobody has, compared the way `join` does. */
+export function freeName(taken: string[]): string {
+  const names = new Set(taken.map((n) => n.toLowerCase()));
+  const preset = NAMES.find((n) => !names.has(n.toLowerCase()));
+  if (preset) return preset;
+  let n = NAMES.length + 1;
+  while (names.has(`owl ${n}`)) n++;
+  return `Owl ${n}`;
+}
+
+export async function addBot(game: Game) {
+  const name = freeName(Object.values(game.players).map((p) => p.name));
+  await joinGame(game.pin, { name, look: randomLook(), bot: true });
+}
+
+function guess(q: Question): { choices: string[]; text: string } {
+  const right = Math.random() < 0.6;
+  if (q.type === "text") return { choices: [], text: right ? q.accepted[0]! : "Hoot?" };
+  if (q.type === "cloud") return { choices: [], text: WORDS[Math.floor(Math.random() * WORDS.length)]! };
+  if (q.type === "order") {
+    const ids = q.options.map((o) => o.id);
+    return { choices: right ? ids : ids.toReversed(), text: "" };
+  }
+  if (q.type === "estimate") {
+    const spread = Math.abs(q.target ?? 0) * 0.5 || 10;
+    return { choices: [], text: String(Math.round((q.target ?? 0) + (Math.random() * 2 - 1) * spread)) };
+  }
+  if (right && q.type !== "poll") return { choices: q.correct, text: "" };
+  const any = q.options[Math.floor(Math.random() * q.options.length)]!;
+  return { choices: [any.id], text: "" };
+}
+
+export function useBots(game: Game) {
+  const { pin, phase, index } = game;
+  useEffect(() => {
+    const q = currentQuestion(game);
+    if (phase !== "question" || !q) return;
+    const timers = Object.values(game.players)
+      .filter((p) => p.bot && !game.answers[q.id]?.[p.id])
+      .map((p) =>
+        setTimeout(
+          () =>
+            void answerQuestion(pin, p.id, {
+              questionId: q.id,
+              ...guess(q),
+              bigHoot: Math.random() < 0.12,
+            }).catch(() => {}),
+          1200 + Math.random() * Math.min(9000, q.seconds * 700),
+        ),
+      );
+    return () => timers.forEach(clearTimeout);
+    // Only when a question opens; the snapshot at that moment is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pin, phase, index]);
+}

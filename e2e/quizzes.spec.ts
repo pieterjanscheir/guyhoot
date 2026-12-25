@@ -1,0 +1,132 @@
+import { accessible, expect, test } from "./room";
+
+test("writing a quiz and hosting it", async ({ room }) => {
+  const h = await room.open();
+  await h.goto("/library");
+  await h.getByRole("button", { name: "New quiz" }).click();
+  await h.getByLabel("Quiz title").fill("Our quiz");
+  await h.getByRole("button", { name: /Paste questions/ }).click();
+  await h.getByLabel("Questions as text").fill("First?\n* yes\n- no\n\nSecond?\n~ 12 km");
+  await h.getByRole("dialog").getByRole("button", { name: /^Add/ }).click();
+  const list = h.getByRole("navigation", { name: "Questions" }).locator("li");
+  await expect(list).toHaveCount(2);
+  // Saved without a button: a refresh keeps everything.
+  await expect.poll(() => h.evaluate(() => localStorage.getItem("guyhoot:quizzes") ?? "")).toContain("Second?");
+  await h.reload();
+  await expect(h.getByLabel("Quiz title")).toHaveValue("Our quiz");
+  await expect(list).toHaveCount(2);
+  await room.host(h, "Our quiz");
+});
+
+test("deleting a question and undoing it", async ({ room }) => {
+  const h = await room.phone();
+  await h.goto("/library");
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  const list = h.getByRole("navigation", { name: "Questions" }).locator("li");
+  await expect(list.first()).toBeVisible();
+  const before = await list.allInnerTexts();
+  await list.nth(1).getByRole("button").click();
+  await h.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(h.getByText("Deleted:")).toBeVisible();
+  await expect(list).toHaveCount(before.length - 1);
+  await h.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => list.allInnerTexts()).toEqual(before);
+});
+
+test("a ready-made quiz", async ({ room }) => {
+  const h = await room.phone();
+  await h.goto("/library");
+  await h.getByRole("button", { name: "Add Christmas Eve quiz" }).click();
+  await expect(h.getByRole("heading", { name: "Christmas Eve quiz" })).toBeVisible();
+  await room.host(h, "Christmas Eve quiz");
+});
+
+test("hosting waits for a picture that is still being shrunk", async ({ room }) => {
+  const h = await room.open();
+  await h.goto("/library");
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  await expect(h.getByLabel("Quiz title")).toBeVisible();
+  // A slow phone: decoding the picture takes two seconds.
+  await h.evaluate(() => {
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (async (...args: Parameters<typeof decode>) => {
+      await new Promise((done) => setTimeout(done, 2000));
+      return decode(...args);
+    }) as typeof window.createImageBitmap;
+  });
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await expect(h.getByText("Shrinking…")).toBeVisible();
+  await h.getByRole("button", { name: "Host" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  const pin = h.url().split("/").pop();
+  expect(await h.evaluate((p) => localStorage.getItem(`guyhoot:game:${p}`), pin)).toContain("data:image/");
+});
+
+test("searching a long library", async ({ room }) => {
+  const h = await room.phone();
+  await h.goto("/library");
+  await expect(h.getByRole("link", { name: "Edit" })).toHaveCount(3);
+  await expect(h.getByLabel("Search your quizzes")).toHaveCount(0);
+  for (let i = 4; i <= 7; i++) {
+    await h.getByRole("button", { name: "Copy", exact: true }).first().click();
+    await expect(h.getByRole("link", { name: "Edit" })).toHaveCount(i);
+  }
+  await h.getByLabel("Search your quizzes").fill("BELGIUM");
+  await expect(h.getByRole("heading", { name: /Belgium/ }).first()).toBeVisible();
+  await expect(h.getByRole("heading", { name: "Things developers argue about", exact: true })).toHaveCount(0);
+  await h.getByLabel("Search your quizzes").fill("zebra");
+  await expect(h.getByText("No quiz with “zebra”.")).toBeVisible();
+});
+
+test("sharing a quiz by link", async ({ room, browserName }) => {
+  const h = await room.phone();
+  await h.goto("/library");
+  const share = h.getByRole("listitem").filter({ hasText: "Belgium" }).getByRole("button", { name: "Share" });
+  await share.click();
+  const link = await h.getByRole("dialog").getByLabel("Link to this quiz").inputValue();
+  if (browserName === "chromium") await accessible(h, "sharing");
+  await h.getByRole("button", { name: "Done" }).click();
+  const friend = await room.phone();
+  await friend.goto(link);
+  if (browserName === "chromium") await accessible(friend, "shared quiz");
+  await friend.getByRole("button", { name: "Practise alone" }).click();
+  await expect(friend.getByText("Question 1 of 7")).toBeVisible();
+  await friend.goto(link);
+  await friend.getByRole("button", { name: "Add to my quizzes" }).click();
+  await expect(friend.getByRole("heading", { name: "Belgium, more or less" })).toHaveCount(2);
+  // Half finished again: still possible to stop sharing, and someone who is practising can go on.
+  const practising = await room.phone();
+  await practising.goto(link);
+  await practising.getByRole("button", { name: "Practise alone" }).click();
+  await h.getByRole("listitem").filter({ hasText: "Belgium" }).last().getByRole("link", { name: "Edit" }).click();
+  await h.getByRole("textbox", { name: "Question" }).fill("");
+  await expect(h.getByText("Saved", { exact: true })).toBeVisible();
+  await h.goto("/library");
+  await h.getByRole("button", { name: "Shared ✓" }).click();
+  await h.getByRole("button", { name: "Stop sharing" }).click();
+  await practising.getByRole("button", { name: "Three" }).click();
+  await expect(practising.getByText("Spot on")).toBeVisible();
+  await friend.goto(link);
+  await expect(friend.getByText("This quiz is not shared any more")).toBeVisible();
+});
+
+test("hosting stops when the picture turns out to be unusable, and then goes ahead", async ({ room }) => {
+  const h = await room.open();
+  await h.goto("/library");
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  await expect(h.getByLabel("Quiz title")).toBeVisible();
+  await h.evaluate(() => {
+    window.createImageBitmap = (async () => {
+      await new Promise((done) => setTimeout(done, 1000));
+      throw new Error("no");
+    }) as typeof window.createImageBitmap;
+  });
+  await h.locator("input[type=file]").first().setInputFiles({ name: "x.heic", mimeType: "image/heic", buffer: Buffer.from("x") });
+  const host = h.getByRole("button", { name: "Host this quiz" });
+  await host.click();
+  await expect(h.getByRole("alert").filter({ hasText: /picture|image/i }).first()).toBeVisible();
+  expect(h.url()).toContain("/edit/");
+  await host.click();
+  await h.waitForURL(/\/host\/\d{6}/);
+});

@@ -1,0 +1,152 @@
+import { ConvexError, v } from "convex/values";
+import { sampleQuizzes } from "../src/lib/samples";
+import { CHANGED_ELSEWHERE } from "../src/lib/quiz";
+import type { Quiz } from "../src/lib/types";
+import type { Doc } from "./_generated/dataModel";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import { quizFields } from "./schema";
+
+const MAX_QUIZZES = 200;
+
+/** What the owner wrote, without what the server keeps next to it. */
+export function toQuiz({ _id, _creationTime, owner, share, ...quiz }: Doc<"quizzes">): Quiz {
+  return quiz;
+}
+
+export const findQuiz = (ctx: QueryCtx, owner: string, id: string) =>
+  ctx.db
+    .query("quizzes")
+    .withIndex("by_owner", (q) => q.eq("owner", owner).eq("id", id))
+    .unique();
+
+const findOwner = (ctx: QueryCtx, key: string) =>
+  ctx.db.query("owners").withIndex("by_key", (q) => q.eq("key", key)).unique();
+
+/** null means this owner is unknown; the client then calls `seed`. */
+export const list = query({
+  args: { owner: v.string() },
+  handler: async (ctx, { owner }) => {
+    if (!(await findOwner(ctx, owner))) return null;
+    const quizzes = await ctx.db
+      .query("quizzes")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .take(MAX_QUIZZES);
+    return quizzes.map(toQuiz).sort((a, b) => b.updatedAt - a.updatedAt);
+  },
+});
+
+export const get = query({
+  args: { owner: v.string(), id: v.string() },
+  handler: async (ctx, { owner, id }) => {
+    const quiz = await findQuiz(ctx, owner, id);
+    return quiz && toQuiz(quiz);
+  },
+});
+
+export const seed = mutation({
+  args: { owner: v.string() },
+  handler: async (ctx, { owner }) => {
+    if (owner.length < 32) throw new ConvexError("Invalid owner.");
+    if (await findOwner(ctx, owner)) return;
+    await ctx.db.insert("owners", { key: owner });
+    for (const quiz of sampleQuizzes) await ctx.db.insert("quizzes", { owner, ...quiz });
+  },
+});
+
+export const save = mutation({
+  args: {
+    owner: v.string(),
+    quiz: v.object(quizFields),
+    /** The `updatedAt` this edit started from. Without it the last save wins. */
+    base: v.optional(v.number()),
+  },
+  handler: async (ctx, { owner, quiz, base }) => {
+    if (!(await findOwner(ctx, owner))) throw new ConvexError("Open your quizzes first.");
+    if (quiz.questions.length > 100) throw new ConvexError("A quiz can have 100 questions at most.");
+    if (quiz.questions.some((q) => q.image && !q.image.startsWith("https://")))
+      throw new ConvexError("That picture was not uploaded properly.");
+    const existing = await findQuiz(ctx, owner, quiz.id);
+    if (existing && base !== undefined && existing.updatedAt > base) throw new ConvexError(CHANGED_ELSEWHERE);
+    const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
+    const doc = { owner, share: existing?.share, ...quiz, updatedAt };
+    if (existing) {
+      await ctx.db.replace(existing._id, doc);
+      return updatedAt;
+    }
+    const all = await ctx.db
+      .query("quizzes")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .take(MAX_QUIZZES);
+    if (all.length >= MAX_QUIZZES) throw new ConvexError("Your library is full. Delete a quiz first.");
+    await ctx.db.insert("quizzes", doc);
+    return updatedAt;
+  },
+});
+
+const findShared = (ctx: QueryCtx, share: string) =>
+  ctx.db.query("quizzes").withIndex("by_share", (q) => q.eq("share", share)).unique();
+
+/** Gives the quiz a link, or the one it already has. The caller proposes it, made with real randomness. */
+export const share = mutation({
+  args: { owner: v.string(), id: v.string(), proposal: v.string() },
+  handler: async (ctx, { owner, id, proposal }) => {
+    const quiz = await findQuiz(ctx, owner, id);
+    if (!quiz) throw new ConvexError("That quiz no longer exists.");
+    if (quiz.share) return quiz.share;
+    if (!/^[0-9a-f]{24}$/.test(proposal) || (await findShared(ctx, proposal))) throw new ConvexError("Try sharing again.");
+    await ctx.db.patch(quiz._id, { share: proposal });
+    return proposal;
+  },
+});
+
+export const unshare = mutation({
+  args: { owner: v.string(), id: v.string() },
+  handler: async (ctx, { owner, id }) => {
+    const quiz = await findQuiz(ctx, owner, id);
+    if (quiz) await ctx.db.patch(quiz._id, { share: undefined });
+  },
+});
+
+/** Kept apart from `list`: what that returns is sent back by `save`, which accepts nothing extra. */
+export const sharedIds = query({
+  args: { owner: v.string() },
+  handler: async (ctx, { owner }) => {
+    const quizzes = await ctx.db.query("quizzes").withIndex("by_owner", (q) => q.eq("owner", owner)).take(MAX_QUIZZES);
+    return quizzes.filter((q) => q.share).map((q) => q.id);
+  },
+});
+
+/** For anyone with the link. Includes the answers: it is meant for the next host. */
+export const shared = query({
+  args: { share: v.string() },
+  handler: async (ctx, { share: code }) => {
+    const quiz = await findShared(ctx, code);
+    return quiz && toQuiz(quiz);
+  },
+});
+
+export const remove = mutation({
+  args: { owner: v.string(), id: v.string() },
+  handler: async (ctx, { owner, id }) => {
+    const quiz = await findQuiz(ctx, owner, id);
+    if (quiz) await ctx.db.delete(quiz._id);
+  },
+});
+
+export const uploadUrl = mutation({
+  args: { owner: v.string() },
+  handler: async (ctx, { owner }) => {
+    if (!(await findOwner(ctx, owner))) throw new ConvexError("Open your quizzes first.");
+    return ctx.storage.generateUploadUrl();
+  },
+});
+
+export const imageUrl = mutation({
+  args: { owner: v.string(), storageId: v.id("_storage") },
+  handler: async (ctx, { owner, storageId }) => {
+    if (!(await findOwner(ctx, owner))) throw new ConvexError("Open your quizzes first.");
+    const url = await ctx.storage.getUrl(storageId);
+    if (!url) throw new ConvexError("That picture could not be found.");
+    return url;
+  },
+});

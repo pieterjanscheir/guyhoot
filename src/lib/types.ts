@@ -1,0 +1,170 @@
+export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate" | "order" | "cloud" | "slide";
+
+type Option = { id: string; text: string };
+
+export type Question = {
+  id: string;
+  type: QuestionType;
+  prompt: string;
+  /** Data URL, or a Convex storage URL once saved there. */
+  image?: string;
+  seconds: number;
+  double: boolean;
+  /** For "order" these are in the right order; screens show them mixed, see `shownOptions`. */
+  options: Option[];
+  /** Ids of the right options (choice / boolean). */
+  correct: string[];
+  /** Accepted spellings (text). */
+  accepted: string[];
+  /** The true value and its unit (estimate). */
+  target?: number;
+  unit?: string;
+  /** Shown after the answer is revealed. On a slide, which asks nothing, the text under its title. */
+  note?: string;
+};
+
+export type Quiz = {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  questions: Question[];
+  updatedAt: number;
+};
+
+export type Look = { body: number; eyes: number; hat: number };
+
+export type Phase =
+  | "lobby"
+  | "ready"
+  | "question"
+  | "reveal"
+  | "standings"
+  | "finished";
+
+export type Player = {
+  id: string;
+  name: string;
+  look: Look;
+  bot: boolean;
+  /** Index into TOKENS while playing in teams. */
+  team?: number;
+  score: number;
+  streak: number;
+  bestStreak: number;
+  correctCount: number;
+  /** Total response time over correct answers, for the "quickest" award. */
+  correctMs: number;
+  /** Question on which the one-per-game Big Hoot was played. */
+  bigHootOn: string | null;
+  /** Rank before the latest question was scored. */
+  previousRank: number | null;
+  joinedAt: number;
+};
+
+export type Answer = {
+  choices: string[];
+  text: string;
+  bigHoot: boolean;
+  ms: number;
+  /** Both stay null until the question closes, so nothing leaks early. */
+  correct: boolean | null;
+  points: number | null;
+};
+
+export type Game = {
+  pin: string;
+  quiz: Quiz;
+  phase: Phase;
+  index: number;
+  phaseStartedAt: number;
+  phaseEndsAt: number | null;
+  locked: boolean;
+  /** The game moves on by itself, so the host can play along. */
+  auto?: boolean;
+  /** Someone practising alone: no clock, and an estimate is judged by itself. Never stored. */
+  solo?: boolean;
+  /** Questions and options were put in a random order. */
+  shuffled?: boolean;
+  /** When each question closed, in order: tells who was there for it. Absent in older games. */
+  closedAt?: number[];
+  /** The game this host started afterwards, so phones can move along. */
+  nextPin?: string;
+  /** Number of teams; absent when everyone plays for themselves. */
+  teams?: number;
+  players: Record<string, Player>;
+  /** questionId -> playerId -> answer */
+  answers: Record<string, Record<string, Answer>>;
+  createdAt: number;
+};
+
+type Standing = {
+  name: string;
+  look: Look;
+  score: number;
+  rank: number;
+  me: boolean;
+};
+
+/** One line in the list of games a host has run. */
+export type GameSummary = {
+  pin: string;
+  title: string;
+  emoji: string;
+  phase: Phase;
+  createdAt: number;
+  players: number;
+  /** Everyone in first place; empty until the end and for team games. */
+  winners: string[];
+  winningTeams: number[];
+};
+
+export type TeamStanding = { team: number; score: number; players: number; rank: number };
+
+/** What a phone is allowed to know. Never contains answers before the reveal. */
+export type PlayerView = {
+  pin: string;
+  title: string;
+  phase: Phase;
+  index: number;
+  total: number;
+  phaseStartedAt: number;
+  phaseEndsAt: number | null;
+  /** This and `rank` only count everyone from the reveal on; before that a phone may know just itself. */
+  playerCount: number;
+  me: {
+    name: string;
+    look: Look;
+    score: number;
+    rank: number;
+    streak: number;
+    correctCount: number;
+    bigHootAvailable: boolean;
+    team?: number;
+  };
+  question: {
+    id: string;
+    type: QuestionType;
+    prompt: string;
+    seconds: number;
+    double: boolean;
+    multiple: boolean;
+    unit?: string;
+    options: Option[];
+  } | null;
+  myAnswer: { choices: string[]; text: string; bigHoot: boolean } | null;
+  result: {
+    correct: boolean | null;
+    points: number;
+    answers: string[];
+    note?: string;
+  } | null;
+  /** The next player above this one, while results are on screen. */
+  ahead: { name: string; gap: number } | null;
+  top: Standing[];
+  /** In the lobby, the standings and at the end, when playing in teams. */
+  teams: TeamStanding[];
+  teamCount: number;
+  /** When the host opened another game, after this one ended or instead of starting it. */
+  nextPin?: string;
+};

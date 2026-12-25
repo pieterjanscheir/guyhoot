@@ -1,0 +1,157 @@
+import { isScored, isTyped } from "./engine";
+import { newId } from "./ids";
+import type { Question, QuestionType, Quiz } from "./types";
+
+export const MAX_OPTIONS = 6;
+export const MAX_QUESTIONS = 100;
+export const CHANGED_ELSEWHERE =
+  "This quiz was changed on another device, so your last edit is not saved. Reload to see the newest version.";
+export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90];
+
+export function newQuestion(type: QuestionType = "choice"): Question {
+  const options =
+    isTyped({ type }) || type === "slide"
+      ? []
+      : type === "boolean"
+        ? ["True", "False"].map((text) => ({ id: newId(), text }))
+        : ["", "", "", ""].map((text) => ({ id: newId(), text }));
+  return {
+    id: newId(),
+    type,
+    prompt: "",
+    seconds: 20,
+    double: false,
+    options,
+    correct: type === "boolean" ? [options[0]!.id] : [],
+    accepted: type === "text" ? [""] : [],
+  };
+}
+
+export const isBlank = (q: Question): boolean =>
+  !q.image &&
+  q.target === undefined &&
+  ![q.prompt, q.note ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
+
+/** Types with options of your own. */
+const LISTS = new Set<QuestionType>(["choice", "poll", "order"]);
+
+/** Switch type while keeping whatever still makes sense. */
+export function changeType(q: Question, type: QuestionType): Question {
+  if (q.type === type) return q;
+  const fresh = newQuestion(type);
+  const swapsOptions =
+    LISTS.has(q.type) && LISTS.has(type);
+  return {
+    ...fresh,
+    id: q.id,
+    prompt: q.prompt,
+    image: q.image,
+    seconds: q.seconds,
+    double: isScored({ type }) && q.double,
+    note: q.note,
+    options: swapsOptions ? q.options : fresh.options,
+  };
+}
+
+export function newQuiz(): Quiz {
+  return {
+    id: newId(),
+    title: "",
+    description: "",
+    emoji: "🌰",
+    questions: [newQuestion()],
+    updatedAt: Date.now(),
+  };
+}
+
+export function duplicateQuestion(q: Question): Question {
+  const ids = new Map(q.options.map((o) => [o.id, newId()]));
+  return {
+    ...q,
+    id: newId(),
+    options: q.options.map((o) => ({ ...o, id: ids.get(o.id)! })),
+    correct: q.correct.map((c) => ids.get(c)!),
+    accepted: [...q.accepted],
+  };
+}
+
+export function duplicateQuiz(quiz: Quiz, title = `${quiz.title} (copy)`): Quiz {
+  return {
+    ...quiz,
+    id: newId(),
+    title,
+    questions: quiz.questions.map(duplicateQuestion),
+    updatedAt: Date.now(),
+  };
+}
+
+/** A new quiz from part of a played one. */
+export function revengeQuiz(played: Quiz, questions: Question[]): Quiz {
+  const title = " (revenge)";
+  return {
+    ...played,
+    id: newId(),
+    title: `${played.title.slice(0, 80 - title.length).replace(/[\uD800-\uDBFF]$/, "")}${title}`,
+    description: "The questions most of the room got wrong.",
+    questions: questions.map(duplicateQuestion),
+    updatedAt: Date.now(),
+  };
+}
+
+const IMAGE_SOURCE =
+  /^(data:image\/(jpeg|png|webp);base64,|https:\/\/[a-z0-9.-]+\.convex\.cloud\/api\/storage\/)/;
+
+/** Rebuild a quiz from an untrusted JSON file, dropping anything unexpected. */
+export function parseQuizFile(json: string): Quiz {
+  const bad = new Error("That file is not a Guyhoot quiz.");
+  let raw: any;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    throw bad;
+  }
+  if (!raw || typeof raw.title !== "string" || !Array.isArray(raw.questions))
+    throw bad;
+  const str = (v: unknown, max: number) =>
+    typeof v === "string" ? v.slice(0, max) : "";
+  const types = new Set<QuestionType>(["choice", "boolean", "text", "poll", "estimate", "order", "cloud", "slide"]);
+  const questions = raw.questions.slice(0, MAX_QUESTIONS).map((q: any): Question => {
+    if (!q || !types.has(q.type)) throw bad;
+    const bare = isTyped(q) || q.type === "slide";
+    const ids = new Map<string, string>();
+    const options = (Array.isArray(q.options) ? q.options : [])
+      .slice(0, MAX_OPTIONS)
+      .map((o: any) => {
+        const id = newId();
+        ids.set(String(o?.id), id);
+        return { id, text: str(o?.text, 120) };
+      });
+    const image = str(q.image, 600_000);
+    return {
+      id: newId(),
+      type: q.type,
+      prompt: str(q.prompt, 240),
+      image: IMAGE_SOURCE.test(image) ? image : undefined,
+      seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
+      double: q.double === true && isScored(q),
+      options: bare ? [] : options,
+      correct: bare ? [] : [...new Set<string>((Array.isArray(q.correct) ? q.correct : []).map((c: unknown) => ids.get(String(c))).filter(Boolean))],
+      accepted: (Array.isArray(q.accepted) ? q.accepted : [])
+        .slice(0, 10)
+        .map((a: unknown) => str(a, 80)),
+      ...(q.type === "estimate" && {
+        target: Number.isFinite(q.target) ? q.target : undefined,
+        unit: str(q.unit, 20) || undefined,
+      }),
+      note: str(q.note, 240) || undefined,
+    };
+  });
+  return {
+    id: newId(),
+    title: str(raw.title, 80),
+    description: str(raw.description, 200),
+    emoji: str(raw.emoji, 8) || "🌰",
+    questions,
+    updatedAt: Date.now(),
+  };
+}

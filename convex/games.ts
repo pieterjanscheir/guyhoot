@@ -1,0 +1,383 @@
+/**
+ * Thin wrappers around src/lib/engine.ts: load what a rule needs, run the rule,
+ * store what changed. All rules live in the engine.
+ */
+import { ConvexError, v } from "convex/values";
+import * as engine from "../src/lib/engine";
+import type { Answer, Game, Player, Phase } from "../src/lib/types";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { findQuiz, toQuiz } from "./quizzes";
+import { look } from "./schema";
+
+const DAY = 24 * 60 * 60 * 1000;
+/** How many of a host's games to look at for players to bring along. More than anyone plays in an evening. */
+const NEARBY_GAMES = 20;
+
+/* ---------- loading ---------- */
+
+const findGame = (ctx: QueryCtx, pin: string) =>
+  ctx.db.query("games").withIndex("by_pin", (q) => q.eq("pin", pin)).unique();
+
+const findPlayer = (ctx: QueryCtx, game: Id<"games">, id: string) =>
+  ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game).eq("id", id)).unique();
+
+const findAnswer = (ctx: QueryCtx, game: Id<"games">, question: string, player: string) =>
+  ctx.db
+    .query("answers")
+    .withIndex("by_question", (q) => q.eq("game", game).eq("question", question).eq("player", player))
+    .unique();
+
+const loadPlayers = (ctx: QueryCtx, game: Id<"games">) =>
+  ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game)).collect();
+
+/** Answers to the current question, or to all of them once the game is over. */
+const loadAnswers = (ctx: QueryCtx, game: Doc<"games">) => {
+  const question = game.quiz.questions[game.index]?.id;
+  return ctx.db
+    .query("answers")
+    .withIndex("by_question", (q) =>
+      game.phase === "finished"
+        ? q.eq("game", game._id)
+        : q.eq("game", game._id).eq("question", question ?? ""),
+    )
+    .collect();
+};
+
+function toGame(doc: Doc<"games">, players: Doc<"players">[], answers: Doc<"answers">[]): Game {
+  const { _id, _creationTime, owner, ...game } = doc;
+  const byQuestion: Game["answers"] = {};
+  for (const { _id: _row, _creationTime: _made, game: _game, question, player, ...answer } of answers)
+    (byQuestion[question] ??= {})[player] = answer satisfies Answer;
+  return {
+    ...game,
+    players: Object.fromEntries(
+      players.map(({ _id: _row, _creationTime: _made, game: _game, ...p }) => [p.id, p satisfies Player]),
+    ),
+    answers: byQuestion,
+  };
+}
+
+/* ---------- changing ---------- */
+
+/** Rule violations reach the player as text; anything else stays a server error. */
+function rule<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (e) {
+    if (e instanceof engine.GameError) throw new ConvexError(e.message);
+    throw e;
+  }
+}
+
+async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) => Game) {
+  const players = await loadPlayers(ctx, doc._id);
+  const answers = await loadAnswers(ctx, doc);
+  const before = toGame(doc, players, answers);
+  const after = rule(() => step(before));
+  if (after === before) return;
+
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, closedAt } = after;
+  let { nextPin } = after;
+  if (phase === "finished" && doc.phase !== "finished") {
+    const later = await ctx.db
+      .query("games")
+      .withIndex("by_owner", (q) => q.eq("owner", doc.owner).gt("createdAt", doc.createdAt))
+      .take(NEARBY_GAMES);
+    nextPin = engine.preparedNext(doc, later, Date.now());
+  }
+  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, auto, nextPin, closedAt });
+  for (const row of players) {
+    const next = after.players[row.id];
+    if (next && next !== before.players[row.id]) await ctx.db.patch(row._id, next);
+  }
+  for (const row of answers) {
+    const next = after.answers[row.question]?.[row.player];
+    if (next && next !== before.answers[row.question]?.[row.player]) await ctx.db.patch(row._id, next);
+  }
+  if (phaseEndsAt !== null && phaseEndsAt !== doc.phaseEndsAt) await planTick(ctx, doc, phase, phaseEndsAt);
+}
+
+const planTick = (ctx: MutationCtx, doc: Doc<"games">, phase: Phase, endsAt: number) =>
+  ctx.scheduler.runAt(endsAt + (phase === "question" ? engine.GRACE_MS : 0), internal.games.tick, { game: doc._id, endsAt });
+
+async function need(ctx: QueryCtx, pin: string) {
+  const game = await findGame(ctx, pin);
+  if (!game) throw new ConvexError("No game with that PIN.");
+  return game;
+}
+
+async function needHosted(ctx: QueryCtx, pin: string, owner: string) {
+  const game = await need(ctx, pin);
+  if (game.owner !== owner) throw new ConvexError("Only the host can do that.");
+  return game;
+}
+
+/** Points everyone who is waiting elsewhere with this host to this game. */
+async function bringAlong(ctx: MutationCtx, owner: string, pin: string) {
+  const latest = await ctx.db
+    .query("games")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .order("desc")
+    .take(NEARBY_GAMES);
+  for (const game of engine.leftBehind(latest, Date.now())) {
+    if (game.pin === pin) continue;
+    const anyone = await ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game._id)).first();
+    if (anyone) await ctx.db.patch(game._id, { nextPin: pin });
+  }
+}
+
+/* ---------- host ---------- */
+
+export const host = query({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const game = await findGame(ctx, pin);
+    if (!game || game.owner !== owner) return null;
+    return toGame(game, await loadPlayers(ctx, game._id), await loadAnswers(ctx, game));
+  },
+});
+
+/** The host's latest games that anyone joined, newest first. */
+export const recent = query({
+  args: { owner: v.string() },
+  handler: async (ctx, { owner }) => {
+    const found = [];
+    let seen = 0;
+    // One by one, so it reads no further than needed. Lobbies nobody joined do not count.
+    for await (const game of ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc")) {
+      const players = await loadPlayers(ctx, game._id);
+      if (players.length) found.push(engine.summary(toGame(game, players, [])));
+      if (found.length === engine.RECENT_GAMES || ++seen === 3 * NEARBY_GAMES) break;
+    }
+    return found;
+  },
+});
+
+export const create = mutation({
+  args: { owner: v.string(), quizId: v.string() },
+  handler: async (ctx, { owner, quizId }) => {
+    const found = await findQuiz(ctx, owner, quizId);
+    if (!found) throw new ConvexError("That quiz no longer exists.");
+    const quiz = toQuiz(found);
+    let pin: string;
+    do pin = String(100000 + Math.floor(Math.random() * 900000));
+    while (await findGame(ctx, pin));
+    const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
+    await bringAlong(ctx, owner, pin);
+    await ctx.db.insert("games", { owner, ...game });
+    return pin;
+  },
+});
+
+export const advance = mutation({
+  args: {
+    owner: v.string(),
+    pin: v.string(),
+    from: v.object({ phase: v.string(), index: v.number() }),
+  },
+  handler: async (ctx, { owner, pin, from }) => {
+    const game = await needHosted(ctx, pin, owner);
+    // A double click, or a click that raced the timer, must not skip a phase.
+    if (game.phase !== from.phase || game.index !== from.index) return;
+    await change(ctx, game, (g) => engine.advance(g, Date.now()));
+    if (from.phase === "lobby") await bringAlong(ctx, owner, pin);
+  },
+});
+
+export const end = mutation({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.endGame(g, Date.now())),
+});
+
+export const setLocked = mutation({
+  args: { owner: v.string(), pin: v.string(), locked: v.boolean() },
+  handler: async (ctx, { owner, pin, locked }) =>
+    ctx.db.patch((await needHosted(ctx, pin, owner))._id, { locked }),
+});
+
+export const setTeams = mutation({
+  args: { owner: v.string(), pin: v.string(), teams: v.number() },
+  handler: async (ctx, { owner, pin, teams }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setTeams(g, teams)),
+});
+
+/** Writes the quiz snapshot itself, which `change` never does. */
+export const shuffle = mutation({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const doc = await needHosted(ctx, pin, owner);
+    const { quiz, shuffled } = rule(() => engine.shuffle(toGame(doc, [], []), Math.random));
+    await ctx.db.patch(doc._id, { quiz, shuffled });
+  },
+});
+
+export const extend = mutation({
+  args: { owner: v.string(), pin: v.string(), index: v.number() },
+  handler: async (ctx, { owner, pin, index }) => {
+    // Reads no players or answers, so it does not get in the way of a roomful answering.
+    const doc = await needHosted(ctx, pin, owner);
+    const { phase, phaseEndsAt } = engine.extend(toGame(doc, [], []), index, Date.now());
+    if (phaseEndsAt === null || phaseEndsAt === doc.phaseEndsAt) return;
+    await ctx.db.patch(doc._id, { phaseEndsAt });
+    await planTick(ctx, doc, phase, phaseEndsAt);
+  },
+});
+
+export const setAuto = mutation({
+  args: { owner: v.string(), pin: v.string(), auto: v.boolean() },
+  handler: async (ctx, { owner, pin, auto }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setAuto(g, auto, Date.now())),
+});
+
+/* ---------- player ---------- */
+
+export const exists = query({
+  args: { pin: v.string() },
+  handler: async (ctx, { pin }) => (await findGame(ctx, pin)) !== null,
+});
+
+export const play = query({
+  args: { pin: v.string(), playerId: v.string() },
+  handler: async (ctx, { pin, playerId }) => {
+    const game = await findGame(ctx, pin);
+    if (!game) return null;
+    const question = game.quiz.questions[game.index];
+    const mine = question && (await findAnswer(ctx, game._id, question.id, playerId));
+    // Phones watch this query, so whatever it reads makes all of them reload when it changes.
+    // Only screens that show a rank or team sizes need to know about the others.
+    const needsEveryone =
+      game.phase === "reveal" ||
+      game.phase === "standings" ||
+      game.phase === "finished" ||
+      (game.phase === "lobby" && game.teams !== undefined);
+    const me = needsEveryone ? null : await findPlayer(ctx, game._id, playerId);
+    const players = needsEveryone ? await loadPlayers(ctx, game._id) : me ? [me] : [];
+    const view = engine.playerView(toGame(game, players, mine ? [mine] : []), playerId);
+    if (!view?.nextPin) return view;
+    const target = await findGame(ctx, view.nextPin);
+    return engine.canJoin(target) ? view : { ...view, nextPin: undefined };
+  },
+});
+
+export const join = mutation({
+  args: { pin: v.string(), id: v.string(), name: v.string(), look, bot: v.optional(v.boolean()) },
+  handler: async (ctx, { pin, ...input }) => {
+    const doc = await need(ctx, pin);
+    // Ids become object keys in `host`, and Convex refuses some keys. This is what newId() makes.
+    if (!/^[0-9a-f]{24}$/.test(input.id)) throw new ConvexError("Try joining again.");
+    const game = toGame(doc, await loadPlayers(ctx, doc._id), []);
+    // A retry after a lost reply: this player is already seated.
+    if (game.players[input.id]) return;
+    const next = rule(() => engine.join(game, input, Date.now()));
+    await ctx.db.insert("players", { game: doc._id, ...next.players[input.id]! });
+  },
+});
+
+export const pickTeam = mutation({
+  args: { pin: v.string(), playerId: v.string(), team: v.number() },
+  handler: async (ctx, { pin, playerId, team }) => {
+    // Like `answer`: touch only this player, so a roomful switching at once does not conflict.
+    const doc = await need(ctx, pin);
+    const player = await findPlayer(ctx, doc._id, playerId);
+    const after = rule(() => engine.pickTeam(toGame(doc, player ? [player] : [], []), playerId, team));
+    await ctx.db.patch(player!._id, { team: after.players[playerId]!.team });
+  },
+});
+
+/** Used by a player leaving and by the host removing someone; both know the secret id. */
+export const leave = mutation({
+  args: { pin: v.string(), playerId: v.string() },
+  handler: async (ctx, { pin, playerId }) => {
+    const game = await need(ctx, pin);
+    const player = await findPlayer(ctx, game._id, playerId);
+    if (!player) return;
+    const answers = await ctx.db
+      .query("answers")
+      .withIndex("by_player", (q) => q.eq("game", game._id).eq("player", playerId))
+      .collect();
+    for (const row of answers) await ctx.db.delete(row._id);
+    await ctx.db.delete(player._id);
+    await change(ctx, game, (g) => engine.closeIfEveryoneAnswered(g, Date.now()));
+  },
+});
+
+export const answer = mutation({
+  args: {
+    pin: v.string(),
+    playerId: v.string(),
+    questionId: v.string(),
+    choices: v.array(v.string()),
+    text: v.string(),
+    bigHoot: v.boolean(),
+  },
+  handler: async (ctx, { pin, playerId, ...input }) => {
+    // Reads only this player's rows, so a roomful answering at once does not conflict.
+    const doc = await need(ctx, pin);
+    const player = await findPlayer(ctx, doc._id, playerId);
+    const given = await findAnswer(ctx, doc._id, input.questionId, playerId);
+    const before = toGame(doc, player ? [player] : [], given ? [given] : []);
+    const after = rule(() => engine.submitAnswer(before, playerId, input, Date.now()));
+    if (after === before) return;
+    await ctx.db.insert("answers", {
+      game: doc._id,
+      question: input.questionId,
+      player: playerId,
+      ...after.answers[input.questionId]![playerId]!,
+    });
+    const { bigHootOn } = after.players[playerId]!;
+    if (bigHootOn !== player!.bigHootOn) await ctx.db.patch(player!._id, { bigHootOn });
+    await ctx.scheduler.runAfter(0, internal.games.closeIfDone, { game: doc._id });
+  },
+});
+
+/** Lets a client work out how far its own clock is off. A mutation, because queries are cached. */
+export const clock = mutation({ args: {}, handler: async () => Date.now() });
+
+/* ---------- scheduled ---------- */
+
+export const closeIfDone = internalMutation({
+  args: { game: v.id("games") },
+  handler: async (ctx, { game }) => {
+    const doc = await ctx.db.get(game);
+    if (doc?.phase === "question")
+      await change(ctx, doc, (g) => engine.closeIfEveryoneAnswered(g, Date.now()));
+  },
+});
+
+export const tick = internalMutation({
+  args: { game: v.id("games"), endsAt: v.number() },
+  handler: async (ctx, { game, endsAt }) => {
+    const doc = await ctx.db.get(game);
+    // The host moved on by hand; that phase has its own tick, if it needs one.
+    if (!doc || doc.phaseEndsAt !== endsAt) return;
+    // Being called is what counts: a tick that lands a hair early must not stall the game.
+    const due = endsAt + (doc.phase === "question" ? engine.GRACE_MS : 0);
+    const now = Math.max(Date.now(), due);
+    await change(ctx, doc, (g) => engine.tick(g, now));
+  },
+});
+
+/** Player names and answers are not kept longer than a week. */
+export const cleanUp = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const old = await ctx.db
+      .query("games")
+      .withIndex("by_created", (q) => q.lt("createdAt", Date.now() - 7 * DAY))
+      .first();
+    if (!old) return;
+    const answers = await ctx.db
+      .query("answers")
+      .withIndex("by_question", (q) => q.eq("game", old._id))
+      .take(2000);
+    for (const row of answers) await ctx.db.delete(row._id);
+    if (answers.length < 2000) {
+      for (const row of await loadPlayers(ctx, old._id)) await ctx.db.delete(row._id);
+      await ctx.db.delete(old._id);
+    }
+    await ctx.scheduler.runAfter(0, internal.games.cleanUp, {});
+  },
+});

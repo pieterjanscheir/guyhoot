@@ -1,0 +1,194 @@
+"use client";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { BODIES, EYES, HATS, Owl, randomLook } from "@/components/Owl";
+import { AnswerForm } from "@/components/player/AnswerForm";
+import { Centre, ordinal, Result, TeamLine } from "@/components/player/Result";
+import { Token, TOKENS } from "@/components/Token";
+import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
+import { answerQuestion, joinGame, pickTeam, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
+import { MAX_NAME } from "@/lib/engine";
+import { randomName } from "@/lib/names";
+import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, takeSeat } from "@/lib/seat";
+import { play } from "@/lib/sound";
+import { useWakeLock } from "@/lib/wake-lock";
+import { Connection } from "@/components/Connection";
+import type { Look, PlayerView } from "@/lib/types";
+
+export default function PlayPage() {
+  const { pin } = useParams<{ pin: string }>();
+  const [playerId, setPlayerId] = useState<string | null | undefined>(undefined);
+  useEffect(() => setPlayerId(seatInTab(pin)), [pin]);
+  const exists = useGameExists(pin);
+  const view = usePlayerGame(pin, playerId ?? null);
+
+  const sit = (id: string | null) => {
+    if (id) takeSeat(pin, id);
+    else leaveSeat(pin);
+    setPlayerId(id);
+  };
+
+  if (exists === undefined || playerId === undefined) return null;
+  if (!exists)
+    return <Notice title="No game with that PIN"><p className="mb-5">Check the six digits on the big screen.</p><Link className="btn btn-main" href="/">Try again</Link></Notice>;
+  if (!playerId) return <JoinForm pin={pin} onJoined={sit} />;
+  if (view === undefined) return null;
+  if (view === null)
+    return <Notice title="You left the tree"><p className="mb-5">You are no longer in this game.</p><button className="btn btn-main" onClick={() => sit(null)}>Join again</button></Notice>;
+  return <Game view={view} playerId={playerId} onLeave={() => { sit(null); void removePlayer(pin, playerId).catch(() => {}); }} />;
+}
+
+function JoinForm({ pin, onJoined }: { pin: string; onJoined: (id: string) => void }) {
+  const [name, setName] = useState("");
+  const [look, setLook] = useState<Look>({ body: 0, eyes: 0, hat: 0 });
+  const { run, error, busy } = useAction();
+  useEffect(() => {
+    const me = rememberedMe();
+    setLook(me?.look ?? randomLook());
+    if (me) setName(me.name);
+  }, []);
+  const [earlier, setEarlier] = useState<string | null>(null);
+  useEffect(() => setEarlier(lastSeat(pin)), [pin]);
+  const before = usePlayerGame(pin, earlier);
+  const cycle = (part: keyof Look, count: number) => setLook((l) => ({ ...l, [part]: (l[part] + 1) % count }));
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-5">
+      <p className="text-center text-mist">Game <span className="font-bold tracking-widest text-paper">{pin}</span></p>
+      {earlier && before && (
+        <button className="card flex items-center gap-4 border-2 border-amber text-left" onClick={() => onJoined(earlier)}>
+          <Owl look={before.me.look} className="size-16 shrink-0" />
+          <span className="min-w-0">
+            <span className="block truncate text-xl font-bold">Carry on as {before.me.name}</span>
+            <span className="text-mist">Your seat and {before.me.score} acorns are still here.</span>
+          </span>
+        </button>
+      )}
+      <Owl look={look} className="mx-auto size-40 animate-bob" />
+      <div className="grid grid-cols-3 gap-2">
+        <button className="btn flex-col gap-0" onClick={() => cycle("body", BODIES.length)}><span>Feathers</span><span className="h-2 w-8 rounded-full" style={{ background: BODIES[look.body] }} /></button>
+        <button className="btn flex-col gap-0" onClick={() => cycle("eyes", EYES.length)}><span>Eyes</span><span className="text-xs font-normal text-mist">{EYES[look.eyes]}</span></button>
+        <button className="btn flex-col gap-0" onClick={() => cycle("hat", HATS.length)}><span>Extra</span><span className="text-xs font-normal text-mist">{HATS[look.hat]}</span></button>
+      </div>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); play("hoot"); run(async () => { const id = await joinGame(pin, { name, look }); rememberMe({ name: name.trim(), look }); onJoined(id); }); }}>
+        <div className="flex gap-2">
+          <input className="field min-w-0 flex-1 text-center text-2xl font-bold" aria-label="Your name" placeholder="Your name" autoComplete="nickname" maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} />
+          <button type="button" className="btn px-3 text-2xl" aria-label="Pick a name for me" onClick={() => { play("tap"); setName((now) => randomName(now)); }}>🎲</button>
+        </div>
+        <ErrorText>{error}</ErrorText>
+        <button className="btn btn-main w-full text-xl" disabled={!name.trim() || busy}>Take a seat</button>
+      </form>
+    </main>
+  );
+}
+
+function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string; onLeave: () => void }) {
+  const { phase, me, question, result } = view;
+  useWakeLock(phase !== "finished");
+  const heard = useRef("");
+  useEffect(() => {
+    const key = `${phase}:${view.index}`;
+    if (phase === "reveal" && result && result.correct !== null && heard.current !== key)
+      play(result.correct ? "right" : "wrong");
+    heard.current = key;
+  }, [phase, view.index, result]);
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+      <Connection />
+      <header className="flex items-center gap-3 px-4 py-3">
+        <Owl look={me.look} className="size-11" />
+        <span className="min-w-0 flex-1 truncate text-lg font-bold">{me.name}</span>
+        {me.team !== undefined && <Token index={me.team} className="size-8" />}
+        {me.streak >= 2 && <span className="rounded-full bg-moss px-3 py-1 text-sm font-semibold">{me.streak} in a row</span>}
+        <span className="rounded-full bg-paper px-3 py-1 font-bold text-bark"><Counter value={me.score} /> 🌰</span>
+      </header>
+      <main className="flex flex-1 flex-col px-4 pb-6">
+        {phase === "lobby" && (
+          <Centre>
+            <Owl look={me.look} className="mx-auto size-44 animate-bob" />
+            <h1 className="mt-5 text-3xl font-bold">You&rsquo;re in, {me.name}</h1>
+            <p className="mt-2 text-lg text-mist">Look for your owl on the big screen. {view.title} starts soon.</p>
+            {view.teamCount > 0 && <TeamPicker view={view} playerId={playerId} />}
+            {view.nextPin && <><p className="mt-8 text-lg">The host has opened another game.</p><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></>}
+            <button className="btn btn-quiet mt-8" onClick={onLeave}>Leave the game</button>
+          </Centre>
+        )}
+        {phase === "ready" && question && (
+          <Centre key={question.id}>
+            <p className="text-mist">Question {view.index + 1} of {view.total}</p>
+            <h1 className="mt-3 text-3xl font-bold break-words">{question.prompt}</h1>
+            {question.double && <p className="mt-4 text-xl font-bold text-amber">Double acorns</p>}
+            <p className="mt-6 text-mist">Options coming up…</p>
+          </Centre>
+        )}
+        {phase === "question" && question && (view.myAnswer
+          ? <Centre>
+              <p className="text-6xl" aria-hidden>🌙</p>
+              <h1 className="mt-4 text-3xl font-bold">Answer&rsquo;s in</h1>
+              <p className="mt-2 text-lg text-mist">{view.myAnswer.bigHoot ? "With a Big Hoot. Brave." : "Now try to look calm."}</p>
+            </Centre>
+          : <AnswerForm key={question.id} view={view} question={question} onAnswer={(input) => answerQuestion(view.pin, playerId, input)} />)}
+        {phase === "reveal" && question?.type === "slide" && (
+          <Centre key={question.id}>
+            <h1 className="text-3xl font-bold break-words">{question.prompt}</h1>
+            <p className="mt-4 text-lg text-mist">Have a look at the big screen.</p>
+          </Centre>
+        )}
+        {(phase === "reveal" || phase === "standings") && result && <Result view={view} result={result} />}
+        {phase === "finished" && (
+          <Centre>
+            <Owl look={me.look} className="mx-auto size-40 animate-bob" />
+            <p className="mt-4 text-xl text-mist">You finished</p>
+            <h1 className="text-6xl font-extrabold text-amber">{ordinal(me.rank)}</h1>
+            <p className="mt-3 text-lg">{me.score} acorns and {me.correctCount} right {me.correctCount === 1 ? "answer" : "answers"}, among {view.playerCount} {view.playerCount === 1 ? "owl" : "owls"}.</p>
+            <TeamLine view={view} />
+            {view.nextPin
+              ? <div className="mt-8"><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></div>
+              : <p className="mt-6 text-mist">Stay here for another round: the next game shows up by itself.</p>}
+            <Link className="btn btn-quiet mt-4" href="/">Done</Link>
+          </Centre>
+        )}
+      </main>
+    </div>
+  );
+}
+
+/** One tap instead of a new PIN, with the same name and owl. */
+function NextGame({ pin, me }: { pin: string; me: PlayerView["me"] }) {
+  const router = useRouter();
+  const { run, error, busy } = useAction();
+  const go = () => run(async () => {
+    if (!seatInTab(pin)) takeSeat(pin, await joinGame(pin, { name: me.name, look: me.look }));
+    router.push(`/play/${pin}`);
+  });
+  return (
+    <div className="mt-4 animate-pop">
+      <button className="btn btn-main min-h-14 w-full text-xl" disabled={busy} onClick={() => { play("hoot"); go(); }}>Join the next game</button>
+      <ErrorText>{error}</ErrorText>
+      {error && <Link className="btn mt-2" href={`/play/${pin}`}>Join with another name</Link>}
+    </div>
+  );
+}
+
+function TeamPicker({ view, playerId }: { view: PlayerView; playerId: string }) {
+  const { run, error, busy } = useAction();
+  return (
+    <fieldset className="mt-6" disabled={busy}>
+      <legend className="mx-auto mb-2 text-lg font-bold">Your team</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {Array.from({ length: view.teamCount }, (_, team) => (
+          <button
+            key={team} aria-pressed={view.me.team === team} onClick={() => run(() => pickTeam(view.pin, playerId, team))}
+            className={`flex items-center gap-3 rounded-2xl p-3 text-left font-bold ${view.me.team === team ? "bg-paper text-bark" : "bg-moss"}`}
+          >
+            <Token index={team} />
+            <span>{TOKENS[team]!.name}<span className="block text-sm font-normal opacity-75">{view.teams.find((t) => t.team === team)?.players ?? 0} in</span></span>
+          </button>
+        ))}
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </fieldset>
+  );
+}
+

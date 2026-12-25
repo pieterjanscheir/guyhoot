@@ -1,1 +1,83 @@
 # guyhoot
+
+A live quiz for a room full of night owls. The host puts the quiz on a big screen; everyone else joins with a PIN and answers on their phone.
+
+```sh
+npm install
+npm run dev     # http://localhost:3000
+npm test        # game rules and server functions
+npm run check   # linters, types and tests with coverage: everything but the browser
+npm run e2e     # plays through it in a browser; first time: npx playwright install
+```
+
+## Playing
+
+- **Questions:** choice (one or several right), true or false, typed, estimate, put in order, poll and word cloud. A slide between them asks nothing: a new round, an explanation or a picture.
+- **Points:** 100 acorns for a right answer, up to 50 more for speed and up to 50 for a streak. In an estimate the closest third scores, and the very closest gets 150.
+- **Big Hoot:** once per game, before answering. Right doubles the acorns, wrong costs 50.
+- **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
+- **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.
+- **Your owl:** a phone remembers its name and owl for the next time.
+- **Next game:** when the host opens another game the same evening, everyone still on the final screen can join it with one tap, same name and owl.
+- **Revenge:** the final screen can turn the questions most of the room got wrong into a new quiz.
+- **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
+- **Who said what:** the final screen shows per question who gave which answer.
+- **Music:** quiet and made up on the spot, off until the host turns it on.
+- **More time:** *+10 seconds* keeps a question open longer.
+- **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
+- **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. Runs entirely in the browser.
+- **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing.
+
+The library offers ready-made quizzes (`src/lib/samples.ts`) that are not in it yet.
+
+## Questions as text
+
+*Paste questions* in the editor reads one question per block, with an empty line between:
+
+```text
+What is the capital of Belgium?
+* Brussels
+- Antwerp
+> It has 19 municipalities.
+! 30 double
+
+Which animal sleeps upside down?
+= bat
+
+How tall is the Atomium?
+~ 102 m
+
+An owl can turn its head all the way round.
+false
+```
+
+`*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `!` seconds and double points, `# Round two` a slide. *Copy instructions for an AI* puts a prompt for this format on the clipboard.
+
+## Data
+
+Without configuration everything lives in the browser: open the host screen and `/play/<pin>` in two tabs of the same browser to try it.
+
+With `NEXT_PUBLIC_CONVEX_URL` set, data lives in [Convex](https://convex.dev) and players can join from any device:
+
+```sh
+npx convex dev  # signs in, creates the project, writes .env.local
+```
+
+- `src/lib/engine.ts`: all game rules, as pure functions used by both backends
+- `src/lib/backend/`: `local.ts` and `remote.ts`, with the same exports
+- `convex/`: schema and server functions; the server keeps time and removes games after a week
+
+There are no accounts. A secret key in the browser owns its quizzes. *Use these quizzes on another device* in the library shows a private link with that key: it opens the same library elsewhere, and it is the only way back after clearing site data. Anyone with the link can change the quizzes.
+
+On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dashboard) for the Production environment. The build then publishes the Convex functions and connects the site to them; see `scripts/vercel-build.mjs`. Without the key, the site runs on browser storage only.
+
+## Checks
+
+- **On every pull request and on `master`** GitHub Actions runs `npm run check` on two Node versions, `npm run e2e` in Chromium, Firefox and WebKit (Safari's engine), an audit of the packages, a check of the workflow files, and CodeQL. It also starts a real Convex server on the test machine and plays on that, with 45 players answering at once. A failed browser test keeps its report for a week.
+- **Before every deployment** `scripts/vercel-build.mjs` runs `npm run check`. If it fails, neither the site nor the Convex functions change.
+- **After every deployment, and once a day,** a browser opens the real site and asks Convex for a PIN that cannot exist. It stores nothing.
+- A robot plants about 1100 mistakes in the game rules, one at a time (`stryker.config.json`). The tests have to notice at least 92% of them; most of the rest change nothing you could see.
+- `src/lib/engine.property.test.ts` plays hundreds of random games. If one fails, it prints the shortest series of steps that goes wrong.
+- Browser tests run on browser storage or on that local server, so they never touch a Convex project in the cloud.
+- A push builds nothing on Vercel (`git.deploymentEnabled` in `vercel.json`), only `master` does.
+- Dependabot, the check of the live site, the weekly CodeQL run and starting a workflow by hand only work once these files are on the default branch.

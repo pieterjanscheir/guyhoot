@@ -1,0 +1,88 @@
+import { expect, test } from "vitest";
+import { quizProblems } from "./engine";
+import { newQuiz } from "./quiz";
+import { EXAMPLE, parseQuizText } from "./quiz-text";
+
+const one = (text: string) => parseQuizText(text).questions[0]!;
+
+test("the example shows every kind and is ready to host", () => {
+  const { questions, problems } = parseQuizText(EXAMPLE);
+  expect(problems).toEqual([]);
+  expect(questions.map((q) => q.type)).toEqual(["choice", "boolean", "text", "estimate", "poll", "order", "cloud"]);
+  expect(quizProblems({ ...newQuiz(), title: "Test", questions })).toEqual([]);
+  const [choice, bool, text, estimate] = questions;
+  expect(choice!.options.filter((o) => choice!.correct.includes(o.id)).map((o) => o.text)).toEqual(["Brussels"]);
+  expect(choice!.note).toBe("It has 19 municipalities.");
+  expect(bool!.correct).toEqual([bool!.options[1]!.id]);
+  expect(text!.accepted).toEqual(["bat", "a bat"]);
+  expect(estimate).toMatchObject({ target: 102, unit: "m" });
+});
+
+test("reads what assistants and Windows tend to produce", () => {
+  const { questions, problems } = parseQuizText("```text\r\n1. One?\r\n* a\r\n- b\r\n\r\n  \r\n2) Two?\r\nTRUE\r\n```\r\n");
+  expect(problems).toEqual([]);
+  expect(questions.map((q) => q.prompt)).toEqual(["One?", "Two?"]);
+  expect(one("1969. Which year was better?\n* a\n- b").prompt).toBe("1969. Which year was better?");
+});
+
+test("reads numbers in Belgian and English notation", () => {
+  const target = (n: string) => one(`How much?\n~ ${n}`).target;
+  expect(target("12 500,5 km")).toBe(12500.5);
+  expect(target("12,500.5 km")).toBe(12500.5);
+  expect(target("12.500,5 km")).toBe(12500.5);
+  expect(target("384.400 km")).toBe(384400);
+  expect(target("1.000.000")).toBe(1000000);
+  expect(target("3,14")).toBe(3.14);
+  expect(target("0.125")).toBe(0.125);
+  expect(target("-40 °C")).toBe(-40);
+});
+
+test("reads a list where only some questions are numbered", () => {
+  const { questions } = parseQuizText("1. A?\ntrue\n\n2. B?\ntrue\n\n3. C?\ntrue\n\nD?\ntrue\n\nE?\ntrue");
+  expect(questions.map((q) => q.prompt)).toEqual(["A?", "B?", "C?", "D?", "E?"]);
+});
+
+test("only strips numbers that count up", () => {
+  const prompts = parseQuizText("1. One?\ntrue\n\n24. December is a holiday.\ntrue\n\n2. Two?\ntrue").questions.map((q) => q.prompt);
+  expect(prompts).toEqual(["One?", "24. December is a holiday.", "Two?"]);
+  const dates = parseQuizText("24. December?\ntrue\n\nA?\ntrue\n\nB?\ntrue\n\n25. December?\ntrue").questions.map((q) => q.prompt);
+  expect(dates).toEqual(["24. December?", "A?", "B?", "25. December?"]);
+  const later = parseQuizText("11. Eleven?\ntrue\n\n12. Twelve?\ntrue\n\n1. New round?\ntrue").questions.map((q) => q.prompt);
+  expect(later).toEqual(["Eleven?", "Twelve?", "New round?"]);
+});
+
+test("refuses what is not one number, and says how doubtful ones are read", () => {
+  for (const bad of ["10-20 km", "1969-07-20", "1e6", "1E6", "12 5 km", "5'11", "1.2.3", "about 5", "3 to 5 km"])
+    expect(parseQuizText(`Q?\n~ ${bad}`).problems, bad).toHaveLength(1);
+  expect(parseQuizText("Q?\n~ 8.849 km").notes).toEqual(['Question 1 (Q?): "8.849 km" is read as 8849 km.']);
+  expect(parseQuizText("Q?\n~ 12.5 km\n\nR?\n~ 1.000.000\n\nS?\n~ 384400 km").notes).toEqual([]);
+});
+
+test("never drops or shortens anything silently", () => {
+  expect(parseQuizText("Q?\ntrue\nfalse").problems).toHaveLength(1);
+  expect(parseQuizText("Q?\n~ 1\n~ 2").problems).toHaveLength(1);
+  expect(parseQuizText(`Q?\n* ${"x".repeat(121)}\n- b`).problems).toHaveLength(1);
+  const fenced = parseQuizText("Here is your quiz:\n```\nOne?\ntrue\n```");
+  expect(fenced.questions.map((q) => q.prompt)).toEqual(["One?"]);
+});
+
+test("time and double points", () => {
+  expect(one("Q?\n* a\n- b\n! 30 double")).toMatchObject({ seconds: 30, double: true });
+  expect(one("Q?\n- a\n- b\n! 25 double")).toMatchObject({ type: "poll", seconds: 30, double: false });
+  expect(one("Q?\ntrue\n! 500").seconds).toBe(90);
+});
+
+test("names what it cannot read and keeps the rest", () => {
+  const { questions, problems } = parseQuizText("Lonely?\n\nMixed?\n* a\n= b\n\nFine?\ntrue\n\nOdd?\nwhat\n\n- no question\n- at all");
+  expect(questions).toHaveLength(1);
+  expect(problems).toHaveLength(4);
+  expect(problems[0]).toBe("Question 1 (Lonely?): has no answers.");
+});
+
+test("things to put in order, and word clouds", () => {
+  const { questions, problems } = parseQuizText("Oldest first\n+ One\n+ Two\n+ Three\n! 45 double\n\nIn a word?\n?\n\nToo few\n+ One\n+ Two\n\nTwins\n+ One\n+ one\n+ Two\n\nBoth\n+ One\n= Two");
+  expect(questions.map((q) => q.type)).toEqual(["order", "cloud"]);
+  expect(questions[0]).toMatchObject({ seconds: 45, double: true });
+  expect(questions[0]!.options.map((o) => o.text)).toEqual(["One", "Two", "Three"]);
+  expect(problems).toHaveLength(3);
+});

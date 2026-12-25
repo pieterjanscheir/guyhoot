@@ -1,0 +1,151 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Game, Quiz } from "../types";
+import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, takeSeat } from "../seat";
+import * as local from "./local";
+
+/** Enough of a browser: keys are enumerable, as `Object.keys(localStorage)` needs. */
+class FakeStorage {
+  [key: string]: unknown;
+  constructor() {
+    const hide = (name: string, value: unknown) => Object.defineProperty(this, name, { value, enumerable: false });
+    hide("getItem", (key: string) => (Object.hasOwn(this, key) ? this[key] : null));
+    hide("setItem", (key: string, value: string) => { this[key] = String(value); });
+    hide("removeItem", (key: string) => { delete this[key]; });
+  }
+}
+
+const look = { body: 0, eyes: 0, hat: 0 };
+const game = (pin: string) => JSON.parse(localStorage.getItem(`guyhoot:game:${pin}`)!) as Game;
+const quizzes = () => JSON.parse(localStorage.getItem("guyhoot:quizzes")!) as Quiz[];
+const step = (pin: string) => local.advanceGame(pin, game(pin));
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", new FakeStorage());
+  vi.stubGlobal("sessionStorage", new FakeStorage());
+  vi.stubGlobal("navigator", {});
+});
+
+describe("a game in this browser", () => {
+  it("plays from the lobby to the end", async () => {
+    const pin = await local.createGame("sample-belgium");
+    expect(pin).toMatch(/^\d{6}$/);
+    const ann = await local.joinGame(pin, { name: "Ann", look });
+    await local.setTeams(pin, 2);
+    await local.pickTeam(pin, ann, 1);
+    await local.shuffleGame(pin);
+    await local.setLocked(pin, true);
+    await expect(local.joinGame(pin, { name: "Bo", look })).rejects.toThrow(/door/);
+    await step(pin);
+    await step(pin);
+    const q = game(pin).quiz.questions[0]!;
+    await local.answerQuestion(pin, ann, { questionId: q.id, choices: q.correct, text: q.accepted[0] ?? String(q.target ?? ""), bigHoot: false });
+    expect(game(pin)).toMatchObject({ phase: "reveal", players: { [ann]: { team: 1, correctCount: 1 } } });
+    await local.setAuto(pin, true);
+    expect(game(pin).phaseEndsAt).not.toBeNull();
+    await local.endGame(pin);
+    expect(game(pin).phase).toBe("finished");
+    await local.removePlayer(pin, ann);
+    expect(game(pin).players).toEqual({});
+  });
+
+  it("ignores the second of two clicks", async () => {
+    const pin = await local.createGame("sample-belgium");
+    await local.joinGame(pin, { name: "Ann", look });
+    const from = game(pin);
+    await Promise.all([local.advanceGame(pin, from), local.advanceGame(pin, from)]);
+    expect(game(pin).phase).toBe("ready");
+  });
+
+  it("points waiting players to the next game, but not after a stale click", async () => {
+    const first = await local.createGame("sample-belgium");
+    await local.joinGame(first, { name: "Ann", look });
+    const lobby = game(first);
+    await new Promise((resolve) => setTimeout(resolve, 2)); // Never two games in one millisecond.
+    const second = await local.createGame("sample-winter");
+    expect(game(first).nextPin).toBe(second);
+    await step(first);
+    expect(game(first).nextPin).toBeUndefined();
+    await local.joinGame(second, { name: "Bo", look });
+    await local.advanceGame(first, lobby);
+    expect(game(second).nextPin).toBeUndefined();
+    await local.endGame(first);
+    expect(game(first).nextPin).toBe(second);
+  });
+
+  it("clears games older than a day and explains a wrong PIN", async () => {
+    vi.useFakeTimers();
+    try {
+      const old = await local.createGame("sample-belgium");
+      vi.advanceTimersByTime(25 * 60 * 60 * 1000);
+      await local.createGame("sample-belgium");
+      await expect(local.joinGame(old, { name: "Ann", look })).rejects.toThrow("No game with that PIN.");
+    } finally {
+      vi.useRealTimers();
+    }
+    await expect(local.createGame("gone")).rejects.toThrow(/no longer exists/);
+  });
+});
+
+describe("quizzes in this browser", () => {
+  it("refuses an edit that started from an older version", async () => {
+    const pin = await local.createGame("sample-belgium");
+    const { quiz } = game(pin);
+    const first = await local.saveQuiz({ ...quiz, title: "One" }, quiz.updatedAt);
+    await expect(local.saveQuiz({ ...quiz, title: "Two" }, quiz.updatedAt)).rejects.toThrow(/another device/);
+    const second = await local.saveQuiz({ ...quiz, title: "Three" }, first);
+    expect(second).toBeGreaterThan(first);
+    expect(quizzes().filter((q) => q.id === quiz.id).map((q) => q.title)).toEqual(["Three"]);
+    await local.deleteQuiz(quiz.id);
+    expect(quizzes().some((q) => q.id === quiz.id)).toBe(false);
+  });
+
+  it("says so when the storage is full", async () => {
+    vi.stubGlobal("localStorage", Object.assign(Object.create({ getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } })));
+    await expect(local.createGame("sample-belgium")).rejects.toThrow(/storage is full/);
+  });
+});
+
+describe("a seat", () => {
+  it("is kept per game, and leaving one game keeps the seat in another", () => {
+    takeSeat("111111", "ann");
+    expect([seatInTab("111111"), lastSeat("111111"), lastSeat("222222")]).toEqual(["ann", "ann", null]);
+    takeSeat("222222", "ann2");
+    leaveSeat("111111");
+    expect([seatInTab("111111"), lastSeat("222222")]).toEqual([null, "ann2"]);
+    leaveSeat("222222");
+    expect(lastSeat("222222")).toBeNull();
+  });
+  it("does not need room in the storage", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new Error("full"); } });
+    takeSeat("111111", "ann");
+    rememberMe({ name: "Ann", look });
+    expect(seatInTab("111111")).toBe("ann");
+  });
+  it("remembers a name and owl", () => {
+    expect(rememberedMe()).toBeNull();
+    rememberMe({ name: "Ann", look });
+    expect(rememberedMe()).toEqual({ name: "Ann", look });
+  });
+});
+
+it("shares a quiz under one link, until it stops", async () => {
+  const shares = () => JSON.parse(localStorage.getItem("guyhoot:shares")!) as Record<string, string>;
+  const link = await local.shareQuiz("sample-belgium");
+  expect(await local.shareQuiz("sample-belgium")).toBe(link);
+  const other = await local.shareQuiz("sample-winter");
+  await local.deleteQuiz("sample-belgium");
+  expect(shares()).toEqual({ [other]: "sample-winter" });
+  await local.adoptQuiz({ ...(await import("../samples")).sampleQuizzes[0]!, id: "copy" });
+  expect(quizzes()).toHaveLength(3);
+});
+
+it("gives a running question more time, once", async () => {
+  const pin = await local.createGame("sample-belgium");
+  await local.joinGame(pin, { name: "Ann", look });
+  await step(pin);
+  await step(pin);
+  const { phaseEndsAt } = game(pin);
+  await local.extendQuestion(pin, 0);
+  await local.extendQuestion(pin, 1);
+  expect(game(pin).phaseEndsAt).toBe(phaseEndsAt! + 10_000);
+});

@@ -1,0 +1,768 @@
+/**
+ * The rules of Guyhoot as pure functions: (game, input, now) -> game.
+ * No browser or framework imports, so Convex mutations can reuse this file.
+ */
+import type {
+  Answer,
+  Game,
+  GameSummary,
+  Look,
+  Phase,
+  Player,
+  PlayerView,
+  Question,
+  Quiz,
+  TeamStanding,
+} from "./types";
+
+export const READY_MS = 4000;
+/** How long autopilot leaves results on screen. */
+export const AUTO_REVEAL_MS = 8000;
+const AUTO_NOTE_MS = 4000;
+const AUTO_SLIDE_MS = 10_000;
+const AUTO_STANDINGS_MS = 6000;
+/** Slack for answers that were on their way when the moon went dark. */
+export const GRACE_MS = 400;
+const MAX_PLAYERS = 100;
+export const MAX_NAME = 16;
+export const RECENT_GAMES = 8;
+export const TEAM_CHOICES = [2, 3, 4];
+
+const BASE_POINTS = 100;
+const SPEED_POINTS = 50;
+const STREAK_STEP = 10;
+const STREAK_CAP = 50;
+/** Estimates have no speed bonus: thinking is the point. */
+const CLOSEST_POINTS = 150;
+const BIG_HOOT_PENALTY = 50;
+/** Alone there is nobody to be closer than, so within a tenth counts as right. */
+const SOLO_MARGIN = 0.1;
+const SOLO_YEARS = 10;
+/** Longest entry in a word cloud. */
+export const MAX_WORD = 24;
+/** What the host can add to a running question. */
+const EXTRA_MS = 10_000;
+
+export class GameError extends Error {}
+
+export function createGame(quiz: Quiz, pin: string, now: number): Game {
+  const problem = quizProblems(quiz)[0];
+  if (problem) throw new GameError(problem.message);
+  return {
+    pin,
+    // Blank spellings left in the editor must not end up as the answer on screen.
+    quiz: {
+      ...quiz,
+      questions: quiz.questions.map((q) => ({ ...q, accepted: q.accepted.filter((a) => a.trim()) })),
+    },
+    phase: "lobby",
+    index: -1,
+    phaseStartedAt: now,
+    phaseEndsAt: null,
+    locked: false,
+    players: {},
+    answers: {},
+    createdAt: now,
+  };
+}
+
+const SAME_EVENING_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Games whose players are probably still in the room when their host opens or
+ * starts another: those that ended, and lobbies the host turned away from. Skip
+ * lobbies without players: those may be rounds prepared in advance.
+ */
+export function leftBehind<G extends Pick<Game, "phase" | "index" | "phaseStartedAt">>(games: G[], now: number): G[] {
+  return games.filter((g) => (g.phase === "lobby" || (g.phase === "finished" && g.index >= 0)) && now - g.phaseStartedAt < SAME_EVENING_MS);
+}
+
+/**
+ * Where to go when this game ends: the later game its host is running already,
+ * otherwise the first lobby that was prepared after it.
+ */
+export function preparedNext(game: Pick<Game, "createdAt">, others: Pick<Game, "pin" | "phase" | "createdAt">[], now: number): string | undefined {
+  const later = others
+    .filter((g) => canJoin(g) && g.createdAt > game.createdAt && now - g.createdAt < SAME_EVENING_MS)
+    .sort((a, b) => a.createdAt - b.createdAt);
+  return (later.findLast((g) => g.phase !== "lobby") ?? later[0])?.pin;
+}
+
+/** Whether pointing a phone to this game still makes sense. */
+export const canJoin = (game: Pick<Game, "phase"> | null | undefined): boolean => !!game && game.phase !== "finished";
+
+export function currentQuestion(game: Game): Question | null {
+  return game.quiz.questions[game.index] ?? null;
+}
+
+/** Polls and word clouds have no right answer. */
+export const isScored = (q: Pick<Question, "type">): boolean => q.type !== "poll" && q.type !== "cloud" && q.type !== "slide";
+
+/** Answers that are typed instead of tapped. */
+export const isTyped = (q: Pick<Question, "type">): boolean => q.type === "text" || q.type === "estimate" || q.type === "cloud";
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  // Neighbouring texts must end up far apart.
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/** Options as every screen of this game shows them. Things to put in order come mixed, never in the right order. */
+export function shownOptions(q: Question, pin: string): Question["options"] {
+  if (q.type !== "order") return q.options;
+  const mixedUp = q.options
+    .map((option) => ({ option, at: hash(`${pin}:${q.id}:${option.id}`) }))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.option);
+  return mixedUp.every((o, i) => o === q.options[i]) ? [...mixedUp.slice(1), ...mixedUp.slice(0, 1)] : mixedUp;
+}
+
+export function isMultiple(q: Question): boolean {
+  return q.type === "choice" && q.correct.length > 1;
+}
+
+/* ---------- players ---------- */
+
+export function join(
+  game: Game,
+  input: { id: string; name: string; look: Look; bot?: boolean },
+  now: number,
+): Game {
+  const name = input.name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
+  if (!name) throw new GameError("Pick a name first.");
+  if (game.phase === "finished") throw new GameError("This game is over.");
+  if (game.locked) throw new GameError("The host has closed the door.");
+  if (Object.keys(game.players).length >= MAX_PLAYERS)
+    throw new GameError("The tree is full.");
+  const taken = Object.values(game.players).some(
+    (p) => p.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (taken) throw new GameError("Someone already has that name.");
+  const player: Player = {
+    id: input.id,
+    name,
+    look: input.look,
+    bot: input.bot ?? false,
+    score: 0,
+    streak: 0,
+    bestStreak: 0,
+    correctCount: 0,
+    correctMs: 0,
+    bigHootOn: null,
+    previousRank: null,
+    joinedAt: now,
+    ...(game.teams && { team: smallestTeam(game.teams, Object.values(game.players)) }),
+  };
+  return { ...game, players: { ...game.players, [input.id]: player } };
+}
+
+export function removePlayer(game: Game, playerId: string, now: number): Game {
+  if (!game.players[playerId]) return game;
+  const players = { ...game.players };
+  delete players[playerId];
+  const answers = Object.fromEntries(
+    Object.entries(game.answers).map(([qid, byPlayer]) => {
+      const rest = { ...byPlayer };
+      delete rest[playerId];
+      return [qid, rest];
+    }),
+  );
+  return closeIfEveryoneAnswered({ ...game, players, answers }, now);
+}
+
+/* ---------- order ---------- */
+
+function mixed<T>(list: T[], random: () => number): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * Mixes the questions and their options for this game only. Opening polls stay
+ * first, as they are there to warm up, and true stays above false.
+ */
+export function shuffle(game: Game, random: () => number): Game {
+  if (game.phase !== "lobby") throw new GameError("The order is fixed once the game has started.");
+  const { questions } = game.quiz;
+  const firstScored = questions.findIndex(isScored);
+  const opening = firstScored < 0 ? questions.length : firstScored;
+  // A slide keeps its place, so the end of the second round stays the end of the second round.
+  const rest = mixed(questions.slice(opening).filter((q) => q.type !== "slide"), random);
+  return {
+    ...game,
+    shuffled: true,
+    quiz: {
+      ...game.quiz,
+      questions: [...questions.slice(0, opening), ...questions.slice(opening).map((q) => (q.type === "slide" ? q : rest.pop()!))].map((q) =>
+        q.type === "boolean" || q.type === "order" ? q : { ...q, options: mixed(q.options, random) },
+      ),
+    },
+  };
+}
+
+/* ---------- teams ---------- */
+
+function smallestTeam(teams: number, players: Player[]): number {
+  const sizes = Array.from({ length: teams }, (_, t) => players.filter((p) => p.team === t).length);
+  return sizes.indexOf(Math.min(...sizes));
+}
+
+/** Deals everyone over the teams in the order they came in. 0 goes back to playing alone. */
+export function setTeams(game: Game, teams: number): Game {
+  if (game.phase !== "lobby") throw new GameError("Teams are fixed once the game has started.");
+  if (teams !== 0 && !TEAM_CHOICES.includes(teams)) throw new GameError("Pick 2, 3 or 4 teams.");
+  const seated = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
+  return {
+    ...game,
+    teams: teams || undefined,
+    players: Object.fromEntries(
+      seated.map((p, i) => [p.id, { ...p, team: teams ? i % teams : undefined }]),
+    ),
+  };
+}
+
+export function pickTeam(game: Game, playerId: string, team: number): Game {
+  const player = game.players[playerId];
+  if (!player) throw new GameError("You are not in this game.");
+  if (game.phase !== "lobby") throw new GameError("Teams are fixed once the game has started.");
+  if (!game.teams || !Number.isInteger(team) || team < 0 || team >= game.teams)
+    throw new GameError("That team is not playing.");
+  if (player.team === team) return game;
+  return { ...game, players: { ...game.players, [playerId]: { ...player, team } } };
+}
+
+/** A team scores the average of its members, so uneven teams still have an even chance. */
+export function teamRanking(game: Game): TeamStanding[] {
+  if (!game.teams) return [];
+  const teams = Array.from({ length: game.teams }, (_, team) => {
+    const members = Object.values(game.players).filter((p) => p.team === team);
+    const sum = members.reduce((total, p) => total + p.score, 0);
+    return { team, players: members.length, score: members.length ? Math.round(sum / members.length) : 0 };
+  })
+    .filter((t) => t.players > 0)
+    .sort((a, b) => b.score - a.score || a.team - b.team);
+  return teams.map((t) => ({ ...t, rank: 1 + teams.filter((other) => other.score > t.score).length }));
+}
+
+/* ---------- phases ---------- */
+
+/** Only autopilot puts a clock on the screens between questions. */
+function pause(game: Game, phase: Phase): number | undefined {
+  if (!game.auto) return undefined;
+  if (phase === "reveal" && currentQuestion(game)?.type === "slide") return AUTO_SLIDE_MS;
+  if (phase === "reveal") return AUTO_REVEAL_MS + (currentQuestion(game)?.note ? AUTO_NOTE_MS : 0);
+  return phase === "standings" ? AUTO_STANDINGS_MS : undefined;
+}
+
+export function setAuto(game: Game, auto: boolean, now: number): Game {
+  const next = { ...game, auto: auto || undefined };
+  if (game.phase !== "reveal" && game.phase !== "standings") return next;
+  const duration = pause(next, game.phase);
+  return { ...next, phaseEndsAt: duration === undefined ? null : now + duration };
+}
+
+function enter(game: Game, phase: Phase, now: number, duration = pause(game, phase)): Game {
+  return {
+    ...game,
+    phase,
+    phaseStartedAt: now,
+    phaseEndsAt: duration === undefined ? null : now + duration,
+  };
+}
+
+/** On to this question. A slide has no answers to wait for, so it starts where a question ends. */
+function show(game: Game, index: number, now: number): Game {
+  const next = { ...game, index };
+  return currentQuestion(next)?.type === "slide"
+    ? enter({ ...next, closedAt: closing(next, now) }, "reveal", now)
+    : enter(next, "ready", now, READY_MS);
+}
+
+/** A game that was already under way before this was recorded stays without. */
+function closing(game: Game, now: number): number[] | undefined {
+  const closed = game.closedAt ?? [];
+  return closed.length === game.index ? [...closed, now] : game.closedAt;
+}
+
+/** The host pressed the big button. */
+export function advance(game: Game, now: number): Game {
+  switch (game.phase) {
+    case "lobby":
+      if (Object.keys(game.players).length === 0)
+        throw new GameError("Wait for at least one player.");
+      // Started after all, so the players stay here.
+      return show({ ...game, nextPin: undefined }, 0, now);
+    case "ready":
+      return openQuestion(game, now);
+    case "question":
+      return closeQuestion(game, now);
+    case "reveal":
+      if (game.index >= game.quiz.questions.length - 1) return enter(game, "finished", now);
+      return currentQuestion(game)?.type === "slide" ? show(game, game.index + 1, now) : enter(game, "standings", now);
+    case "standings":
+      return show(game, game.index + 1, now);
+    case "finished":
+      return game;
+  }
+}
+
+/** Timed transitions. Safe to call at any moment, any number of times. */
+export function tick(game: Game, now: number): Game {
+  if (game.phaseEndsAt === null) return game;
+  if (game.phase === "ready" && now >= game.phaseEndsAt)
+    return openQuestion(game, now);
+  if (game.phase === "question" && now >= game.phaseEndsAt + GRACE_MS)
+    return closeQuestion(game, now);
+  if ((game.phase === "reveal" || game.phase === "standings") && now >= game.phaseEndsAt)
+    return advance(game, now);
+  return game;
+}
+
+function openQuestion(game: Game, now: number): Game {
+  const q = currentQuestion(game);
+  if (!q) return game;
+  return enter(game, "question", now, q.seconds * 1000);
+}
+
+/** The host gives everyone a little longer for this question, unless it just closed. */
+export function extend(game: Game, index: number, now: number): Game {
+  if (game.phase !== "question" || game.index !== index || game.phaseEndsAt === null) return game;
+  return { ...game, phaseEndsAt: Math.max(now, game.phaseEndsAt) + EXTRA_MS };
+}
+
+/** A game for one person without a host: straight to the first question, no clock. */
+export function practise(quiz: Quiz, pin: string, now: number): Game {
+  const seated = join(createGame(quiz, pin, now), { id: "me", name: "You", look: { body: 0, eyes: 0, hat: 0 } }, now);
+  return ask({ ...seated, solo: true }, 0, now);
+}
+
+/** From a result to the next question, or to the end. */
+export function practiseNext(game: Game, now: number): Game {
+  if (game.index >= game.quiz.questions.length - 1) return endGame(game, now);
+  return ask(game, game.index + 1, now);
+}
+
+function ask(game: Game, index: number, now: number): Game {
+  const next = show(game, index, now);
+  return next.phase === "reveal" ? next : { ...openQuestion(next, now), phaseEndsAt: null };
+}
+
+export function endGame(game: Game, now: number): Game {
+  if (game.phase === "finished") return game;
+  const settled = game.phase === "question" ? closeQuestion(game, now) : game;
+  return enter(settled, "finished", now);
+}
+
+/* ---------- answering ---------- */
+
+/** Records an answer without closing the question. */
+export function submitAnswer(
+  game: Game,
+  playerId: string,
+  input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
+  now: number,
+): Game {
+  const q = currentQuestion(game);
+  const player = game.players[playerId];
+  if (!player) throw new GameError("You are not in this game.");
+  if (!q || game.phase !== "question" || q.id !== input.questionId)
+    throw new GameError("This question is closed.");
+  if (game.phaseEndsAt !== null && now > game.phaseEndsAt + GRACE_MS)
+    throw new GameError("Too late!");
+  if (game.answers[q.id]?.[playerId]) return game;
+
+  const known = new Set(q.options.map((o) => o.id));
+  let choices = [...new Set(input.choices)].filter((c) => known.has(c));
+  if (!isMultiple(q) && q.type !== "order") choices = choices.slice(0, 1);
+  const text = input.text.trim().slice(0, q.type === "cloud" ? MAX_WORD : 80);
+  if (q.type === "estimate" && (!text || !Number.isFinite(Number(text))))
+    throw new GameError("Type a number first.");
+  if (q.type === "order" && choices.length < q.options.length)
+    throw new GameError("Put all of them in order first.");
+  if (isTyped(q) ? !text : choices.length === 0)
+    throw new GameError("Pick an answer first.");
+
+  const bigHoot = input.bigHoot && player.bigHootOn === null && isScored(q);
+  const entry: Answer = {
+    choices,
+    text,
+    bigHoot,
+    ms: Math.min(Math.max(0, now - game.phaseStartedAt), q.seconds * 1000),
+    correct: null,
+    points: null,
+  };
+  return {
+    ...game,
+    players: bigHoot
+      ? { ...game.players, [playerId]: { ...player, bigHootOn: q.id } }
+      : game.players,
+    answers: {
+      ...game.answers,
+      [q.id]: { ...game.answers[q.id], [playerId]: entry },
+    },
+  };
+}
+
+export function answer(...args: Parameters<typeof submitAnswer>): Game {
+  const next = submitAnswer(...args);
+  return next === args[0] ? next : closeIfEveryoneAnswered(next, args[3]);
+}
+
+export function closeIfEveryoneAnswered(game: Game, now: number): Game {
+  const q = currentQuestion(game);
+  if (!q || game.phase !== "question") return game;
+  const ids = Object.keys(game.players);
+  if (ids.length === 0) return game;
+  const given = game.answers[q.id] ?? {};
+  return ids.every((id) => given[id]) ? closeQuestion(game, now) : game;
+}
+
+/** Case, accents, punctuation and spacing never decide whether you are right. */
+export function normalise(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Whether an answer is right on its own. Estimates depend on the others, see `judge`. */
+function isCorrect(
+  q: Question,
+  given: Pick<Answer, "choices" | "text">,
+): boolean | null {
+  if (!isScored(q)) return null;
+  if (q.type === "order") return q.options.every((o, i) => given.choices[i] === o.id);
+  if (q.type === "text") {
+    const mine = normalise(given.text);
+    return q.accepted.some((a) =>
+      // Answers made only of symbols ("+") normalise to nothing.
+      normalise(a) ? normalise(a) === mine : a.trim() === given.text.trim(),
+    );
+  }
+  return (
+    given.choices.length === q.correct.length &&
+    given.choices.every((c) => q.correct.includes(c))
+  );
+}
+
+function pointsFor(
+  q: Question,
+  a: Pick<Answer, "ms" | "bigHoot">,
+  correct: boolean | null,
+  streak: number,
+  base = BASE_POINTS + speedBonus(q, a.ms),
+): number {
+  if (correct === null) return 0;
+  if (!correct) return a.bigHoot ? -BIG_HOOT_PENALTY : 0;
+  const bonus = Math.min(STREAK_CAP, Math.max(0, streak - 1) * STREAK_STEP);
+  return (base + bonus) * (q.double ? 2 : 1) * (a.bigHoot ? 2 : 1);
+}
+
+function speedBonus(q: Question, ms: number): number {
+  return Math.round(SPEED_POINTS * (1 - Math.min(1, ms / (q.seconds * 1000))));
+}
+
+type Verdict = { correct: boolean | null; base?: number };
+
+/**
+ * Judges all answers to a question together. For an estimate the closest third
+ * is right, and the very closest earns the most. Equal distances share a fate.
+ */
+function judge(q: Question, given: Record<string, Answer>, solo = false): Record<string, Verdict> {
+  const entries = Object.entries(given);
+  if (q.type !== "estimate")
+    return Object.fromEntries(entries.map(([id, a]) => [id, { correct: isCorrect(q, a) }]));
+  const off = (a: Answer) => Math.abs(Number(a.text) - (q.target ?? 0));
+  if (solo) {
+    const target = q.target ?? 0;
+    // Without a unit this is most likely a year, and a tenth of a year is two centuries.
+    const year = !q.unit && Number.isInteger(target) && target >= 1000 && target <= 2100;
+    // The hair extra makes up for rounding: 0.09 is a tenth away from 0.1.
+    const near = year ? SOLO_YEARS : Math.abs(target) * SOLO_MARGIN;
+    return Object.fromEntries(entries.map(([id, a]) => [id, { correct: off(a) <= near * (1 + 1e-9), base: BASE_POINTS }]));
+  }
+  const sorted = entries.map(([, a]) => off(a)).sort((a, b) => a - b);
+  const limit = sorted[Math.ceil(sorted.length / 3) - 1] ?? 0;
+  return Object.fromEntries(
+    entries.map(([id, a]) => [
+      id,
+      {
+        correct: off(a) <= limit,
+        base: off(a) === sorted[0] ? CLOSEST_POINTS : BASE_POINTS,
+      },
+    ]),
+  );
+}
+
+function closeQuestion(game: Game, now: number): Game {
+  const q = currentQuestion(game);
+  if (!q) return game;
+  const ranks = new Map(ranking(game).map((r) => [r.player.id, r.rank]));
+  const given = game.answers[q.id] ?? {};
+  const verdicts = judge(q, given, game.solo);
+  const scored: Record<string, Answer> = {};
+  const players: Record<string, Player> = {};
+
+  for (const player of Object.values(game.players)) {
+    const a = given[player.id];
+    const next = { ...player, previousRank: ranks.get(player.id) ?? null };
+    if (isScored(q)) {
+      const correct = verdicts[player.id]?.correct ?? false;
+      next.streak = correct ? player.streak + 1 : 0;
+      next.bestStreak = Math.max(player.bestStreak, next.streak);
+      if (a && correct) {
+        next.correctCount += 1;
+        next.correctMs += a.ms;
+      }
+    }
+    if (a) {
+      const { correct, base } = verdicts[player.id]!;
+      const wanted = pointsFor(q, a, correct, next.streak, base);
+      next.score = Math.max(0, player.score + wanted);
+      scored[player.id] = { ...a, correct, points: next.score - player.score };
+    }
+    players[player.id] = next;
+  }
+  return enter(
+    { ...game, players, closedAt: closing(game, now), answers: { ...game.answers, [q.id]: scored } },
+    "reveal",
+    now,
+  );
+}
+
+/* ---------- reading ---------- */
+
+export function ranking(game: Game): { player: Player; rank: number }[] {
+  const sorted = Object.values(game.players).sort(
+    (a, b) => b.score - a.score || a.joinedAt - b.joinedAt,
+  );
+  let rank = 0;
+  return sorted.map((player, i) => {
+    if (i === 0 || player.score !== sorted[i - 1]!.score) rank = i + 1;
+    return { player, rank };
+  });
+}
+
+export function correctLabels(q: Question): string[] {
+  if (!isScored(q)) return [];
+  if (q.type === "order") return q.options.map((o) => o.text);
+  if (q.type === "text") return q.accepted.slice(0, 1);
+  if (q.type === "estimate") return [amount(q.target ?? 0, q.unit)];
+  return q.options.filter((o) => q.correct.includes(o.id)).map((o) => o.text);
+}
+
+/** 12500, "km" -> "12 500 km". Spaces read the same in every language. */
+export function amount(value: number, unit?: string): string {
+  const [whole, decimals] = String(value).split(".") as [string, string?];
+  const grouped = /^-?\d{5,}$/.test(whole)
+    ? whole.replace(/\B(?=(\d{3})+$)/g, "\u202f")
+    : whole;
+  return `${grouped}${decimals ? `.${decimals}` : ""}${unit ? ` ${unit}` : ""}`;
+}
+
+function nextAbove(ranked: { player: Player }[], me: Player): { name: string; gap: number } | null {
+  const above = ranked.findLast(({ player }) => player.score > me.score)?.player;
+  return above ? { name: above.name, gap: above.score - me.score } : null;
+}
+
+export function playerView(game: Game, playerId: string): PlayerView | null {
+  const me = game.players[playerId];
+  if (!me) return null;
+  const q = currentQuestion(game);
+  const ranked = ranking(game);
+  const mine = q ? game.answers[q.id]?.[playerId] : undefined;
+  const revealed = game.phase === "reveal" || game.phase === "standings";
+  return {
+    pin: game.pin,
+    title: game.quiz.title,
+    phase: game.phase,
+    index: game.index,
+    total: game.quiz.questions.length,
+    phaseStartedAt: game.phaseStartedAt,
+    phaseEndsAt: game.phaseEndsAt,
+    playerCount: ranked.length,
+    me: {
+      name: me.name,
+      look: me.look,
+      score: me.score,
+      rank: ranked.find((r) => r.player.id === playerId)!.rank,
+      streak: me.streak,
+      correctCount: me.correctCount,
+      bigHootAvailable: me.bigHootOn === null,
+      team: me.team,
+    },
+    question: q && {
+      id: q.id,
+      type: q.type,
+      prompt: q.prompt,
+      seconds: q.seconds,
+      double: q.double,
+      multiple: isMultiple(q),
+      unit: q.unit,
+      options: game.phase === "ready" ? [] : shownOptions(q, game.pin),
+    },
+    myAnswer: mine
+      ? { choices: mine.choices, text: mine.text, bigHoot: mine.bigHoot }
+      : null,
+    result:
+      q && revealed && q.type !== "slide"
+        ? {
+            correct: !isScored(q) ? null : (mine?.correct ?? false),
+            points: mine?.points ?? 0,
+            answers: correctLabels(q),
+            note: q.note,
+          }
+        : null,
+    ahead: revealed ? nextAbove(ranked, me) : null,
+    top:
+      game.phase === "standings" || game.phase === "finished"
+        ? ranked.slice(0, 5).map(({ player, rank }) => ({
+            name: player.name,
+            look: player.look,
+            score: player.score,
+            rank,
+            me: player.id === playerId,
+          }))
+        : [],
+    teams:
+      game.phase === "lobby" || game.phase === "standings" || game.phase === "finished"
+        ? teamRanking(game)
+        : [],
+    teamCount: game.teams ?? 0,
+    nextPin: game.phase === "finished" || game.phase === "lobby" ? game.nextPin : undefined,
+  };
+}
+
+export type QuestionReport = {
+  question: Question;
+  /** Players who were in the game when it closed. */
+  present: number;
+  answered: number;
+  correct: number;
+  averageMs: number | null;
+};
+
+export function report(game: Game): QuestionReport[] {
+  const players = Object.values(game.players);
+  return game.quiz.questions
+    .map((question, i) => ({ question, closed: game.closedAt?.[i], i }))
+    // Nobody may have answered a question that was asked.
+    .filter(({ question, closed, i }) => question.type !== "slide" && (closed !== undefined || i < game.index || game.answers[question.id]))
+    .map(({ question, closed }) => {
+      const all = Object.values(game.answers[question.id] ?? {});
+      return {
+        question,
+        present: closed === undefined ? players.length : players.filter((p) => p.joinedAt <= closed).length,
+        answered: all.length,
+        correct: all.filter((a) => a.correct).length,
+        averageMs: all.length
+          ? all.reduce((sum, a) => sum + a.ms, 0) / all.length
+          : null,
+      };
+    });
+}
+
+/** Questions most of the room got wrong. An estimate is always lost by most, so it says nothing. */
+export function hardQuestions(game: Game): Question[] {
+  return report(game)
+    .filter(({ question, correct, present }) => isScored(question) && question.type !== "estimate" && correct * 2 < present)
+    .map((r) => r.question);
+}
+
+export function awards(
+  game: Game,
+): { title: string; player: Player; detail: string }[] {
+  const players = Object.values(game.players);
+  const list: { title: string; player: Player; detail: string }[] = [];
+  const streak = players
+    .filter((p) => p.bestStreak >= 2)
+    .sort((a, b) => b.bestStreak - a.bestStreak)[0];
+  if (streak)
+    list.push({
+      title: "On a roll",
+      player: streak,
+      detail: `${streak.bestStreak} right in a row`,
+    });
+  const pace = (p: Player) => p.correctMs / p.correctCount;
+  const quick = players
+    .filter((p) => p.correctCount >= 2)
+    .sort((a, b) => pace(a) - pace(b))[0];
+  if (quick)
+    list.push({
+      title: "Quickest wings",
+      player: quick,
+      detail: `${(pace(quick) / 1000).toFixed(1)} s per right answer`,
+    });
+  const brave = players
+    .map((p) => ({
+      p,
+      points: p.bigHootOn ? (game.answers[p.bigHootOn]?.[p.id]?.points ?? 0) : 0,
+    }))
+    .filter((x) => x.points > 0)
+    .sort((a, b) => b.points - a.points)[0];
+  if (brave)
+    list.push({
+      title: "Loudest hoot",
+      player: brave.p,
+      detail: `${brave.points} acorns from one Big Hoot`,
+    });
+  return list;
+}
+
+export function summary(game: Game): GameSummary {
+  const over = game.phase === "finished";
+  const ranked = ranking(game);
+  return {
+    pin: game.pin,
+    title: game.quiz.title,
+    emoji: game.quiz.emoji,
+    phase: game.phase,
+    createdAt: game.createdAt,
+    players: ranked.length,
+    winners: over && !game.teams ? ranked.filter((r) => r.rank === 1).map((r) => r.player.name) : [],
+    winningTeams: over ? teamRanking(game).filter((t) => t.rank === 1).map((t) => t.team) : [],
+  };
+}
+
+/* ---------- validation ---------- */
+
+export function quizProblems(
+  quiz: Quiz,
+): { questionId: string | null; message: string }[] {
+  const out: { questionId: string | null; message: string }[] = [];
+  if (!quiz.title.trim())
+    out.push({ questionId: null, message: "Give the quiz a title." });
+  if (quiz.questions.every((q) => q.type === "slide"))
+    out.push({ questionId: null, message: "Add at least one question." });
+  quiz.questions.forEach((q, i) => {
+    const add = (message: string) =>
+      out.push({ questionId: q.id, message: `Question ${i + 1}: ${message}` });
+    if (!q.prompt.trim()) add(q.type === "slide" ? "give the slide a title." : "write the question.");
+    if (q.type === "text") {
+      if (!q.accepted.some((a) => a.trim())) add("add an accepted answer.");
+      return;
+    }
+    if (q.type === "estimate") {
+      if (q.target === undefined || !Number.isFinite(q.target)) add("fill in the true value.");
+      return;
+    }
+    if (q.type === "cloud" || q.type === "slide") return;
+    if (q.options.length < 2) add("needs at least two options.");
+    if (q.options.some((o) => !o.text.trim())) add("fill in every option.");
+    if (q.type === "order") {
+      if (q.options.length === 2) add("needs at least three things to put in order.");
+      if (new Set(q.options.map((o) => normalise(o.text) || o.text.trim())).size < q.options.length) add("has two things that are the same.");
+      return;
+    }
+    if (q.type !== "poll" && q.correct.length === 0) add("mark a right answer.");
+  });
+  return out;
+}

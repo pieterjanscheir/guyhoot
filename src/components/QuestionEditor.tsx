@@ -1,0 +1,161 @@
+"use client";
+import { compressImage } from "@/lib/download";
+import { isScored } from "@/lib/engine";
+import { newId } from "@/lib/ids";
+import { changeType, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
+import type { Question, QuestionType } from "@/lib/types";
+import { Token } from "./Token";
+import { ErrorText, useAction } from "./ui";
+
+const TYPES: { value: QuestionType; label: string; hint: string }[] = [
+  { value: "choice", label: "Choice", hint: "Mark one or more right answers." },
+  { value: "boolean", label: "True or false", hint: "Mark the right one." },
+  { value: "text", label: "Typed answer", hint: "Capitals, accents and punctuation are ignored." },
+  { value: "estimate", label: "Estimate", hint: "Everyone guesses a number. The closest third scores, the closest guess scores most." },
+  { value: "poll", label: "Poll", hint: "No right answer, no acorns. Good for warming up." },
+  { value: "order", label: "Put in order", hint: "Write them in the right order, first one first. Players see them mixed." },
+  { value: "cloud", label: "Word cloud", hint: "Everyone types a word or two. The more people type it, the bigger it gets. No acorns." },
+  { value: "slide", label: "Slide", hint: "Asks nothing. For a new round, some explanation or just a picture." },
+];
+
+export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
+  question: Question;
+  onChange: (edit: (q: Question) => Question) => void;
+  /** Told about every picture being shrunk, so hosting can wait for it. Rejects when that fails. */
+  onPicture: (done: Promise<void>) => void;
+  toolbar: React.ReactNode;
+}) {
+  const { run, error, busy } = useAction();
+  const set = (patch: Partial<Question>) => onChange((now) => ({ ...now, ...patch }));
+  const slide = q.type === "slide";
+  const type = TYPES.find((t) => t.value === q.type)!;
+
+  const toggle = (id: string) => {
+    if (q.type === "boolean") return set({ correct: [id] });
+    set({ correct: q.correct.includes(id) ? q.correct.filter((c) => c !== id) : [...q.correct, id] });
+  };
+
+  return (
+    <div className="card space-y-5">
+      {toolbar}
+      <div role="group" aria-label="Question type" className="flex flex-wrap gap-2">
+        {TYPES.map((t) => (
+          <button
+            key={t.value} aria-pressed={t.value === q.type}
+            className={`btn ${t.value === q.type ? "btn-main" : ""}`}
+            onClick={() => onChange((now) => changeType(now, t.value))}
+          >{t.label}</button>
+        ))}
+      </div>
+
+      <label className="block">
+        <span className="mb-1 block font-semibold">{slide ? "Title" : "Question"}</span>
+        <textarea
+          className="field text-xl font-semibold" rows={2} maxLength={240} value={q.prompt}
+          placeholder={slide ? "Round two" : "What do you want to ask?"} onChange={(e) => set({ prompt: e.target.value })}
+        />
+      </label>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {q.image && <img src={q.image} alt="Chosen for this question" className="max-h-40 rounded-xl" />}
+        <label className="btn has-focus-visible:outline-3 has-focus-visible:outline-amber">
+          {busy ? "Shrinking…" : q.image ? "Replace picture" : "Add picture"}
+          <input
+            type="file" accept="image/*" className="sr-only" disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) {
+                const shrinking = compressImage(file).then((image) => set({ image }));
+                onPicture(shrinking);
+                run(() => shrinking);
+              }
+            }}
+          />
+        </label>
+        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined })}>Remove picture</button>}
+        <ErrorText>{error}</ErrorText>
+      </div>
+
+      {q.type === "cloud" || slide ? <p className="text-mist">{type.hint}</p> : <fieldset>
+        <legend className="font-semibold">{q.type === "order" ? "In the right order" : q.type === "text" ? "Accepted answers" : q.type === "estimate" ? "True value" : "Options"}</legend>
+        <p className="mb-3 text-mist">{type.hint}</p>
+        {q.type === "estimate" && (
+          <div className="flex gap-2">
+            <input
+              className="field" type="number" step="any" aria-label="True value" placeholder="366" defaultValue={q.target ?? ""}
+              onChange={(e) => set({ target: e.target.value === "" ? undefined : e.target.valueAsNumber })}
+            />
+            <input className="field" aria-label="Unit" placeholder="Unit, like km (optional)" maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
+          </div>
+        )}
+        <div className="space-y-2">
+          {q.type === "text"
+            ? q.accepted.map((answer, i) => (
+                <div key={i} className="flex gap-2">
+                  <input
+                    className="field" maxLength={80} value={answer} aria-label={`Accepted answer ${i + 1}`}
+                    placeholder={i === 0 ? "The answer shown on screen" : "Another spelling"}
+                    onChange={(e) => set({ accepted: q.accepted.with(i, e.target.value) })}
+                  />
+                  {q.accepted.length > 1 && (
+                    <button className="btn btn-quiet" aria-label={`Remove answer ${i + 1}`} onClick={() => set({ accepted: q.accepted.toSpliced(i, 1) })}>Remove</button>
+                  )}
+                </div>
+              ))
+            : q.options.map((option, i) => {
+                const right = q.correct.includes(option.id);
+                return (
+                  <div key={option.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                    {q.type === "order" ? <span className="w-8 text-right text-xl font-bold text-amber">{i + 1}</span> : <Token index={i} className="size-10" />}
+                    <input
+                      className="field min-w-0 flex-1" maxLength={120} value={option.text} aria-label={`Option ${i + 1}`}
+                      placeholder={`Option ${i + 1}`}
+                      onChange={(e) => set({ options: q.options.with(i, { ...option, text: e.target.value }) })}
+                    />
+                    {(q.type === "choice" || q.type === "boolean") && (
+                      <button
+                        aria-pressed={right} onClick={() => toggle(option.id)}
+                        className={`btn w-24 ${right ? "!bg-good !text-bark" : ""}`}
+                      >{right ? "✓ Right" : "Wrong"}</button>
+                    )}
+                    {q.type !== "boolean" && q.options.length > 2 && (
+                      <button
+                        className="btn btn-quiet px-3" aria-label={`Remove option ${i + 1}`}
+                        onClick={() => set({ options: q.options.toSpliced(i, 1), correct: q.correct.filter((c) => c !== option.id) })}
+                      >✕</button>
+                    )}
+                  </div>
+                );
+              })}
+        </div>
+        {q.type === "text" && q.accepted.length < 10 && (
+          <button className="btn mt-3" onClick={() => set({ accepted: [...q.accepted, ""] })}>Add another spelling</button>
+        )}
+        {(q.type === "choice" || q.type === "poll" || q.type === "order") && q.options.length < MAX_OPTIONS && (
+          <button className="btn mt-3" onClick={() => set({ options: [...q.options, { id: newId(), text: "" }] })}>Add option</button>
+        )}
+      </fieldset>}
+
+      {!slide && <div className="flex flex-wrap items-end gap-5">
+        <label>
+          <span className="mb-1 block font-semibold">Time</span>
+          <select className="field" value={q.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })}>
+            {TIME_CHOICES.map((s) => <option key={s} value={s}>{s} seconds</option>)}
+          </select>
+        </label>
+        {isScored(q) && (
+          <label className="flex min-h-11 items-center gap-2 font-semibold">
+            <input type="checkbox" className="size-5 accent-amber" checked={q.double} onChange={(e) => set({ double: e.target.checked })} />
+            Double acorns
+          </label>
+        )}
+      </div>}
+
+      <label className="block">
+        <span className="mb-1 block font-semibold">{slide ? "Text" : "Did you know?"} <span className="font-normal text-mist">{slide ? "(optional)" : "(shown after the answer)"}</span></span>
+        <input className="field" maxLength={240} value={q.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
+      </label>
+    </div>
+  );
+}

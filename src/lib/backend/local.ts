@@ -1,0 +1,280 @@
+"use client";
+/** Backend for trying things out: localStorage, shared between tabs of one browser. */
+import { useMemo, useSyncExternalStore } from "react";
+import * as engine from "../engine";
+import { newId, newPin } from "../ids";
+import { CHANGED_ELSEWHERE } from "../quiz";
+import { sampleQuizzes } from "../samples";
+import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
+
+const QUIZZES = "guyhoot:quizzes";
+const gameKey = (pin: string) => `guyhoot:game:${pin}`;
+const DAY = 24 * 60 * 60 * 1000;
+
+/* ---------- storage ---------- */
+
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function write(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    throw new Error("This browser's storage is full. Remove a few images or quizzes.");
+  }
+  listeners.forEach((l) => l());
+}
+
+function read<T>(key: string): T | null {
+  const raw = localStorage.getItem(key);
+  return raw === null ? null : (JSON.parse(raw) as T);
+}
+
+function useStored<T>(key: string): T | null | undefined {
+  const raw = useSyncExternalStore<string | null | undefined>(
+    subscribe,
+    () => localStorage.getItem(key),
+    () => undefined,
+  );
+  return useMemo(
+    () => (raw === undefined ? undefined : raw === null ? null : (JSON.parse(raw) as T)),
+    [raw],
+  );
+}
+
+/** One writer at a time across tabs, like a Convex mutation. */
+async function exclusive<T>(key: string, run: () => T): Promise<T> {
+  // Web Locks need a secure context; without them we are single-tab anyway.
+  if (!navigator.locks) return run();
+  // Firefox reports an error thrown inside the lock as unhandled, so carry it out by hand.
+  const done = await navigator.locks.request(key, async () => {
+    try {
+      return { value: run() };
+    } catch (error) {
+      return { error };
+    }
+  });
+  if ("error" in done) throw done.error;
+  return done.value;
+}
+
+const storedGames = () =>
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(gameKey("")))
+    .map((key) => read<Game>(key)!);
+
+function mutateGame(pin: string, change: (game: Game) => Game): Promise<void> {
+  return exclusive(gameKey(pin), () => {
+    const game = read<Game>(gameKey(pin));
+    if (!game) throw new Error("No game with that PIN.");
+    let next = change(game);
+    if (next.phase === "finished" && game.phase !== "finished")
+      next = { ...next, nextPin: engine.preparedNext(game, storedGames(), Date.now()) };
+    if (next !== game) write(gameKey(pin), next);
+  });
+}
+
+/* ---------- quizzes ---------- */
+
+const loadQuizzes = () => read<Quiz[]>(QUIZZES) ?? sampleQuizzes;
+
+export function useQuizzes(): Quiz[] | undefined {
+  const stored = useStored<Quiz[]>(QUIZZES);
+  return useMemo(
+    () =>
+      stored === undefined
+        ? undefined
+        : [...(stored ?? sampleQuizzes)].sort((a, b) => b.updatedAt - a.updatedAt),
+    [stored],
+  );
+}
+
+export function useQuiz(id: string): Quiz | null | undefined {
+  const all = useQuizzes();
+  return all && (all.find((q) => q.id === id) ?? null);
+}
+
+export function saveQuiz(quiz: Quiz, base?: number): Promise<number> {
+  return exclusive(QUIZZES, () => {
+    const all = loadQuizzes();
+    const existing = all.find((q) => q.id === quiz.id);
+    if (existing && base !== undefined && existing.updatedAt > base) throw new Error(CHANGED_ELSEWHERE);
+    const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
+    write(QUIZZES, [...all.filter((q) => q.id !== quiz.id), { ...quiz, updatedAt }]);
+    return updatedAt;
+  });
+}
+
+export async function deleteQuiz(id: string): Promise<void> {
+  // A ready-made quiz can come back under the same id, and must not be shared then.
+  await unshareQuiz(id);
+  return exclusive(QUIZZES, () =>
+    write(QUIZZES, loadQuizzes().filter((q) => q.id !== id)),
+  );
+}
+
+/* ---------- sharing ---------- */
+
+const SHARES = "guyhoot:shares";
+type Shares = Record<string, string>;
+
+export function shareQuiz(id: string): Promise<string> {
+  return exclusive(SHARES, () => {
+    const shares = read<Shares>(SHARES) ?? {};
+    const known = Object.keys(shares).find((share) => shares[share] === id);
+    if (known) return known;
+    const share = newId();
+    write(SHARES, { ...shares, [share]: id });
+    return share;
+  });
+}
+
+export function unshareQuiz(id: string): Promise<void> {
+  return exclusive(SHARES, () =>
+    write(SHARES, Object.fromEntries(Object.entries(read<Shares>(SHARES) ?? {}).filter(([, quiz]) => quiz !== id))),
+  );
+}
+
+export function useSharedIds(): string[] {
+  return Object.values(useStored<Shares>(SHARES) ?? {});
+}
+
+export function useSharedQuiz(share: string): Quiz | null | undefined {
+  const shares = useStored<Shares>(SHARES);
+  const quiz = useQuiz(shares?.[share] ?? "");
+  return shares === undefined ? undefined : quiz;
+}
+
+export async function adoptQuiz(quiz: Quiz): Promise<void> {
+  await saveQuiz(quiz);
+}
+
+/* ---------- hosting ---------- */
+
+export function useHostGame(pin: string): Game | null | undefined {
+  return useStored<Game>(gameKey(pin));
+}
+
+export function useRecentGames(): GameSummary[] | undefined {
+  // A snapshot has to be a stable string, so summarise first and compare later.
+  const raw = useSyncExternalStore<string | undefined>(
+    subscribe,
+    () => {
+      const games = Object.keys(localStorage)
+        .filter((key) => key.startsWith(gameKey("")))
+        .map((key) => read<Game>(key)!)
+        .filter((g) => Object.keys(g.players).length > 0)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, engine.RECENT_GAMES)
+        .map(engine.summary);
+      return JSON.stringify(games);
+    },
+    () => undefined,
+  );
+  return useMemo(() => (raw === undefined ? undefined : JSON.parse(raw)), [raw]);
+}
+
+export async function createGame(quizId: string): Promise<string> {
+  const quiz = loadQuizzes().find((q) => q.id === quizId);
+  if (!quiz) throw new Error("That quiz no longer exists.");
+  const now = Date.now();
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(gameKey(""))) continue;
+    const old = read<Game>(key);
+    if (!old || now - old.createdAt > DAY) localStorage.removeItem(key);
+  }
+  let pin = newPin();
+  while (localStorage.getItem(gameKey(pin))) pin = newPin();
+  write(gameKey(pin), engine.createGame(quiz, pin, now));
+  await bringAlong(pin);
+  return pin;
+}
+
+/** Points everyone who is waiting elsewhere to this game. */
+async function bringAlong(pin: string) {
+  const games = storedGames().filter((g) => g.pin !== pin && Object.keys(g.players).length > 0);
+  for (const game of engine.leftBehind(games, Date.now()))
+    await mutateGame(game.pin, (g) => ({ ...g, nextPin: pin }));
+}
+
+export async function advanceGame(pin: string, from: { phase: string; index: number }) {
+  let started = false;
+  await mutateGame(pin, (g) => {
+    // A double click, or a click that raced the timer, must not skip a phase.
+    if (g.phase !== from.phase || g.index !== from.index) return g;
+    started = g.phase === "lobby";
+    return engine.advance(g, Date.now());
+  });
+  if (started) await bringAlong(pin);
+}
+export const tickGame = (pin: string) =>
+  mutateGame(pin, (g) => engine.tick(g, Date.now()));
+export const endGame = (pin: string) =>
+  mutateGame(pin, (g) => engine.endGame(g, Date.now()));
+export const setLocked = (pin: string, locked: boolean) =>
+  mutateGame(pin, (g) => ({ ...g, locked }));
+export const shuffleGame = (pin: string) =>
+  mutateGame(pin, (g) => engine.shuffle(g, Math.random));
+export const setAuto = (pin: string, auto: boolean) =>
+  mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
+export const extendQuestion = (pin: string, index: number) =>
+  mutateGame(pin, (g) => engine.extend(g, index, Date.now()));
+export const setTeams = (pin: string, teams: number) =>
+  mutateGame(pin, (g) => engine.setTeams(g, teams));
+export const pickTeam = (pin: string, playerId: string, team: number) =>
+  mutateGame(pin, (g) => engine.pickTeam(g, playerId, team));
+export const removePlayer = (pin: string, playerId: string) =>
+  mutateGame(pin, (g) => engine.removePlayer(g, playerId, Date.now()));
+
+/* ---------- playing ---------- */
+
+export function usePlayerGame(
+  pin: string,
+  playerId: string | null,
+): PlayerView | null | undefined {
+  const game = useStored<Game>(gameKey(pin));
+  const target = useStored<Game>(gameKey(game?.nextPin ?? ""));
+  return useMemo(() => {
+    const view = game && (playerId ? engine.playerView(game, playerId) : null);
+    return view?.nextPin && !engine.canJoin(target) ? { ...view, nextPin: undefined } : view;
+  }, [game, target, playerId]);
+}
+
+/** Lets the join form check a PIN before asking for a name. */
+export function useGameExists(pin: string): boolean | undefined {
+  const game = useStored<Game>(gameKey(pin));
+  return game === undefined ? undefined : game !== null;
+}
+
+export async function joinGame(
+  pin: string,
+  input: { name: string; look: Look; bot?: boolean },
+): Promise<string> {
+  const id = newId();
+  await mutateGame(pin, (g) => engine.join(g, { id, ...input }, Date.now()));
+  return id;
+}
+
+export const answerQuestion = (
+  pin: string,
+  playerId: string,
+  input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
+) => mutateGame(pin, (g) => engine.answer(g, playerId, input, Date.now()));
+
+export const serverNow = () => Date.now();
+
+/* ---------- other devices ---------- */
+
+/** Browser storage cannot be shared, so there is no link to give. */
+export const libraryLink = (): string | null => null;
+export const offeredLibrary = (): string | null => null;
+export const previousLibraries = (): string[] => [];
+export function openLibrary(_key: string) {}

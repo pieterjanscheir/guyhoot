@@ -1,0 +1,197 @@
+"use client";
+import { MoonTimer } from "@/components/MoonTimer";
+import { Token, TOKENS } from "@/components/Token";
+import { Owl } from "@/components/Owl";
+import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
+import type { Answer, Game, Question } from "@/lib/types";
+
+const INTRO: Partial<Record<Question["type"], string>> = {
+  text: "Get ready to type",
+  estimate: "The closest guess wins",
+  poll: "Just a poll, vote as you like",
+  order: "Put them in the right order",
+  cloud: "One word from everyone",
+};
+
+export function Round({ game }: { game: Game }) {
+  const q = currentQuestion(game)!;
+  const answers = Object.values(game.answers[q.id] ?? {});
+  const total = Object.keys(game.players).length;
+  const { phase } = game;
+
+  if (q.type === "slide")
+    return (
+      <main className={`grid flex-1 items-center gap-8 py-8 text-center ${q.image ? "lg:grid-cols-2" : ""}`}>
+        {q.image && <img src={q.image} alt="" className="mx-auto max-h-[70vh] rounded-3xl object-contain" />}
+        <div className="animate-rise">
+          <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
+          {q.note && <p className="mx-auto mt-6 max-w-3xl text-2xl break-words sm:text-3xl">{q.note}</p>}
+        </div>
+      </main>
+    );
+
+  if (phase === "ready")
+    return (
+      <main className="grid flex-1 place-items-center py-8 text-center">
+        <div className="animate-rise">
+          {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">Double acorns</p>}
+          <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
+          <p className="mt-6 text-2xl text-mist">{INTRO[q.type] ?? (isMultiple(q) ? "More than one answer is right" : "One answer is right")}</p>
+        </div>
+      </main>
+    );
+
+  return (
+    <main className="flex flex-1 flex-col gap-6 py-6">
+      <div className="flex items-center gap-6">
+        <h1 className="flex-1 text-3xl font-extrabold break-words sm:text-5xl">{q.prompt}</h1>
+        {phase === "question" && game.phaseEndsAt !== null && (
+          <div className="shrink-0 text-center">
+            <MoonTimer startedAt={game.phaseStartedAt} endsAt={game.phaseEndsAt} className="mx-auto size-24 sm:size-32" />
+            <p className="mt-2 font-semibold">{answers.length} of {total} in</p>
+          </div>
+        )}
+      </div>
+      <div className={`grid flex-1 items-center gap-6 ${q.image ? "lg:grid-cols-2" : ""}`}>
+        {q.image && <img src={q.image} alt="" className="mx-auto max-h-[52vh] rounded-3xl object-contain" />}
+        {q.type === "estimate"
+          ? <Estimates q={q} game={game} reveal={phase === "reveal"} />
+          : q.type === "cloud"
+          ? <Cloud answers={answers} reveal={phase === "reveal"} />
+          : q.type === "order"
+          ? <Order q={q} pin={game.pin} answers={answers} reveal={phase === "reveal"} />
+          : q.type === "text"
+          ? <TypedAnswers q={q} answers={answers} reveal={phase === "reveal"} />
+          : <Options q={q} answers={answers} reveal={phase === "reveal"} />}
+      </div>
+      {phase === "reveal" && q.note && <p className="animate-rise rounded-2xl bg-pine px-6 py-4 text-xl"><strong className="text-amber">Did you know?</strong> {q.note}</p>}
+    </main>
+  );
+}
+
+function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
+  // Five or six options still have to fit on a 720p projector without scrolling.
+  const tight = q.options.length > 4;
+  return (
+    <ul className={tight ? "space-y-2" : "space-y-3"}>
+      {q.options.map((option, i) => {
+        const votes = answers.filter((a) => a.choices.includes(option.id)).length;
+        const right = q.correct.includes(option.id);
+        const faded = reveal && q.type !== "poll" && !right;
+        return (
+          <li key={option.id} className="relative animate-rise overflow-hidden rounded-2xl bg-paper text-bark" style={{ animationDelay: `${i * 70}ms` }}>
+            {reveal && (
+              <span className="absolute inset-y-0 left-0 opacity-45 transition-[width] duration-700" style={{ width: `${answers.length ? (votes / answers.length) * 100 : 0}%`, background: TOKENS[i]!.color }} />
+            )}
+            <div className={`relative flex items-center gap-4 px-4 font-bold ${tight ? "min-h-14 py-1 text-xl sm:text-2xl" : "min-h-18 py-2 text-2xl sm:text-3xl"} ${faded ? "opacity-60" : ""}`}>
+              <Token index={i} className={tight ? "size-10" : "size-13"} />
+              <span className="min-w-0 flex-1 break-words">{option.text}</span>
+              {reveal && right && <span className="rounded-full bg-[#2f6b45] px-4 py-1 text-lg text-white">✓ Right</span>}
+              {reveal && <span className="tabular-nums" aria-label={`${votes} votes`}>{votes}</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Mixed while everyone thinks; then the right order, each with its place. */
+function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers: Answer[]; reveal: boolean }) {
+  const shown = shownOptions(q, pin);
+  const tight = q.options.length > 4;
+  return (
+    <div>
+      <ol className={tight ? "space-y-2" : "space-y-3"}>
+        {(reveal ? q.options : shown).map((option, i) => (
+          <li key={option.id} className={`flex animate-rise items-center gap-4 rounded-2xl bg-paper px-4 font-bold text-bark ${tight ? "min-h-14 py-1 text-xl sm:text-2xl" : "min-h-18 py-2 text-2xl sm:text-3xl"}`} style={{ animationDelay: `${i * 70}ms` }}>
+            {reveal && <span className="w-8 text-right tabular-nums">{i + 1}</span>}
+            <Token index={shown.indexOf(option)} className={tight ? "size-10" : "size-13"} />
+            <span className="min-w-0 flex-1 break-words">{option.text}</span>
+          </li>
+        ))}
+      </ol>
+      {reveal && <p className="mt-4 text-center text-2xl">{answers.filter((a) => a.correct).length} got it</p>}
+    </div>
+  );
+}
+
+/** Bigger means more people typed it. Nothing shows before the end, so nobody copies. */
+function Cloud({ answers, reveal }: { answers: Answer[]; reveal: boolean }) {
+  if (!reveal) return <p className="text-center text-3xl text-mist">Type a word on your phone</p>;
+  const words = grouped(answers).slice(0, 40);
+  if (words.length === 0) return <p className="text-center text-3xl text-mist">Nobody found a word</p>;
+  const most = words[0]!.count;
+  return (
+    <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label="Everyone's words">
+      {words.map((w, i) => (
+        <li key={w.text} className="max-w-full animate-pop font-extrabold break-words" style={{ fontSize: `${1.4 + 2.6 * (w.count / most)}rem`, color: TOKENS[i % TOKENS.length]!.color, animationDelay: `${i * 40}ms` }}>
+          {w.text}{w.count > 1 && <span className="sr-only">, {w.count} times</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Same answer, other spelling: one group, spelled like the first who sent it. Most given first. */
+function grouped(answers: Answer[]): { text: string; count: number }[] {
+  const groups = new Map<string, { text: string; count: number }>();
+  for (const { text } of answers.toSorted((a, b) => a.ms - b.ms)) {
+    const key = normalise(text) || text;
+    const known = groups.get(key);
+    if (known) known.count++;
+    else groups.set(key, { text, count: 1 });
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+function TypedAnswers({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
+  if (!reveal) return <p className="text-center text-3xl text-mist">Type your answer on your phone</p>;
+  const others = grouped(answers.filter((a) => !a.correct)).slice(0, 8);
+  return (
+    <div className="text-center">
+      <p className="inline-block animate-pop rounded-3xl bg-good px-10 py-5 text-4xl font-extrabold text-bark sm:text-5xl">{q.accepted[0]}</p>
+      <p className="mt-4 text-2xl">{answers.filter((a) => a.correct).length} got it</p>
+      {others.length > 0 && (
+        <ul className="mt-6 flex flex-wrap justify-center gap-2 text-xl" aria-label="Other answers">
+          {others.map((o) => <li key={o.text} className="max-w-full rounded-full bg-moss px-4 py-1.5 break-words">{o.text}{o.count > 1 && ` ×${o.count}`}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Every owl lands on a number line; the lantern marks the true value. */
+function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boolean }) {
+  if (!reveal) return <p className="text-center text-3xl text-mist">Type your best guess{q.unit ? ` in ${q.unit}` : ""}</p>;
+  const target = q.target ?? 0;
+  const guesses = Object.entries(game.answers[q.id] ?? {})
+    .map(([id, a]) => ({ player: game.players[id], answer: a, value: Number(a.text), off: Math.abs(Number(a.text) - target) }))
+    .filter((g) => g.player)
+    .sort((a, b) => a.off - b.off);
+  // One wild guess must not squash everyone else: scale to the middle of the pack.
+  const typical = guesses[Math.floor(guesses.length * 0.75)]?.off ?? 0;
+  const reach = Math.max(typical * 1.25, Math.abs(target) * 0.02, 1);
+  const place = (value: number) => 50 + Math.max(-46, Math.min(46, ((value - target) / reach) * 46));
+  const shown = guesses.slice(0, 8);
+  return (
+    <div>
+      <p className="mx-auto w-fit animate-pop rounded-3xl bg-good px-10 py-4 text-4xl font-extrabold text-bark sm:text-5xl">{amount(target, q.unit)}</p>
+      <div className="relative mt-3 h-56" aria-hidden>
+        <span className="absolute left-1/2 h-44 w-1 -translate-x-1/2 bg-good" />
+        <span className="absolute inset-x-0 top-44 h-3 rounded-full bg-[#6b4a30]" />
+        {shown.toReversed().map(({ player, answer, value }, i) => (
+          <div key={player!.id} className="absolute w-24 -translate-x-1/2 text-center" style={{ left: `${place(value)}%`, top: 176 - 68 - ((shown.length - 1 - i) % 2) * 52 }}>
+            <Owl look={player!.look} className={`mx-auto size-16 animate-pop ${answer.correct ? "" : "opacity-55"}`} />
+          </div>
+        ))}
+      </div>
+      <ol className="flex flex-wrap justify-center gap-2 text-xl">
+        {shown.map(({ player, answer, value }) => (
+          <li key={player!.id} className={`rounded-full px-4 py-1.5 ${answer.correct ? "bg-good font-bold text-bark" : "bg-moss"}`}>{player!.name}: {amount(value)}</li>
+        ))}
+      </ol>
+      {guesses.length > shown.length && <p className="mt-2 text-center text-mist">and {guesses.length - shown.length} more</p>}
+    </div>
+  );
+}

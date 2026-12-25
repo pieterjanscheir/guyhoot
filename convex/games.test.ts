@@ -1,0 +1,344 @@
+/// <reference types="vite/client" />
+// @vitest-environment edge-runtime
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import { hardQuestions } from "../src/lib/engine";
+import { readyMadeQuizzes } from "../src/lib/samples";
+import schema from "./schema";
+
+const modules = import.meta.glob(["./**/*.ts", "./**/*.js", "!./**/*.test.ts", "!./**/*.d.ts"]);
+const owner = "o".repeat(48);
+const look = { body: 0, eyes: 0, hat: 0 };
+const ann = "a".repeat(24);
+const bo = "b".repeat(24);
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+async function setup() {
+  const t = convexTest(schema, modules);
+  await t.mutation(api.quizzes.seed, { owner });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "sample-belgium" });
+  await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look });
+  await t.mutation(api.games.join, { pin, id: bo, name: "Bo", look });
+  const game = async () => (await t.query(api.games.host, { owner, pin }))!;
+  const next = async () => {
+    const { phase, index } = await game();
+    await t.mutation(api.games.advance, { owner, pin, from: { phase, index } });
+  };
+  const wait = async (ms: number) => {
+    // convex-test pins its clock up to a few ms ahead of the fake one.
+    await vi.advanceTimersByTimeAsync(ms + 10);
+    await t.finishInProgressScheduledFunctions();
+  };
+  const say = (playerId: string, choice: string, bigHoot = false) =>
+    t.mutation(api.games.answer, { pin, playerId, questionId: "b1", choices: [choice], text: "", bigHoot });
+  return { t, pin, game, next, wait, say };
+}
+
+it("seeds an owner once and keeps owners apart", async () => {
+  const { t } = await setup();
+  await t.mutation(api.quizzes.seed, { owner });
+  expect(await t.query(api.quizzes.list, { owner })).toHaveLength(3);
+  expect(await t.query(api.quizzes.list, { owner: "x".repeat(48) })).toBeNull();
+  await t.mutation(api.quizzes.remove, { owner, id: "sample-web" });
+  expect(await t.query(api.quizzes.list, { owner })).toHaveLength(2);
+});
+
+it("runs a question on server time and closes when everyone answered", async () => {
+  const { t, pin, game, next, wait, say } = await setup();
+  await next();
+  expect((await game()).phase).toBe("ready");
+  await wait(4000);
+  expect((await game()).phase).toBe("question");
+  await say(ann, "c", true);
+  await wait(0);
+  const view = (await t.query(api.games.play, { pin, playerId: ann }))!;
+  expect(view).toMatchObject({ phase: "question", result: null, me: { score: 0, bigHootAvailable: false } });
+  await say(bo, "a");
+  await wait(0);
+  const done = await game();
+  expect(done.phase).toBe("reveal");
+  expect(done.players[ann]!.score).toBe(300);
+  expect(done.answers.b1![bo]).toMatchObject({ correct: false, points: 0 });
+});
+
+it("closes on the timer when someone stays silent", async () => {
+  const { game, next, wait, say } = await setup();
+  await next();
+  await wait(4000);
+  await say(ann, "c");
+  await wait(20_400);
+  expect((await game()).phase).toBe("reveal");
+});
+
+it("guards the host's controls and explains refusals", async () => {
+  const { t, pin } = await setup();
+  const stranger = "x".repeat(48);
+  expect(await t.query(api.games.host, { owner: stranger, pin })).toBeNull();
+  await expect(t.mutation(api.games.end, { owner: stranger, pin })).rejects.toThrow(/Only the host/);
+  await expect(t.mutation(api.games.join, { pin, id: "c".repeat(24), name: "ANN", look })).rejects.toThrow(/already/);
+});
+
+it("refuses ids that would break the host screen and accepts a repeated join", async () => {
+  const { t, pin, game } = await setup();
+  await expect(t.mutation(api.games.join, { pin, id: "$" + "a".repeat(23), name: "Eve", look })).rejects.toThrow(/again/);
+  await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look });
+  expect(Object.keys((await game()).players)).toHaveLength(2);
+});
+
+it("never sends other players' secrets to a phone", async () => {
+  const { t, pin } = await setup();
+  await t.mutation(api.games.end, { owner, pin });
+  expect(JSON.stringify(await t.query(api.games.play, { pin, playerId: ann }))).not.toContain(bo);
+});
+
+it("forgets games after a week", async () => {
+  const { t, pin } = await setup();
+  vi.advanceTimersByTime(8 * 24 * 3600 * 1000);
+  await t.mutation(internal.games.cleanUp, {});
+  expect(await t.query(api.games.exists, { pin })).toBe(false);
+});
+
+it("handles sixty players answering at the same moment, through to the end", async () => {
+  const t = convexTest(schema, modules);
+  await t.mutation(api.quizzes.seed, { owner });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "sample-winter" });
+  const ids = Array.from({ length: 60 }, (_, i) => String(i).padStart(24, "0"));
+  await Promise.all(ids.map((id, i) => t.mutation(api.games.join, { pin, id, name: `Owl ${i}`, look })));
+  const game = async () => (await t.query(api.games.host, { owner, pin }))!;
+  const next = async () => {
+    const { phase, index } = await game();
+    // Two clicks at once must move one step, not two.
+    const click = { owner, pin, from: { phase, index } };
+    await Promise.all([t.mutation(api.games.advance, click), t.mutation(api.games.advance, click)]);
+  };
+  const total = (await game()).quiz.questions.length;
+  for (let n = 0; n < total; n++) {
+    await next();
+    await vi.advanceTimersByTimeAsync(4010);
+    await t.finishInProgressScheduledFunctions();
+    const { phase, index, quiz } = await game();
+    expect([phase, index]).toEqual(["question", n]);
+    const q = quiz.questions[n]!;
+    await Promise.all(
+      ids.map((playerId, i) =>
+        t.mutation(api.games.answer, {
+          pin,
+          playerId,
+          questionId: q.id,
+          choices: q.correct.length ? q.correct : q.options.slice(0, 1).map((o) => o.id),
+          text: q.type === "estimate" ? String(q.target! + i) : (q.accepted[0] ?? ""),
+          bigHoot: false,
+        }),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    await t.finishInProgressScheduledFunctions();
+    expect((await game()).phase).toBe("reveal");
+    await next();
+  }
+  const done = await game();
+  expect(done.phase).toBe("finished");
+  expect(Object.values(done.answers).every((a) => Object.keys(a).length === 60)).toBe(true);
+  expect(done.players[ids[0]!]!.correctCount).toBe(total - 1);
+});
+
+it("stores teams, and forgets them when switched off", async () => {
+  const { t, pin, game } = await setup();
+  const teams = async () => Object.values((await game()).players).map((p) => p.team);
+  await t.mutation(api.games.setTeams, { owner, pin, teams: 2 });
+  expect(await teams()).toEqual([0, 1]);
+  await t.mutation(api.games.pickTeam, { pin, playerId: bo, team: 0 });
+  expect(await teams()).toEqual([0, 0]);
+  expect(await t.query(api.games.play, { pin, playerId: bo })).toMatchObject({ teamCount: 2, me: { team: 0 } });
+  await t.mutation(api.games.setTeams, { owner, pin, teams: 0 });
+  expect(await teams()).toEqual([undefined, undefined]);
+  expect((await game()).teams).toBeUndefined();
+  await expect(t.mutation(api.games.setTeams, { owner: "x".repeat(48), pin, teams: 2 })).rejects.toThrow(/Only the host/);
+});
+
+it("refuses to overwrite a quiz that changed on another device", async () => {
+  const { t } = await setup();
+  const id = "sample-web";
+  const quiz = (await t.query(api.quizzes.get, { owner, id }))!;
+  const updatedAt = await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Phone" }, base: quiz.updatedAt });
+  await expect(t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop" }, base: quiz.updatedAt })).rejects.toThrow(/another device/);
+  await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "Laptop, later" }, base: updatedAt });
+  expect((await t.query(api.quizzes.get, { owner, id }))!.title).toBe("Laptop, later");
+  // Tabs opened before versions existed keep saving.
+  await t.mutation(api.quizzes.save, { owner, quiz });
+});
+
+it("runs on autopilot without a host touching anything", async () => {
+  const { t, pin, game, next, wait } = await setup();
+  await t.mutation(api.games.setAuto, { owner, pin, auto: true });
+  await next();
+  const total = (await game()).quiz.questions.length;
+  for (let i = 0; i < total * 60 && (await game()).phase !== "finished"; i++) await wait(1000);
+  expect(await game()).toMatchObject({ phase: "finished", index: total - 1, phaseEndsAt: null });
+});
+
+it("lists the host's own games, without the ones nobody joined", async () => {
+  const { t, pin } = await setup();
+  await t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  expect(await t.query(api.games.recent, { owner })).toMatchObject([{ pin, players: 2, phase: "lobby", winners: [] }]);
+  await t.mutation(api.games.end, { owner, pin });
+  const [game] = await t.query(api.games.recent, { owner });
+  expect(game).toMatchObject({ phase: "finished", winners: ["Ann", "Bo"] });
+  expect(JSON.stringify(game)).not.toContain(ann);
+  expect(await t.query(api.games.recent, { owner: "x".repeat(48) })).toEqual([]);
+});
+
+it("shuffles this game only, before it starts, for its host", async () => {
+  const { t, pin, game, next } = await setup();
+  const before = (await t.query(api.quizzes.get, { owner, id: "sample-belgium" }))!;
+  await t.mutation(api.games.shuffle, { owner, pin });
+  const after = await game();
+  expect(after.shuffled).toBe(true);
+  expect(Object.keys(after.players)).toHaveLength(2);
+  expect(after.quiz.questions.map((q) => q.id).sort()).toEqual(before.questions.map((q) => q.id).sort());
+  expect(await t.query(api.quizzes.get, { owner, id: "sample-belgium" })).toEqual(before);
+  await expect(t.mutation(api.games.shuffle, { owner: "x".repeat(48), pin })).rejects.toThrow(/Only the host/);
+  await next();
+  await expect(t.mutation(api.games.shuffle, { owner, pin })).rejects.toThrow(/fixed/);
+});
+
+it("takes the room along to the next game", async () => {
+  const { t, pin, next } = await setup();
+  const view = () => t.query(api.games.play, { pin, playerId: ann });
+  const create = () => t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  const join = (to: string, id: string) => t.mutation(api.games.join, { pin: to, id, name: id.slice(0, 5), look });
+  const nextOf = async (from: string, id: string) => (await t.query(api.games.play, { pin: from, playerId: id }))!.nextPin;
+  const cy = "c".repeat(24);
+  // Rounds prepared before anyone joined do not pull people away.
+  const prepared = await create();
+  await create();
+  expect((await t.query(api.games.host, { owner, pin: prepared }))!.nextPin).toBeUndefined();
+  // Another lobby instead of this one, and then back to this one after all.
+  const other = await create();
+  expect((await view())!.nextPin).toBe(other);
+  await join(other, cy);
+  await next();
+  expect((await view())!.nextPin).toBeUndefined();
+  expect(await nextOf(other, cy)).toBe(pin);
+  // A game that is over is never offered.
+  await t.mutation(api.games.end, { owner, pin });
+  expect(await nextOf(other, cy)).toBeUndefined();
+  const last = await create();
+  expect((await view())!.nextPin).toBe(last);
+  expect(await nextOf(other, cy)).toBe(last);
+  // Still the same evening, but not the next day.
+  vi.advanceTimersByTime(2 * 60 * 60 * 1000);
+  const later = await create();
+  expect((await view())!.nextPin).toBe(later);
+  vi.advanceTimersByTime(7 * 60 * 60 * 1000);
+  await create();
+  expect((await view())!.nextPin).toBe(later);
+});
+
+it("reports a question nobody answered", async () => {
+  const { t, pin, game, next, wait } = await setup();
+  await next();
+  await wait(4000);
+  for (let i = 0; i < 3; i++) await next();
+  expect(await game()).toMatchObject({ phase: "ready", index: 1 });
+  await t.mutation(api.games.end, { owner, pin });
+  expect(hardQuestions(await game()).map((q) => q.id)).toEqual(["b1"]);
+});
+
+it("reports a last question nobody answered, but not one that never opened", async () => {
+  const { t, pin, game, next, wait } = await setup();
+  await next();
+  await wait(4000);
+  expect((await game()).phase).toBe("question");
+  await t.mutation(api.games.end, { owner, pin });
+  expect(hardQuestions(await game()).map((q) => q.id)).toEqual(["b1"]);
+});
+
+it("leads from one prepared round to the next", async () => {
+  const { t, pin, next } = await setup();
+  const create = async () => {
+    vi.advanceTimersByTime(1000);
+    return t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  };
+  const second = await create();
+  const third = await create();
+  await next();
+  await t.mutation(api.games.end, { owner, pin });
+  const nextOf = async (from: string) => (await t.query(api.games.play, { pin: from, playerId: ann }))!.nextPin;
+  expect(await nextOf(pin)).toBe(second);
+  await t.mutation(api.games.join, { pin: second, id: ann, name: "Ann", look });
+  await t.mutation(api.games.advance, { owner, pin: second, from: { phase: "lobby", index: -1 } });
+  await t.mutation(api.games.end, { owner, pin: second });
+  expect(await nextOf(second)).toBe(third);
+  // A game that already runs goes before a lobby that waits.
+  await t.mutation(api.games.join, { pin: third, id: ann, name: "Ann", look });
+  await create();
+  const running = await create();
+  await t.mutation(api.games.join, { pin: running, id: bo, name: "Bo", look });
+  await t.mutation(api.games.advance, { owner, pin: third, from: { phase: "lobby", index: -1 } });
+  await t.mutation(api.games.advance, { owner, pin: running, from: { phase: "lobby", index: -1 } });
+  await t.mutation(api.games.end, { owner, pin: third });
+  expect(await nextOf(third)).toBe(running);
+});
+
+it("still finds the room after a long list of empty lobbies", async () => {
+  const { t, pin, next } = await setup();
+  await next();
+  const create = () => t.mutation(api.games.create, { owner, quizId: "sample-belgium" });
+  let last = "";
+  for (let i = 0; i < 12; i++) {
+    vi.advanceTimersByTime(1000);
+    last = await create();
+  }
+  expect((await t.query(api.games.recent, { owner })).map((g) => g.pin)).toEqual([pin]);
+  await t.mutation(api.games.end, { owner, pin });
+  vi.advanceTimersByTime(1000);
+  last = await create();
+  expect((await t.query(api.games.play, { pin, playerId: ann }))!.nextPin).toBe(last);
+});
+
+it("extra time holds back the clock that was already running", async () => {
+  const { t, pin, game, next, wait } = await setup();
+  await next();
+  await wait(4000);
+  const { phaseEndsAt } = await game();
+  await t.mutation(api.games.extend, { owner, pin, index: 0 });
+  expect((await game()).phaseEndsAt).toBe(phaseEndsAt! + 10_000);
+  await wait(phaseEndsAt! - Date.now() + 1000);
+  expect((await game()).phase).toBe("question");
+  await wait(10_000);
+  expect((await game()).phase).toBe("reveal");
+  const closed = await game();
+  await t.mutation(api.games.extend, { owner, pin, index: 0 });
+  expect(await game()).toEqual(closed);
+});
+
+it("stores and plays an order question and a word cloud", async () => {
+  const { t } = await setup();
+  const quiz = readyMadeQuizzes.find((q) => q.id === "ready-christmas")!;
+  const only = { ...quiz, questions: quiz.questions.filter((q) => q.type === "order" || q.type === "cloud") };
+  await t.mutation(api.quizzes.save, { owner, quiz: only });
+  const pin = await t.mutation(api.games.create, { owner, quizId: only.id });
+  await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look });
+  const next = async () => {
+    const { phase, index } = (await t.query(api.games.host, { owner, pin }))!;
+    await t.mutation(api.games.advance, { owner, pin, from: { phase, index } });
+    await vi.advanceTimersByTimeAsync(10);
+    await t.finishInProgressScheduledFunctions();
+  };
+  await next(); await next();
+  const [order, cloud] = only.questions;
+  await t.mutation(api.games.answer, { pin, playerId: ann, questionId: order!.id, choices: order!.options.map((o) => o.id), text: "", bigHoot: false });
+  await vi.advanceTimersByTimeAsync(10);
+  await t.finishInProgressScheduledFunctions();
+  expect((await t.query(api.games.play, { pin, playerId: ann }))!.result!.correct).toBe(true);
+  await next(); await next(); await next();
+  await t.mutation(api.games.answer, { pin, playerId: ann, questionId: cloud!.id, choices: [], text: "Cosy", bigHoot: false });
+  await vi.advanceTimersByTimeAsync(10);
+  await t.finishInProgressScheduledFunctions();
+  const done = (await t.query(api.games.host, { owner, pin }))!;
+  expect(Object.values(done.answers[cloud!.id]!)[0]!.text).toBe("Cosy");
+});

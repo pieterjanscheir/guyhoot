@@ -1,0 +1,302 @@
+"use client";
+/** Backend on Convex. Same exports as ./local. */
+import { useQuery } from "convex/react";
+import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
+import { ConvexError } from "convex/values";
+import { useEffect, useState } from "react";
+import { api } from "../../../convex/_generated/api";
+import { newId } from "../ids";
+import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
+import { client } from "./client";
+
+/** Anything that is not a rule telling the user no. */
+class ServerTrouble extends Error {}
+
+async function mutate<M extends FunctionReference<"mutation">>(
+  fn: M,
+  args: FunctionArgs<M>,
+): Promise<FunctionReturnType<M>> {
+  try {
+    return await client!.mutation(fn, args);
+  } catch (e) {
+    if (e instanceof ConvexError) throw new Error(String(e.data), { cause: e });
+    console.error(e);
+    throw new ServerTrouble("The server did not respond as expected. Try again.", { cause: e });
+  }
+}
+
+/* ---------- owner ---------- */
+
+/** There are no accounts: a secret kept in this browser owns its quizzes and games. */
+const OWNER = "guyhoot:owner";
+
+let current: string | null = null;
+
+/** Read once per tab: another tab switching library must not redirect what this one saves. */
+function ownerKey(): string {
+  current ??= localStorage.getItem(OWNER);
+  if (!current) {
+    // Store it first: a key that only lives in memory loses the library at the next reload.
+    const fresh = newId() + newId();
+    localStorage.setItem(OWNER, fresh);
+    current = fresh;
+  }
+  return current;
+}
+
+/** A private link that opens this library elsewhere. The key sits after the #, so it never reaches a server log. */
+export const libraryLink = (): string | null => `${location.origin}/library#key=${ownerKey()}`;
+
+const PREVIOUS = "guyhoot:previous-owners";
+
+/**
+ * The key in the address bar, if it belongs to another library than the one in
+ * this browser. Removes it from the bar: the screen may be on a projector.
+ */
+export function offeredLibrary(): string | null {
+  const key = /^#key=([0-9a-f]{48})$/.exec(location.hash)?.[1];
+  if (!key) return null;
+  // Next keeps its own state there; without it the Back button breaks.
+  history.replaceState(history.state, "", location.pathname);
+  return key !== ownerKey() ? key : null;
+}
+
+/** Every other library this browser has had, latest first. There are no accounts, so losing a key loses its quizzes. */
+export function previousLibraries(): string[] {
+  const single = localStorage.getItem("guyhoot:previous-owner"); // How the first version stored it.
+  const stored: string[] = JSON.parse(localStorage.getItem(PREVIOUS) ?? "[]");
+  return [...new Set([...stored, ...(single ? [single] : [])])].filter((key) => key !== ownerKey());
+}
+
+export function openLibrary(key: string) {
+  // Another tab may have switched since this one opened; its library must not get lost either.
+  const known = [ownerKey(), localStorage.getItem(OWNER), ...previousLibraries()];
+  localStorage.setItem(PREVIOUS, JSON.stringify([...new Set(known)].filter((k) => k && k !== key)));
+  localStorage.setItem(OWNER, key);
+  location.replace("/library");
+}
+
+function useOwner(): string | null {
+  const [owner, setOwner] = useState<string | null>(null);
+  useEffect(() => setOwner(ownerKey()), []);
+  return owner;
+}
+
+/* ---------- clock ---------- */
+
+let offset = 0;
+let syncing = false;
+
+/** Keeps the sample with the fastest round trip: it leaves the least room for error. */
+async function syncClock() {
+  if (syncing || !client) return;
+  syncing = true;
+  try {
+    await client.mutation(api.games.clock, {}); // Opens the connection, so it is not measured.
+    let best = 2000;
+    for (let i = 0; i < 3; i++) {
+      const sent = Date.now();
+      const server = await client.mutation(api.games.clock, {});
+      const trip = Date.now() - sent;
+      if (trip < best) {
+        best = trip;
+        offset = server - (sent + trip / 2);
+      }
+    }
+  } catch {
+    /* Keep the device's own clock. */
+  } finally {
+    syncing = false;
+  }
+}
+
+function useSyncedClock() {
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState === "visible") void syncClock();
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+}
+
+export const serverNow = () => Date.now() + offset;
+
+/* ---------- quizzes ---------- */
+
+export function useQuizzes(): Quiz[] | undefined {
+  const owner = useOwner();
+  const quizzes = useQuery(api.quizzes.list, owner ? { owner } : "skip");
+  // null: this browser is new here, so give it the sample quizzes.
+  useEffect(() => {
+    if (!owner || quizzes !== null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const seed = () =>
+      void mutate(api.quizzes.seed, { owner }).catch(() => {
+        if (!stopped) timer = setTimeout(seed, 5000);
+      });
+    seed();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [owner, quizzes]);
+  return quizzes ?? undefined;
+}
+
+export function useQuiz(id: string): Quiz | null | undefined {
+  const owner = useOwner();
+  return useQuery(api.quizzes.get, owner ? { owner, id } : "skip");
+}
+
+/** Pictures already uploaded in this tab, so autosave sends each one once. */
+const uploads = new Map<string, Promise<string>>();
+
+function upload(dataUrl: string): Promise<string> {
+  let pending = uploads.get(dataUrl);
+  if (!pending) {
+    pending = (async () => {
+      const owner = ownerKey();
+      const target = await mutate(api.quizzes.uploadUrl, { owner });
+      const blob = await (await fetch(dataUrl)).blob();
+      const response = await fetch(target, {
+        method: "POST",
+        headers: { "Content-Type": blob.type },
+        body: blob,
+      });
+      if (!response.ok) throw new Error("The picture could not be uploaded.");
+      const { storageId } = await response.json();
+      return mutate(api.quizzes.imageUrl, { owner, storageId });
+    })();
+    uploads.set(dataUrl, pending);
+    pending.catch(() => uploads.delete(dataUrl));
+  }
+  return pending;
+}
+
+/**
+ * `base` is the version the edit started from; a newer one on the server refuses the save.
+ * Resolves to the new version.
+ */
+export async function saveQuiz(quiz: Quiz, base?: number): Promise<number> {
+  const questions = await Promise.all(
+    quiz.questions.map(async (q) =>
+      q.image?.startsWith("data:") ? { ...q, image: await upload(q.image) } : q,
+    ),
+  );
+  return mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions }, base });
+}
+
+export async function deleteQuiz(id: string): Promise<void> {
+  await mutate(api.quizzes.remove, { owner: ownerKey(), id });
+}
+
+/* ---------- sharing ---------- */
+
+/** The code in a link that lets anyone copy this quiz. */
+export const shareQuiz = (id: string): Promise<string> =>
+  mutate(api.quizzes.share, { owner: ownerKey(), id, proposal: newId() });
+
+export async function unshareQuiz(id: string): Promise<void> {
+  await mutate(api.quizzes.unshare, { owner: ownerKey(), id });
+}
+
+/** Which of my quizzes have a link. */
+export function useSharedIds(): string[] {
+  const owner = useOwner();
+  return useQuery(api.quizzes.sharedIds, owner ? { owner } : "skip") ?? [];
+}
+
+export const useSharedQuiz = (share: string): Quiz | null | undefined => useQuery(api.quizzes.shared, { share });
+
+/** Adds a quiz for someone who may never have opened their library. */
+export async function adoptQuiz(quiz: Quiz): Promise<void> {
+  await mutate(api.quizzes.seed, { owner: ownerKey() });
+  await saveQuiz(quiz);
+}
+
+/* ---------- hosting ---------- */
+
+export function useHostGame(pin: string): Game | null | undefined {
+  useSyncedClock();
+  const owner = useOwner();
+  return useQuery(api.games.host, owner ? { owner, pin } : "skip");
+}
+
+export function useRecentGames(): GameSummary[] | undefined {
+  const owner = useOwner();
+  return useQuery(api.games.recent, owner ? { owner } : "skip");
+}
+
+export const createGame = (quizId: string): Promise<string> =>
+  mutate(api.games.create, { owner: ownerKey(), quizId });
+
+export async function advanceGame(pin: string, from: { phase: string; index: number }): Promise<void> {
+  await mutate(api.games.advance, { owner: ownerKey(), pin, from });
+}
+/** The server schedules its own ticks. */
+export async function tickGame(_pin: string): Promise<void> {}
+export async function endGame(pin: string): Promise<void> {
+  await mutate(api.games.end, { owner: ownerKey(), pin });
+}
+export async function setLocked(pin: string, locked: boolean): Promise<void> {
+  await mutate(api.games.setLocked, { owner: ownerKey(), pin, locked });
+}
+export async function shuffleGame(pin: string): Promise<void> {
+  await mutate(api.games.shuffle, { owner: ownerKey(), pin });
+}
+export async function setAuto(pin: string, auto: boolean): Promise<void> {
+  await mutate(api.games.setAuto, { owner: ownerKey(), pin, auto });
+}
+export async function extendQuestion(pin: string, index: number): Promise<void> {
+  await mutate(api.games.extend, { owner: ownerKey(), pin, index });
+}
+export async function setTeams(pin: string, teams: number): Promise<void> {
+  await mutate(api.games.setTeams, { owner: ownerKey(), pin, teams });
+}
+export async function pickTeam(pin: string, playerId: string, team: number): Promise<void> {
+  await mutate(api.games.pickTeam, { pin, playerId, team });
+}
+export async function removePlayer(pin: string, playerId: string): Promise<void> {
+  await mutate(api.games.leave, { pin, playerId });
+}
+
+/* ---------- playing ---------- */
+
+export function usePlayerGame(pin: string, playerId: string | null): PlayerView | null | undefined {
+  useSyncedClock();
+  const view = useQuery(api.games.play, playerId ? { pin, playerId } : "skip");
+  return playerId ? view : null;
+}
+
+export function useGameExists(pin: string): boolean | undefined {
+  return useQuery(api.games.exists, { pin });
+}
+
+export async function joinGame(
+  pin: string,
+  input: { name: string; look: Look; bot?: boolean },
+): Promise<string> {
+  const id = newId();
+  // A roomful joining in the same second can collide, above all when the next game
+  // appears on every phone at once. The id makes a retry safe.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await mutate(api.games.join, { pin, id, ...input });
+      return id;
+    } catch (e) {
+      if (!(e instanceof ServerTrouble) || attempt === 8) throw e;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(attempt, 4) * 600 * Math.random()));
+    }
+  }
+}
+
+export async function answerQuestion(
+  pin: string,
+  playerId: string,
+  input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
+): Promise<void> {
+  await mutate(api.games.answer, { pin, playerId, ...input });
+}

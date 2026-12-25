@@ -1,0 +1,233 @@
+/** Details that a planted mistake could change without another test noticing. */
+import { describe, expect, it } from "vitest";
+import * as e from "./engine";
+import type { Game, Question, Quiz } from "./types";
+
+const look = { body: 0, eyes: 0, hat: 0 };
+const options = ["a", "b", "c"].map((id) => ({ id, text: id.toUpperCase() }));
+const ask = (id: string, extra: Partial<Question> = {}): Question =>
+  ({ id, type: "choice", prompt: `Question ${id}`, seconds: 10, double: false, options, correct: ["a"], accepted: [], ...extra });
+const quizOf = (...questions: Question[]): Quiz => ({ id: "q", title: "T", description: "", emoji: "x", updatedAt: 0, questions });
+const seat = (quiz: Quiz, ...names: string[]) =>
+  names.reduce((g, name, i) => e.join(g, { id: name, name, look }, i), e.createGame(quiz, "123456", 0));
+
+type Say = { pick?: string | string[]; text?: string; ms?: number; hoot?: boolean };
+/** Plays one question from start to result. Every question opens at a round moment. */
+function round(g: Game, says: Record<string, Say>): Game {
+  const began = (g.index + 1) * 100_000;
+  let now = e.advance(g, began);
+  now = e.advance(now, began);
+  const q = e.currentQuestion(now)!;
+  for (const [id, { pick = [], text = "", ms = 0, hoot = false }] of Object.entries(says).sort((a, b) => (a[1].ms ?? 0) - (b[1].ms ?? 0)))
+    now = e.answer(now, id, { questionId: q.id, choices: [pick].flat(), text, bigHoot: hoot }, began + ms);
+  return now.phase === "question" ? e.advance(now, began + 9000) : now;
+}
+const next = (g: Game) => (g.phase === "reveal" ? e.advance(g, 0) : g);
+const play = (g: Game, ...rounds: Record<string, Say>[]) => rounds.reduce((now, says) => round(next(now), says), g);
+
+describe("awards", () => {
+  const five = quizOf(ask("1"), ask("2"), ask("3"), ask("4"));
+  it("go to the best, wherever they sit", () => {
+    const g = play(seat(five, "Slow", "Streak", "Quick", "Loud"),
+      { Slow: { pick: "a", ms: 8000 }, Streak: { pick: "a", ms: 5000 }, Quick: { pick: "a", ms: 1000 }, Loud: { pick: "a", ms: 3000, hoot: true } },
+      { Slow: { pick: "a", ms: 8000, hoot: true }, Streak: { pick: "a", ms: 5000 }, Quick: { pick: "b" }, Loud: { pick: "b" } },
+      { Slow: { pick: "b" }, Streak: { pick: "a", ms: 5000 }, Quick: { pick: "a", ms: 2000 }, Loud: { pick: "b" } });
+    expect(e.awards(g).map((a) => [a.title, a.player.name, a.detail])).toEqual([
+      ["On a roll", "Streak", "3 right in a row"],
+      ["Quickest wings", "Quick", "1.5 s per right answer"],
+      // Slow had one too, for 240.
+      ["Loudest hoot", "Loud", "270 acorns from one Big Hoot"],
+    ]);
+  });
+  it("stay in the box when nobody earned them", () => {
+    const g = play(seat(five, "Ann", "Bo"), { Ann: { pick: "a" }, Bo: { pick: "b", hoot: true } });
+    expect(e.awards(g)).toEqual([]);
+  });
+});
+
+describe("scores", () => {
+  it("a double question counts twice, and a lost Big Hoot costs 50", () => {
+    const g = play(seat(quizOf(ask("1", { double: true })), "Ann", "Bo"), { Ann: { pick: "a" }, Bo: { pick: "b", hoot: true } });
+    expect(g.answers["1"]!.Ann!.points).toBe(300);
+    // Nobody goes below zero, so what was taken is zero.
+    expect(g.answers["1"]!.Bo!.points).toBe(0);
+    const later = play(seat(quizOf(ask("1"), ask("2")), "Ann"), { Ann: { pick: "a" } }, { Ann: { pick: "b", hoot: true } });
+    expect(later.answers["2"]!.Ann!.points).toBe(-50);
+    expect(later.players.Ann!.score).toBe(100);
+  });
+  it("several right answers means all of them and nothing else", () => {
+    const quiz = quizOf(ask("1", { correct: ["a", "b"] }));
+    const g = play(seat(quiz, "All", "Some", "More", "Other"), { All: { pick: ["b", "a"] }, Some: { pick: ["a"] }, More: { pick: ["a", "b", "c"] }, Other: { pick: ["a", "c"] } });
+    expect(Object.values(g.players).filter((p) => p.correctCount).map((p) => p.name)).toEqual(["All"]);
+  });
+  it("one choice means one, and unknown choices do not count", () => {
+    const g = play(seat(quizOf(ask("1")), "Ann", "Bo"), { Ann: { pick: ["x", "b", "a"] } });
+    expect(g.answers["1"]!.Ann!.choices).toEqual(["b"]);
+    expect(e.playerView(g, "Bo")!.result).toMatchObject({ correct: false, points: 0 });
+    expect(e.playerView(g, "Bo")!.myAnswer).toBeNull();
+    expect(e.playerView(g, "Ann")!.myAnswer).toEqual({ choices: ["b"], text: "", bigHoot: false });
+  });
+});
+
+it("typed answers forgive spelling signs, not other words", () => {
+  const typed = (accepted: string, text: string) =>
+    play(seat(quizOf(ask("1", { type: "text", options: [], correct: [], accepted: [accepted, "other"] })), "Ann"), { Ann: { text } }).players.Ann!.correctCount === 1;
+  expect(typed("Café au lait", "  CAFE -- au   lait! ")).toBe(true);
+  expect(typed("Café au lait", "cafe")).toBe(false);
+  // Without a letter or digit only the exact sign counts.
+  expect(typed(" ? ", "?")).toBe(true);
+  expect(typed("?", "!")).toBe(false);
+  expect(e.correctLabels(ask("1", { type: "text", accepted: ["one", "two"] }))).toEqual(["one"]);
+});
+
+it("large numbers are easy to read, and years stay years", () => {
+  expect([e.amount(1234567), e.amount(-12345), e.amount(1989), e.amount(0.5, "m"), e.amount(12345.25)])
+    .toEqual(["1\u202f234\u202f567", "-12\u202f345", "1989", "0.5 m", "12\u202f345.25"]);
+  expect(e.correctLabels(ask("1", { type: "estimate", target: 366, unit: "steps" }))).toEqual(["366 steps"]);
+});
+
+describe("the ranking", () => {
+  it("shares a place after a tie, earliest seat first", () => {
+    const g = play(seat(quizOf(ask("1")), "Ann", "Bo", "Cy", "Di"), { Cy: { pick: "a" }, Bo: { pick: "a" }, Ann: { pick: "b" }, Di: { pick: "a", ms: 5000 } });
+    expect(e.ranking(g).map((r) => [r.player.name, r.rank])).toEqual([["Bo", 1], ["Cy", 1], ["Di", 3], ["Ann", 4]]);
+    expect(g.players.Ann!.previousRank).toBe(1);
+  });
+  it("phones see five names in the standings, and which one is theirs", () => {
+    const names = ["A", "B", "C", "D", "E", "F"];
+    const revealed = play(seat(quizOf(ask("1"), ask("2")), ...names), { F: { pick: "a" } });
+    expect(e.playerView(revealed, "F")!.top).toEqual([]);
+    const standing = e.playerView(next(revealed), "F")!;
+    expect(standing.top).toHaveLength(5);
+    expect(standing.top[0]).toMatchObject({ name: "F", rank: 1, score: 150, me: true });
+    expect(standing.top.filter((t) => t.me)).toHaveLength(1);
+    expect(standing.result).not.toBeNull();
+    expect(standing.me.rank).toBe(1);
+    expect(e.playerView(e.endGame(revealed, 0), "F")!.top).toHaveLength(5);
+  });
+});
+
+describe("the report", () => {
+  it("tells how many got it, and how fast", () => {
+    let g = play(seat(quizOf(ask("1"), ask("2")), "Ann", "Bo"), { Ann: { pick: "a", ms: 2000 }, Bo: { pick: "b", ms: 4000 } });
+    expect(e.report(g)).toEqual([{ question: g.quiz.questions[0], present: 2, answered: 2, correct: 1, averageMs: 3000 }]);
+    g = e.join(g, { id: "Late", name: "Late", look }, 50_000);
+    expect(e.report(play(g, {})).map((r) => [r.present, r.answered, r.averageMs])).toEqual([[2, 2, 3000], [3, 0, null]]);
+  });
+  it("names who won", () => {
+    const g = play(seat(quizOf(ask("1")), "Ann", "Bo"), { Ann: { pick: "a" }, Bo: { pick: "b" } });
+    expect(e.summary(g).winners).toEqual([]);
+    expect(e.summary(e.endGame(g, 0))).toMatchObject({ winners: ["Ann"], winningTeams: [], players: 2 });
+  });
+});
+
+describe("teams", () => {
+  const quiz = quizOf(ask("1"), ask("2"));
+  it("are dealt out by seat and ranked by their average", () => {
+    let g = e.setTeams(seat(quiz, "Ann", "Bo", "Cy"), 2);
+    expect(Object.values(g.players).map((p) => p.team)).toEqual([0, 1, 0]);
+    g = play(g, { Bo: { pick: "a" }, Ann: { pick: "a" } });
+    expect(e.teamRanking(g)).toMatchObject([{ team: 1, rank: 1, score: 150, players: 1 }, { team: 0, rank: 2, score: 75, players: 2 }]);
+    expect(e.playerView(g, "Ann")!.teams).toEqual([]);
+    expect(e.playerView(next(g), "Ann")!.teams).toHaveLength(2);
+    expect(e.summary(g).winningTeams).toEqual([]);
+    expect(e.summary(e.endGame(g, 0))).toMatchObject({ winners: [], winningTeams: [1] });
+  });
+  it("can be changed only in the lobby, to a team that exists", () => {
+    const g = e.setTeams(seat(quiz, "Ann"), 2);
+    expect(e.pickTeam(g, "Ann", 0)).toBe(g);
+    expect(e.pickTeam(g, "Ann", 1).players.Ann!.team).toBe(1);
+    for (const team of [-1, 2, 0.5]) expect(() => e.pickTeam(g, "Ann", team), String(team)).toThrow();
+    expect(() => e.pickTeam(g, "Nobody", 1)).toThrow(/not in this game/);
+    expect(() => e.pickTeam(seat(quiz, "Ann"), "Ann", 0)).toThrow();
+    expect(() => e.setTeams(play(g, {}), 3)).toThrow(/fixed/);
+    expect(e.teamRanking(seat(quiz, "Ann"))).toEqual([]);
+  });
+});
+
+it("a name is tidied and cut", () => {
+  const g = e.join(e.createGame(quizOf(ask("1")), "1", 0), { id: "x", name: "  A \n  very   long name that goes on  ", look }, 0);
+  expect(g.players.x!.name).toBe("A very long name that goes on".slice(0, e.MAX_NAME));
+  expect(g.players.x!.bot).toBe(false);
+  expect(() => e.join(e.endGame(g, 0), { id: "y", name: "Bo", look }, 0)).toThrow(/over/);
+});
+
+it("autopilot leaves more time to read a fact", () => {
+  const auto = (note?: string) => {
+    const g = play(e.setAuto(seat(quizOf(ask("1", { note }), ask("2")), "Ann"), true, 0), { Ann: { pick: "a" } });
+    return g.phaseEndsAt! - g.phaseStartedAt;
+  };
+  expect(auto("A fact")).toBeGreaterThan(auto());
+  // Switched on halfway, it also starts the clock of the standings.
+  const waiting = next(play(seat(quizOf(ask("1"), ask("2")), "Ann"), { Ann: { pick: "a" } }));
+  expect(waiting).toMatchObject({ phase: "standings", phaseEndsAt: null });
+  expect(e.setAuto(waiting, true, 5000).phaseEndsAt).toBeGreaterThan(5000);
+});
+
+it("shuffling mixes options too, but never true and false", () => {
+  const g = e.shuffle(seat(quizOf(ask("p", { type: "poll" }), ask("1"), ask("2", { type: "boolean", options: options.slice(0, 2) }))), () => 0);
+  expect(g.quiz.questions[0]!.id).toBe("p");
+  expect(g.quiz.questions[0]!.options.map((o) => o.id)).not.toEqual(["a", "b", "c"]);
+  expect(g.quiz.questions.find((q) => q.id === "2")!.options.map((o) => o.id)).toEqual(["a", "b"]);
+  const polls = quizOf(ask("p", { type: "poll" }), ask("r", { type: "poll" }));
+  expect(e.shuffle(seat(polls), () => 0).quiz.questions.map((q) => q.id)).toEqual(["p", "r"]);
+});
+
+it("names everything that is missing in a quiz", () => {
+  const problems = (...questions: Question[]) => e.quizProblems(quizOf(...questions)).map((p) => p.message);
+  expect(e.quizProblems({ ...quizOf(), title: " " })).toEqual([
+    { questionId: null, message: "Give the quiz a title." },
+    { questionId: null, message: "Add at least one question." },
+  ]);
+  expect(e.quizProblems(quizOf(ask("1"), ask("2", { prompt: " " })))).toEqual([{ questionId: "2", message: "Question 2: write the question." }]);
+  expect(problems(ask("1", { type: "text", accepted: [" "] }))).toEqual(["Question 1: add an accepted answer."]);
+  expect(problems(ask("1", { type: "estimate" }))).toEqual(["Question 1: fill in the true value."]);
+  expect(problems(ask("1", { type: "estimate", target: Number.NaN }))).toEqual(["Question 1: fill in the true value."]);
+  expect(problems(ask("1", { options: options.slice(0, 1) }))).toEqual(["Question 1: needs at least two options."]);
+  expect(problems(ask("1", { options: [...options, { id: "d", text: " " }] }))).toEqual(["Question 1: fill in every option."]);
+  expect(problems(ask("1", { correct: [] }))).toEqual(["Question 1: mark a right answer."]);
+  expect(problems(ask("1", { correct: [], type: "poll" }))).toEqual([]);
+  expect(() => e.createGame(quizOf(ask("1", { correct: [] })), "1", 0)).toThrow(/mark a right answer/);
+});
+
+describe("games side by side", () => {
+  const quiz = quizOf(ask("1"));
+  const HOUR = 3_600_000;
+  const at = (pin: string, now: number) => e.createGame(quiz, pin, now);
+  it("the next one is the first opened after this one, that evening", () => {
+    const now = at("1", 0);
+    expect(e.preparedNext(now, [at("3", 2 * HOUR), at("2", HOUR), now], 3 * HOUR)).toBe("2");
+    expect(e.preparedNext(now, [at("2", HOUR)], 100 * HOUR)).toBeUndefined();
+  });
+  it("players are left behind by a lobby and by a game that was played", () => {
+    const lobby = at("1", 0);
+    const played = e.endGame(play(seat(quiz, "Ann"), {}), 0);
+    const running = play(seat(quiz, "Ann"), {});
+    expect(e.leftBehind([lobby, played, { ...running, phaseStartedAt: 0 }, { ...played, index: -1 }], HOUR)).toEqual([lobby, played]);
+    expect(e.leftBehind([lobby], 100 * HOUR)).toEqual([]);
+  });
+});
+
+it("only a cloud has short answers, and teams show when there is time to look", () => {
+  const long = "a very long answer that is longer than a cloud allows";
+  const typed = play(seat(quizOf(ask("1", { type: "text", options: [], correct: [], accepted: [long] })), "Ann"), { Ann: { text: long } });
+  expect(typed.players.Ann!.correctCount).toBe(1);
+  const g = e.setTeams(seat(quizOf(ask("1")), "Ann", "Bo"), 2);
+  expect(e.playerView(g, "Ann")!.teams).toHaveLength(2);
+  expect(e.playerView(e.endGame(play(g, {}), 0), "Bo")).toMatchObject({ me: { rank: 1 }, teams: [{ team: 0 }, { team: 1 }] });
+  expect(e.playerView(e.endGame(g, 0), "gone")).toBeNull();
+});
+
+it("an estimate is close within a tenth, a year within ten", () => {
+  const solo = (target: number, text: string, unit?: string) => {
+    const quiz = quizOf(ask("1", { type: "estimate", options: [], correct: [], target, unit }));
+    return e.playerView(e.answer(e.practise(quiz, "1", 0), "me", { questionId: "1", choices: [], text, bigHoot: false }, 5), "me")!.result!.correct;
+  };
+  expect([solo(2000, "2150"), solo(2000, "2150", "m"), solo(2100, "2150"), solo(1000, "1050"), solo(5000, "5400"), solo(1500.5, "1600")])
+    .toEqual([false, true, false, false, true, true]);
+  expect([solo(0.1, "0.09", "m"), solo(0.1, "0.11", "m"), solo(0.1, "0.0899", "m")]).toEqual([true, true, false]);
+});
+
+it("an estimate is never a question for the revenge", () => {
+  const g = play(seat(quizOf(ask("1", { type: "estimate", options: [], correct: [], target: 10 }), ask("2")), "Ann", "Bo", "Cy"), {}, {});
+  expect(e.hardQuestions(e.endGame(g, 0)).map((q) => q.id)).toEqual(["2"]);
+});

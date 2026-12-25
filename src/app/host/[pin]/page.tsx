@@ -1,0 +1,165 @@
+"use client";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Finale } from "@/components/host/Finale";
+import { Lobby } from "@/components/host/Lobby";
+import { Round } from "@/components/host/Round";
+import { Standings } from "@/components/host/Standings";
+import { useSecondsLeft } from "@/components/MoonTimer";
+import { Scene } from "@/components/Scene";
+import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
+import { advanceGame, endGame, extendQuestion, serverNow, setAuto, tickGame, useHostGame } from "@/lib/backend";
+import { useBots } from "@/lib/bots";
+import { GRACE_MS } from "@/lib/engine";
+import { play, useMusic, useMuted, useWantsMusic } from "@/lib/sound";
+import { useWakeLock } from "@/lib/wake-lock";
+import { Connection } from "@/components/Connection";
+import type { Game } from "@/lib/types";
+
+export default function HostPage() {
+  const { pin } = useParams<{ pin: string }>();
+  const game = useHostGame(pin);
+  if (game === undefined) return null;
+  if (game === null)
+    return <Notice title="This game is gone"><Link className="btn btn-main" href="/library">Back to your quizzes</Link></Notice>;
+  return <Host game={game} />;
+}
+
+const NEXT: Record<Game["phase"], string | null> = {
+  lobby: null,
+  ready: "Skip ahead",
+  question: "Close question",
+  reveal: "Standings",
+  standings: "Next question",
+  finished: null,
+};
+
+function Countdown({ endsAt }: { endsAt: number }) {
+  return <span className="min-w-5 text-right tabular-nums opacity-70" aria-hidden>{useSecondsLeft(endsAt)}</span>;
+}
+
+/** Has its own guard, so it never swallows the click that moves the game on. */
+function MoreTime({ pin, index }: { pin: string; index: number }) {
+  const { run, error, busy } = useAction();
+  return (
+    <>
+      <button className="btn btn-quiet" title="Give everyone 10 seconds more" disabled={busy} onClick={() => run(() => extendQuestion(pin, index))}>+10 seconds</button>
+      <ErrorText>{error}</ErrorText>
+    </>
+  );
+}
+
+/** After a click with the mouse, space must move the game on and not press the same button again. */
+function letGo(e: MouseEvent) {
+  if (e.detail > 0) (e.target as HTMLElement).closest("button")?.blur();
+}
+
+/** Hidden where the browser cannot do it, such as on an iPhone. */
+function FullScreen() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    const look = () => setOn(document.fullscreenEnabled ? document.fullscreenElement !== null : null);
+    look();
+    document.addEventListener("fullscreenchange", look);
+    return () => document.removeEventListener("fullscreenchange", look);
+  }, []);
+  if (on === null) return null;
+  const toggle = () => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+  return <button className="btn btn-quiet" aria-pressed={on} onClick={toggle}>Full screen</button>;
+}
+
+function Host({ game }: { game: Game }) {
+  const { pin, phase, index, phaseEndsAt } = game;
+  const slide = game.quiz.questions[index]?.type === "slide";
+  const { run, error, busy } = useAction();
+  const [muted, toggleMuted] = useMuted();
+  const [music, toggleMusic] = useWantsMusic();
+  useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" ? "thinking" : null);
+  useBots(game);
+  useWakeLock(phase !== "finished");
+
+  const next = useCallback(() => run(() => advanceGame(pin, { phase, index })), [run, pin, phase, index]);
+
+  // The host screen keeps time locally. On Convex the server does, and tickGame does nothing.
+  useEffect(() => {
+    if (phaseEndsAt === null) return;
+    const wait = phaseEndsAt - serverNow() + (phase === "question" ? GRACE_MS : 0);
+    let timer = setTimeout(function fire() {
+      void tickGame(pin).catch(() => {});
+      timer = setTimeout(fire, 250);
+    }, Math.max(0, wait));
+    return () => clearTimeout(timer);
+  }, [pin, phase, phaseEndsAt]);
+
+  useEffect(() => {
+    if (phase === "ready") play("hoot");
+    if (phase === "reveal") play(slide ? "hoot" : "right");
+    if (phase === "finished") play("finale");
+    if (phase !== "question" || phaseEndsAt === null) return;
+    const ticks = [5, 4, 3, 2, 1].map((s) => {
+      const wait = phaseEndsAt - s * 1000 - serverNow();
+      return wait > 0 ? setTimeout(() => play("tick"), wait) : undefined;
+    });
+    return () => ticks.forEach(clearTimeout);
+  }, [phase, index, phaseEndsAt, slide]);
+
+  const count = Object.keys(game.players).length;
+  const known = useRef(count);
+  useEffect(() => {
+    if (phase === "lobby" && count > known.current) play("join");
+    known.current = count;
+  }, [count, phase]);
+
+  useEffect(() => {
+    window.addEventListener("click", letGo);
+    return () => window.removeEventListener("click", letGo);
+  }, []);
+
+  // Space or the right arrow moves on, so a presentation clicker works too.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || phase === "finished") return;
+      const target = e.target as HTMLElement;
+      if (target.closest("input, select, textarea")) return;
+      if (target.closest("button, a, summary") && e.key === " ") return;
+      if (![" ", "ArrowRight", "PageDown"].includes(e.key)) return;
+      e.preventDefault();
+      next();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [next, phase]);
+
+  const last = index >= game.quiz.questions.length - 1;
+  const label = phase !== "reveal" ? NEXT[phase] : last ? "Final results" : slide ? "Next" : NEXT.reveal;
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4">
+      <Scene />
+      <Connection />
+      <header className="flex flex-wrap items-center gap-2">
+        <Logo />
+        <span className="mx-auto truncate text-mist">
+          {phase !== "lobby" && phase !== "finished" && <>Question {index + 1} of {game.quiz.questions.length}, PIN <strong className="tracking-wider text-paper">{pin}</strong></>}
+        </span>
+        {phase !== "finished" && (
+          <button className="btn btn-quiet" aria-pressed={!!game.auto} title="Moves on by itself, so the host can play along" onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? "Autopilot on" : "Autopilot off"}</button>
+        )}
+        {phase === "question" && <MoreTime pin={pin} index={index} />}
+        {phase !== "finished" && !muted && <button className="btn btn-quiet" aria-pressed={music} onClick={toggleMusic}>{music ? "Music on" : "Music off"}</button>}
+        <FullScreen />
+        <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? "Sound off" : "Sound on"}</button>
+        {phase !== "finished" && phase !== "lobby" && (
+          <ConfirmButton className="btn-quiet" confirm="End it now?" onConfirm={() => run(() => endGame(pin))}>End game</ConfirmButton>
+        )}
+        {label && <button className="btn btn-main" onClick={next} disabled={busy}>{label}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
+      </header>
+      <ErrorText>{error}</ErrorText>
+      {phase === "lobby" && <Lobby game={game} onStart={next} busy={busy} />}
+      {(phase === "ready" || phase === "question" || phase === "reveal") && <Round key={index} game={game} />}
+      {phase === "standings" && <Standings game={game} />}
+      {phase === "finished" && <Finale game={game} />}
+    </div>
+  );
+}
