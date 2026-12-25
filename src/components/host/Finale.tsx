@@ -1,5 +1,5 @@
 "use client";
-import { T, useMessage, useT } from "@/lib/i18n";
+import { T, useLanguage, useMessage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Owl } from "@/components/Owl";
@@ -17,6 +17,7 @@ export function Finale({ game }: { game: Game }) {
   const router = useRouter();
   const { run, error, busy } = useAction();
   const message = useMessage();
+  const language = useLanguage();
   const ranked = ranking(game);
   const questions = report(game);
   const hard = hardQuestions(game);
@@ -27,7 +28,7 @@ export function Finale({ game }: { game: Game }) {
     : ranked.filter((r) => r.rank === 1).map((r) => r.player.name);
 
   const revenge = () => run(async () => {
-    const quiz = revengeQuiz(game.quiz, hard);
+    const quiz = revengeQuiz(game.quiz, hard, { suffix: t("(revenge)"), description: t("The questions most of the room got wrong.") });
     await saveQuiz(quiz);
     router.push(`/edit/${quiz.id}`);
   });
@@ -99,7 +100,7 @@ export function Finale({ game }: { game: Game }) {
                     <span className="font-semibold break-words">{question.prompt}</span>
                 <span className="block text-mist">
                   {!isScored(question) ? t(question.type === "poll" ? "{n} votes" : "{n} words", { n: answered }) : t("{n} of {total} right", { n: correct, total: present })}
-                  {averageMs !== null && `, ${t("{s} s on average", { s: (averageMs / 1000).toFixed(1) })}`}
+                  {averageMs !== null && `, ${t("{s} s on average", { s: (averageMs / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}`}
                 </span>
                 </summary>
                 <WhoSaidWhat game={game} question={question} />

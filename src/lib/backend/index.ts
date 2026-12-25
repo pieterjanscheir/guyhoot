@@ -20,6 +20,8 @@ export const {
   useSharedQuiz,
   useSharedIds,
   adoptQuiz,
+  saveScore,
+  useScores,
   useHostGame,
   useRecentGames,
   createGame,

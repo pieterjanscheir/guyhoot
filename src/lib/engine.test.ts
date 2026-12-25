@@ -219,7 +219,7 @@ describe("quiz files", () => {
   it("ships valid samples that survive copy and export", () => {
     for (const s of readyMadeQuizzes) {
       expect(e.quizProblems(s)).toEqual([]);
-      expect(e.quizProblems(duplicateQuiz(s))).toEqual([]);
+      expect(e.quizProblems(duplicateQuiz(s, s.title))).toEqual([]);
       const back = parseQuizFile(JSON.stringify(s));
       expect(e.quizProblems(back)).toEqual([]);
       expect(back.questions.map(e.correctLabels)).toEqual(s.questions.map(e.correctLabels));

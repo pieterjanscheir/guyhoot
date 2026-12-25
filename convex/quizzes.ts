@@ -3,10 +3,15 @@ import { sampleQuizzes } from "../src/lib/samples";
 import { CHANGED_ELSEWHERE } from "../src/lib/quiz";
 import type { Quiz } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
-import { mutation, query, type QueryCtx } from "./_generated/server";
-import { quizFields } from "./schema";
+import { internal } from "./_generated/api";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { addScore as ranked, cleanScore, publicScores } from "../src/lib/scores";
+import { look, quizFields } from "./schema";
 
 const MAX_QUIZZES = 200;
+/** Where storage puts pictures: online, or on a developer's own machine. */
+const STORED = /^(https:\/\/|http:\/\/127\.0\.0\.1:\d+\/)/;
+const MONTH = 30 * 24 * 60 * 60 * 1000;
 
 /** What the owner wrote, without what the server keeps next to it. */
 export function toQuiz({ _id, _creationTime, owner, share, ...quiz }: Doc<"quizzes">): Quiz {
@@ -63,7 +68,7 @@ export const save = mutation({
   handler: async (ctx, { owner, quiz, base }) => {
     if (!(await findOwner(ctx, owner))) throw new ConvexError("Open your quizzes first.");
     if (quiz.questions.length > 100) throw new ConvexError("A quiz can have 100 questions at most.");
-    if (quiz.questions.some((q) => q.image && !q.image.startsWith("https://")))
+    if (quiz.questions.some((q) => q.image && !STORED.test(q.image)))
       throw new ConvexError("That picture was not uploaded properly.");
     const existing = await findQuiz(ctx, owner, quiz.id);
     if (existing && base !== undefined && existing.updatedAt > base) throw new ConvexError(CHANGED_ELSEWHERE);
@@ -86,6 +91,44 @@ export const save = mutation({
 const findShared = (ctx: QueryCtx, share: string) =>
   ctx.db.query("quizzes").withIndex("by_share", (q) => q.eq("share", share)).unique();
 
+const loadScores = (ctx: QueryCtx, code: string) =>
+  ctx.db.query("scores").withIndex("by_share", (q) => q.eq("share", code)).collect();
+
+async function forgetScores(ctx: MutationCtx, code: string) {
+  for (const row of await loadScores(ctx, code)) await ctx.db.delete(row._id);
+}
+
+/** For anyone with the link. */
+export const scores = query({
+  args: { share: v.string() },
+  handler: async (ctx, { share: code }) => publicScores(await loadScores(ctx, code)),
+});
+
+export const addScore = mutation({
+  args: { share: v.string(), player: v.string(), name: v.string(), look, right: v.number(), total: v.number() },
+  handler: async (ctx, { share: code, player, ...score }) => {
+    const clean = cleanScore(score);
+    if (!clean || !/^[0-9a-f]{24}$/.test(player)) throw new ConvexError("That score cannot be right.");
+    if (!(await findShared(ctx, code))) throw new ConvexError("This quiz is not shared any more.");
+    const before = await loadScores(ctx, code);
+    const entry = { share: code, player, ...clean, at: Date.now() };
+    const after = ranked(before, entry);
+    if (after === before) return;
+    for (const row of before) if (!after.includes(row)) await ctx.db.delete(row._id);
+    if (after.includes(entry)) await ctx.db.insert("scores", entry);
+  },
+});
+
+/** Names are not kept longer than a month. */
+export const cleanUp = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const old = await ctx.db.query("scores").withIndex("by_creation_time", (q) => q.lt("_creationTime", Date.now() - MONTH)).take(500);
+    for (const row of old) await ctx.db.delete(row._id);
+    if (old.length === 500) await ctx.scheduler.runAfter(0, internal.quizzes.cleanUp, {});
+  },
+});
+
 /** Gives the quiz a link, or the one it already has. The caller proposes it, made with real randomness. */
 export const share = mutation({
   args: { owner: v.string(), id: v.string(), proposal: v.string() },
@@ -103,7 +146,9 @@ export const unshare = mutation({
   args: { owner: v.string(), id: v.string() },
   handler: async (ctx, { owner, id }) => {
     const quiz = await findQuiz(ctx, owner, id);
-    if (quiz) await ctx.db.patch(quiz._id, { share: undefined });
+    if (!quiz?.share) return;
+    await forgetScores(ctx, quiz.share);
+    await ctx.db.patch(quiz._id, { share: undefined });
   },
 });
 
@@ -129,7 +174,9 @@ export const remove = mutation({
   args: { owner: v.string(), id: v.string() },
   handler: async (ctx, { owner, id }) => {
     const quiz = await findQuiz(ctx, owner, id);
-    if (quiz) await ctx.db.delete(quiz._id);
+    if (!quiz) return;
+    if (quiz.share) await forgetScores(ctx, quiz.share);
+    await ctx.db.delete(quiz._id);
   },
 });
 

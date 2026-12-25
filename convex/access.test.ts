@@ -104,7 +104,9 @@ describe("limits", () => {
     const q = quiz.questions[0]!;
     const save = (questions: object[]) => t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, questions: questions as typeof quiz.questions } });
     await expect(save(Array.from({ length: 101 }, () => q))).rejects.toThrow(/100 questions/);
-    await expect(save([{ ...q, image: "data:image/png;base64,AAAA" }])).rejects.toThrow(/not uploaded/);
+    for (const image of ["data:image/png;base64,AAAA", "http://example.com/x.png", "http://127.0.0.1.example.com:1/x"])
+      await expect(save([{ ...q, image }]), image).rejects.toThrow(/not uploaded/);
+    await save([{ ...q, image: "http://127.0.0.1:3210/api/storage/x" }]);
     await expect(save([{ ...q, surprise: 1 }])).rejects.toThrow();
   });
 
@@ -175,6 +177,37 @@ it("deletes everything of an old game, and nothing of a recent one", async () =>
 
 describe("a shared quiz", () => {
   const code = "c".repeat(24);
+  it("keeps a list of scores while it is shared, for a month at most", async () => {
+    const { t, quiz } = await setup();
+    const add = (player: string, right: number, extra = {}) =>
+      t.mutation(api.quizzes.addScore, { share: code, player: player.repeat(24), name: player, look: { body: 0, eyes: 0, hat: 0 }, right, total: 7, ...extra });
+    const list = async () => (await t.query(api.quizzes.scores, { share: code })).map((s) => [s.name, s.right]);
+    await expect(add("a", 5)).rejects.toThrow(/not shared/);
+    await t.mutation(api.quizzes.share, { owner, id: quiz.id, proposal: code });
+    await add("a", 5);
+    await add("b", 6);
+    await add("a", 4);
+    expect(await list()).toEqual([["b", 6], ["a", 5]]);
+    await add("a", 7);
+    expect(await list()).toEqual([["a", 7], ["b", 6]]);
+    await expect(add("c", 8)).rejects.toThrow(/cannot be right/);
+    await expect(add("c", 1, { player: "short" })).rejects.toThrow(/cannot be right/);
+    expect(JSON.stringify(await t.query(api.quizzes.scores, { share: code }))).not.toContain("a".repeat(24));
+    await t.mutation(api.quizzes.unshare, { owner, id: quiz.id });
+    expect(await list()).toEqual([]);
+
+    await t.mutation(api.quizzes.share, { owner, id: quiz.id, proposal: code });
+    await add("a", 5);
+    await t.mutation(internal.quizzes.cleanUp, {});
+    expect(await list()).toHaveLength(1);
+    vi.advanceTimersByTime(31 * 24 * 3600 * 1000);
+    await t.mutation(internal.quizzes.cleanUp, {});
+    expect(await list()).toEqual([]);
+    await add("a", 5);
+    await t.mutation(api.quizzes.remove, { owner, id: quiz.id });
+    expect(await t.run((ctx) => ctx.db.query("scores").collect())).toEqual([]);
+  });
+
   it("can be read with the link, until the owner stops sharing", async () => {
     const { t, quiz } = await setup();
     const share = (proposal: string, by = owner) => t.mutation(api.quizzes.share, { owner: by, id: quiz.id, proposal });

@@ -42,6 +42,18 @@ export default defineSchema({
     .index("by_owner", ["owner", "id"])
     .index("by_share", ["share"]),
 
+  /** People who played a shared quiz alone. See src/lib/scores.ts. */
+  scores: defineTable({
+    share: v.string(),
+    /** Secret of the browser that played. */
+    player: v.string(),
+    name: v.string(),
+    look,
+    right: v.number(),
+    total: v.number(),
+    at: v.number(),
+  }).index("by_share", ["share"]),
+
   games: defineTable({
     owner: v.string(),
     pin: v.string(),

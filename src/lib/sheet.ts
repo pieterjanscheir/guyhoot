@@ -12,9 +12,13 @@ export const isSheet = (source: string) => source.split("\n").some((line) => lin
  */
 export function parseSheet(source: string): ParsedText {
   const out: ParsedText = { questions: [], problems: [], notes: [] };
-  cells(source).forEach((all, i) => {
-    const row = all.slice(0, all.findLastIndex(Boolean) + 1);
-    if (/^\d*\.?$/.test(row[0] ?? "") && /\p{L}/u.test(row[1] ?? "")) row.shift();
+  const trimmed = (row: string[]) => row.slice(0, row.findLastIndex(Boolean) + 1);
+  const rows = cells(source).map(trimmed);
+  // The header ends in words, and so does any title above it. A question ends in the number of its answer.
+  const body = rows.slice(Math.max(0, rows.findIndex((row) => /\d/.test(row.at(-1) ?? ""))));
+  const numbered = body.every((row) => /^(\d{1,3}\.?)?$/.test(row[0] ?? ""));
+  rows.forEach((all, i) => {
+    const row = numbered ? trimmed(all.slice(1)) : all;
     if (row.length === 0) return;
     const [prompt, ...rest] = row as [string, ...string[]];
     const right = rest.pop() ?? "";

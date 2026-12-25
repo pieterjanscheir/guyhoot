@@ -89,7 +89,7 @@ export default function Library() {
                 >{t("Host")}</button>
                 <Link className="btn" href={`/edit/${quiz.id}`}>{t("Edit")}</Link>
                 {ready && <Link className="btn btn-quiet" href={`/practice/${quiz.id}`}>{t("Practise")}</Link>}
-                <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz)))}>{t("Copy")}</button>
+                <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz, `${quiz.title} ${t("(copy)")}`)))}>{t("Copy")}</button>
                 {(ready || shared.includes(quiz.id)) && <ShareQuiz quiz={quiz} shared={shared.includes(quiz.id)} />}
                 <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>{t("Export")}</button>
                 <ConfirmButton className="btn-quiet" disabled={busy} confirm={t("Really delete?")} onConfirm={() => run(() => deleteQuiz(quiz.id))}>{t("Delete")}</ConfirmButton>

@@ -155,7 +155,7 @@ describe("text from people", () => {
       // Only slides is fine to paste, but not a quiz by itself, hence one real question.
       expect(e.quizProblems({ ...quiz, questions: [...questions, ...parseQuizText("Q?\ntrue").questions] })).toEqual([]);
       expect(parseQuizFile(JSON.stringify(quiz)).questions.map((q) => q.prompt)).toEqual(questions.map((q) => q.prompt));
-      expect(duplicateQuiz(quiz).questions).toHaveLength(questions.length);
+      expect(duplicateQuiz(quiz, "Copy").questions).toHaveLength(questions.length);
     }), { numRuns: 1000 });
   });
 

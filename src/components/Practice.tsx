@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerForm } from "@/components/player/AnswerForm";
 import { Centre, Result } from "@/components/player/Result";
 import { PictureBoard } from "@/components/PictureBoard";
+import { AddScore } from "@/components/Scores";
 import { SlowPicture } from "@/components/SlowPicture";
 import { Logo } from "@/components/ui";
 import { serverNow } from "@/lib/backend";
@@ -17,7 +18,7 @@ import type { Game, Question, Quiz } from "@/lib/types";
 const fresh = (quiz: Quiz) => practise(quiz, newPin(), serverNow());
 
 /** One person, no host, no clock. The game lives in this tab only and is gone after a refresh. */
-export function Practice({ quiz }: { quiz: Quiz }) {
+export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   const t = useT();
   const [game, setGame] = useState(() => fresh(quiz));
   const view = playerView(game, "me")!;
@@ -57,7 +58,7 @@ export function Practice({ quiz }: { quiz: Quiz }) {
             <button key={game.index} autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, serverNow()))}>{view.index + 1 < view.total ? (result ? t("Next question") : t("Next")) : t("See how you did")}</button>
           </>
         )}
-        {game.phase === "finished" && <Done game={game} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}
+        {game.phase === "finished" && <Done game={game} share={game.quiz.questions.length === quiz.questions.length ? share : undefined} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}
       </main>
     </div>
   );
@@ -73,7 +74,8 @@ function Slide({ slide }: { slide: Question }) {
   );
 }
 
-function Done({ game, all, onAgain }: { game: Game; all: Question[]; onAgain: (questions: Question[]) => void }) {
+/** `share` when the score may go on the list of a shared quiz. */
+function Done({ game, share, all, onAgain }: { game: Game; share?: string; all: Question[]; onAgain: (questions: Question[]) => void }) {
   const t = useT();
   const message = useMessage();
   const scored = game.quiz.questions.filter(isScored);
@@ -82,6 +84,7 @@ function Done({ game, all, onAgain }: { game: Game; all: Question[]; onAgain: (q
     <Centre>
       <p className="text-xl text-mist">{scored.length === 0 ? t("That was it") : t("You got")}</p>
       {scored.length > 0 && <h1 className="text-6xl font-extrabold text-amber">{t("{n} of {total}", { n: scored.length - missed.length, total: scored.length })}</h1>}
+      {share && scored.length > 0 && <AddScore share={share} right={scored.length - missed.length} total={scored.length} />}
       {missed.length > 0 && (
         <ul className="card mt-6 space-y-3 text-left" aria-label={t("To look at again")}>
           {missed.map((q) => (

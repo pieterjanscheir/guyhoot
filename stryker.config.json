@@ -4,7 +4,12 @@
     "configFile": "vitest.config.mts"
   },
   "mutate": [
-    "src/lib/engine.ts"
+    "src/lib/engine.ts",
+    "src/lib/haze.ts",
+    "src/lib/quiz-text.ts",
+    "src/lib/scores.ts",
+    "src/lib/sheet.ts",
+    "src/lib/spot.ts"
   ],
   "reporters": [
     "clear-text"
@@ -17,7 +22,7 @@
   "timeoutMS": 8000,
   "thresholds": {
     "high": 95,
-    "low": 92,
-    "break": 92
+    "low": 94,
+    "break": 94
   }
 }

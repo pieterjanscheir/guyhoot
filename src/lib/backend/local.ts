@@ -5,6 +5,8 @@ import * as engine from "../engine";
 import { newId, newPin } from "../ids";
 import { CHANGED_ELSEWHERE } from "../quiz";
 import { accepts, type Cheer } from "../cheers";
+import { addScore, cleanScore, publicScores, type Score, type ScoreEntry } from "../scores";
+import { thisBrowser } from "../seat";
 import { sampleQuizzes } from "../samples";
 import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
 
@@ -139,9 +141,28 @@ export function shareQuiz(id: string): Promise<string> {
 }
 
 export function unshareQuiz(id: string): Promise<void> {
-  return exclusive(SHARES, () =>
-    write(SHARES, Object.fromEntries(Object.entries(read<Shares>(SHARES) ?? {}).filter(([, quiz]) => quiz !== id))),
-  );
+  return exclusive(SHARES, () => {
+    const all = Object.entries(read<Shares>(SHARES) ?? {});
+    for (const [share, quiz] of all) if (quiz === id) localStorage.removeItem(scoresKey(share));
+    write(SHARES, Object.fromEntries(all.filter(([, quiz]) => quiz !== id)));
+  });
+}
+
+const scoresKey = (share: string) => `guyhoot:scores:${share}`;
+
+export function saveScore(share: string, score: Score): Promise<void> {
+  return exclusive(scoresKey(share), () => {
+    const clean = cleanScore(score);
+    if (!clean) throw new Error("That score cannot be right.");
+    if (!read<Shares>(SHARES)?.[share]) throw new Error("This quiz is not shared any more.");
+    write(scoresKey(share), addScore(read<ScoreEntry[]>(scoresKey(share)) ?? [], { ...clean, player: thisBrowser(), at: Date.now() }));
+  });
+}
+
+export function useScores(share: string): Score[] | undefined {
+  const all = useStored<ScoreEntry[]>(scoresKey(share));
+  const list = useMemo(() => publicScores(all ?? []), [all]);
+  return all === undefined ? undefined : list;
 }
 
 export function useSharedIds(): string[] {
@@ -288,7 +309,8 @@ export async function sendCheer(pin: string, player: string, kind: number): Prom
 /** The latest reaction of everyone. */
 export function useCheers(pin: string): Cheer[] | undefined {
   const all = useStored<Latest>(cheersKey(pin));
-  return useMemo(() => Object.entries(all ?? {}).map(([player, cheer]) => ({ player, ...cheer })), [all]);
+  const list = useMemo(() => Object.entries(all ?? {}).map(([player, cheer]) => ({ player, ...cheer })), [all]);
+  return all === undefined ? undefined : list;
 }
 
 export const serverNow = () => Date.now();

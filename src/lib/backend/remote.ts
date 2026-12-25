@@ -6,6 +6,8 @@ import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex
 import { ConvexError } from "convex/values";
 import { useEffect, useState } from "react";
 import { api } from "../../../convex/_generated/api";
+import type { Score } from "../scores";
+import { thisBrowser } from "../seat";
 import { newId } from "../ids";
 import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
 import { client } from "./client";
@@ -203,6 +205,12 @@ export const shareQuiz = (id: string): Promise<string> =>
 export async function unshareQuiz(id: string): Promise<void> {
   await mutate(api.quizzes.unshare, { owner: ownerKey(), id });
 }
+
+export async function saveScore(share: string, score: Score): Promise<void> {
+  await mutate(api.quizzes.addScore, { share, player: thisBrowser(), ...score });
+}
+
+export const useScores = (share: string): Score[] | undefined => useQuery(api.quizzes.scores, { share });
 
 /** Which of my quizzes have a link. */
 export function useSharedIds(): string[] {

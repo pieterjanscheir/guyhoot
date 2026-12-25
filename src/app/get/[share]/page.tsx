@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Practice } from "@/components/Practice";
 import { Scene } from "@/components/Scene";
+import { Scores } from "@/components/Scores";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { adoptQuiz, useSharedQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
@@ -20,7 +21,7 @@ export default function SharedQuiz() {
   const { run, error, busy } = useAction();
   /** A copy, so practising goes on when the owner stops sharing. */
   const [practising, setPractising] = useState<Quiz | null>(null);
-  if (practising) return <Practice quiz={practising} />;
+  if (practising) return <Practice quiz={practising} share={share} />;
   if (quiz === undefined) return null;
   if (quiz === null)
     return <Notice title={t("This quiz is not shared any more")}><Link className="btn btn-main" href="/">{t("To the front page")}</Link></Notice>;
@@ -43,6 +44,7 @@ export default function SharedQuiz() {
         </div>
         <ErrorText>{error}</ErrorText>
         <p className="mt-4 text-sm text-mist">{t("You get your own copy to host and change.")}</p>
+        <Scores share={share} />
       </main>
     </div>
   );

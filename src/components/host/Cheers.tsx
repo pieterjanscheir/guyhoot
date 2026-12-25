@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { serverNow, useCheers } from "@/lib/backend";
+import { useCheers } from "@/lib/backend";
 import { CHEERS, type Cheer } from "@/lib/cheers";
 import type { Game } from "@/lib/types";
 
@@ -9,14 +9,15 @@ const SHOWN_MS = 2800;
 export function Cheers({ game }: { game: Game }) {
   const cheers = useCheers(game.pin);
   const [flying, setFlying] = useState<(Cheer & { key: string })[]>([]);
-  /** Not the ones from before this screen opened. */
-  const seen = useRef<Record<string, number>>({});
-  const opened = useRef(serverNow());
+  /** Null until the first load, which holds the ones from before this screen opened. No clock: this one may be off. */
+  const seen = useRef<Record<string, number> | null>(null);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
-    const fresh = (cheers ?? []).filter((c) => c.at > (seen.current[c.player] ?? opened.current));
+    if (!cheers) return;
+    const known = seen.current;
+    seen.current = Object.fromEntries(cheers.map((c) => [c.player, c.at]));
+    const fresh = known ? cheers.filter((c) => c.at !== known[c.player]) : [];
     if (fresh.length === 0) return;
-    for (const c of fresh) seen.current[c.player] = c.at;
     const keyed = fresh.map((c) => ({ ...c, key: `${c.player}:${c.at}` }));
     setFlying((now) => [...now, ...keyed]);
     const timer = setTimeout(() => {

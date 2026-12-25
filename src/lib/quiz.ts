@@ -78,7 +78,7 @@ export function duplicateQuestion(q: Question): Question {
   };
 }
 
-export function duplicateQuiz(quiz: Quiz, title = `${quiz.title} (copy)`): Quiz {
+export function duplicateQuiz(quiz: Quiz, title: string): Quiz {
   return {
     ...quiz,
     id: newId(),
@@ -88,14 +88,14 @@ export function duplicateQuiz(quiz: Quiz, title = `${quiz.title} (copy)`): Quiz 
   };
 }
 
-/** A new quiz from part of a played one. */
-export function revengeQuiz(played: Quiz, questions: Question[]): Quiz {
-  const title = " (revenge)";
+/** A new quiz from part of a played one. The words are in the language of whoever makes it. */
+export function revengeQuiz(played: Quiz, questions: Question[], words: { suffix: string; description: string }): Quiz {
+  const title = ` ${words.suffix}`;
   return {
     ...played,
     id: newId(),
     title: `${played.title.slice(0, 80 - title.length).replace(/[\uD800-\uDBFF]$/, "")}${title}`,
-    description: "The questions most of the room got wrong.",
+    description: words.description,
     questions: questions.map(duplicateQuestion),
     updatedAt: Date.now(),
   };

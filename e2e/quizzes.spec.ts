@@ -174,3 +174,31 @@ test("a picture that slowly gets sharp", async ({ room }) => {
   await h.getByRole("listitem").filter({ hasText: "Zoom" }).first().getByRole("link", { name: "Practise" }).click();
   expect(await haze()).toBeGreaterThan(10);
 });
+
+test("playing a shared quiz alone, and landing on its list", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Duel", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no");
+  await h.goto("/library");
+  await h.getByRole("listitem").filter({ hasText: "Duel" }).first().getByRole("button", { name: "Share" }).click();
+  const link = await h.getByLabel("Link to this quiz").inputValue();
+  const p = await room.phone();
+  await p.goto(link);
+  await p.getByRole("button", { name: "Practise alone" }).click();
+  const say = async (answer: string, then: string) => {
+    await p.getByRole("button", { name: new RegExp(`${answer}$`) }).click();
+    await p.getByRole("button", { name: then }).click();
+  };
+  await say("yes", "Next question");
+  await say("no", "See how you did");
+  await p.getByLabel("Your name").fill("Ann");
+  await p.getByRole("button", { name: "Put me on the list" }).click();
+  await expect(p.getByRole("region", { name: "Who played it" })).toContainText("Ann1 of 2");
+  await accessible(p, "score on the list");
+  await expect(h.getByRole("dialog")).toContainText("Ann1 of 2");
+  // Repeating only the mistakes is no second try for the list.
+  await p.getByRole("button", { name: "Practise that one again" }).click();
+  await say("yes", "See how you did");
+  await expect(p.getByRole("button", { name: "Put me on the list" })).toHaveCount(0);
+  await p.goto(link);
+  await expect(p.getByRole("region", { name: "Who played it" })).toContainText("Ann1 of 2");
+});

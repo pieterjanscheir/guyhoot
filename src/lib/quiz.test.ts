@@ -45,7 +45,7 @@ describe("editing", () => {
 
   it("cuts a long title for a revenge quiz without breaking an emoji", () => {
     const quiz = { ...newQuiz(), title: `${"x".repeat(69)}🦉🦉🦉` };
-    const { title } = revengeQuiz(quiz, []);
+    const { title } = revengeQuiz(quiz, [], { suffix: "(revenge)", description: "" });
     expect(title.length).toBeLessThanOrEqual(80);
     expect(title.isWellFormed()).toBe(true);
     expect(title).toMatch(/ \(revenge\)$/);

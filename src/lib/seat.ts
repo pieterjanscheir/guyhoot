@@ -4,6 +4,7 @@
  * nothing and two tabs can be two players. The browser remembers the last one
  * too, so a closed tab can be picked up again.
  */
+import { newId } from "./ids";
 import type { Look } from "./types";
 
 const key = (pin: string) => `guyhoot:seat:${pin}`;
@@ -34,6 +35,17 @@ export function leaveSeat(pin: string) {
   const id = seatInTab(pin);
   sessionStorage.removeItem(key(pin));
   if (id && lastSeat(pin) === id) localStorage.removeItem(LAST);
+}
+
+const PLAYER = "guyhoot:player";
+
+/** Who this browser is on the lists of shared quizzes. */
+export function thisBrowser(): string {
+  const known = localStorage.getItem(PLAYER);
+  if (known) return known;
+  const id = newId();
+  remember(localStorage, PLAYER, id);
+  return id;
 }
 
 const ME = "guyhoot:me";

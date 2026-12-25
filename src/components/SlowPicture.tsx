@@ -13,16 +13,16 @@ export function SlowPicture({ src, startedAt, seconds, clear, className }: {
 }) {
   const [now, setNow] = useState(serverNow);
   const blur = clear ? 0 : haze(now - startedAt, seconds);
-  const hazy = blur > 0;
+  // Also when it is already sharp: a clock that was off may still be put right.
   useEffect(() => {
-    if (!hazy) return;
+    if (clear) return;
     const timer = setInterval(() => setNow(serverNow()), 250);
     return () => clearInterval(timer);
-  }, [hazy]);
+  }, [clear]);
   // The box cuts off the glow around a blurred picture, which would give its colours away early.
   return (
     <span className="mx-auto block w-fit overflow-hidden rounded-3xl" data-haze={blur}>
-      <img src={src} alt="" className={className} style={hazy ? { filter: `blur(${blur}px)` } : undefined} />
+      <img src={src} alt="" className={className} style={blur ? { filter: `blur(${blur}px)` } : undefined} />
     </span>
   );
 }

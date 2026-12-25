@@ -48,7 +48,7 @@ export function translateMessage(language: Language, message: string): string {
   for (const [en, nl] of Object.entries(dutchMessages)) {
     if (!HOLE.test(en)) continue;
     const parts = en.split(HOLE);
-    const pattern = parts.map((part, i) => (i % 2 ? "(.*)" : part.replace(/[.()]/g, "\\$&"))).join("");
+    const pattern = parts.map((part, i) => (i % 2 ? (part === "n" ? "(\\d+)" : "(.*)") : part.replace(/[.()]/g, "\\$&"))).join("");
     const found = new RegExp(`^${pattern}$`, "s").exec(message);
     if (!found) continue;
     const names = parts.filter((_, i) => i % 2);

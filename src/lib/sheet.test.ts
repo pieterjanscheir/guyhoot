@@ -70,3 +70,35 @@ it("never makes a question that cannot be played", () => {
     }
   }));
 });
+
+it("accepts everything up to the limit, and at most two loose ends", () => {
+  const long = sheet(["x".repeat(240), "a".repeat(120), "b", "c", "d", "e", "f", "200", "1 & 6"]);
+  expect(long).toMatchObject({ problems: [], notes: [], questions: [{ seconds: 90 }] });
+  expect(long.questions[0]!.correct).toHaveLength(2);
+  // Ten or more rows: the number in front has two digits.
+  expect(sheet(["12", "Q?", "a", "b", "20", "1"]).questions[0]!.prompt).toBe("Q?");
+  expect(sheet(["12.", "Q?", "a", "b", "20", "1"]).questions[0]!.prompt).toBe("Q?");
+  for (const right of ["1, 2", "1 ,2", "1;2", "1/2", "1 2"]) expect(sheet(["Q?", "a", "b", "20", right]).questions[0]!.correct, right).toHaveLength(2);
+  for (const right of ["about 1", "1 or so", "1x2"]) expect(sheet(["Fine", "a", "b", "20", "1"], ["Q?", "a", "b", "20", right]).problems, right).toHaveLength(1);
+  for (const seconds of ["about 20", "20 s"]) expect(sheet(["Q?", "a", "b", seconds, "1"]).problems, seconds).toHaveLength(1);
+});
+
+it("only skips what is above the first question", () => {
+  const { questions, problems } = sheet(["Good", "a", "b", "20", "1"], ["Bad", "a", "b", "20", "x"]);
+  expect([questions.length, problems.length]).toEqual([1, 1]);
+  expect(sheet(["y".repeat(60), "a", "b", "1", "1"], ["y".repeat(60), "", "b", "20", "1"]).problems[0]).toBe(`Row 2 (${"y".repeat(40)}): needs at least two options.`);
+});
+
+it("three cells are not a spreadsheet, four are", () => {
+  expect(sheet(["Q?", "a", "b"]).problems[0]).toMatch(/^Question 1/);
+  expect(sheet(["Q?", "a", "20", "1"]).problems[0]).toMatch(/^Row 1/);
+});
+
+it("tells a column of row numbers from questions, by looking at all rows", () => {
+  const sums = sheet(["1", "5 + 7 = ?", "10", "12", "20", "2"], ["2", "Next?", "a", "b", "20", "1"], ["3"], ["4", ""]);
+  expect([sums.problems, sums.questions.map((q) => q.prompt)]).toEqual([[], ["5 + 7 = ?", "Next?"]]);
+  expect(sums.questions[0]!.options.find((o) => o.id === sums.questions[0]!.correct[0])!.text).toBe("12");
+  const { questions, problems } = sheet(["Good?", "a", "b", "20", "1"], ["", "Antwerp", "Ghent", "Bruges", "20", "2"]);
+  expect(questions).toHaveLength(1);
+  expect(problems).toEqual(["Row 2 (): has no question."]);
+});

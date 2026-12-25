@@ -20,7 +20,7 @@ it("every translation is used, and keeps the names and numbers of the original",
 
 it("everything the rules, the server and the paste box say has a translation", () => {
   const found = [
-    ...rules.matchAll(/(?:Error|\badd|\breturn|\bproblem) ?\(?(?:"([^"\n]+\.)"|`([^`\n]+\.)`)/g),
+    ...rules.matchAll(/(?:Error|Trouble|\badd|\breturn|\bproblem) ?\(?(?:"([^"\n]+\.)"|`([^`\n]+\.)`)/g),
     ...rules.matchAll(/message: "([^"]+)"/g),
     ...rules.matchAll(/remark\(`([^`]+)`/g),
   ].map((m) => (m[1] ?? m[2])!.replace(/\$\{.*?\}(?=[^}]|$)/g, "7"))
@@ -31,6 +31,7 @@ it("everything the rules, the server and the paste box say has a translation", (
 
 it("translates a message inside a message, and leaves someone's own words alone", () => {
   expect(translateMessage("nl", "Question 3: mark a right answer.")).toBe("Vraag 3: duid een juist antwoord aan.");
+  expect(translateMessage("nl", 'Question 1 (Wie?): cannot read "Antwoord: Brussel".')).toBe('Vraag 1 (Wie?): bevat iets onleesbaars: "Antwoord: Brussel".');
   expect(translateMessage("nl", 'Question 2 (Why (me): now?): "3.5 $& m" is read as 3.5 $& m.')).toBe('Vraag 2 (Why (me): now?): "3.5 $& m" wordt gelezen als 3.5 $& m.');
 });
 

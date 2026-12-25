@@ -1,9 +1,16 @@
 import { expect, test } from "vitest";
 import { quizProblems } from "./engine";
 import { newQuiz } from "./quiz";
-import { EXAMPLE, parseQuizText } from "./quiz-text";
+import { AI_INSTRUCTIONS, EXAMPLE, EXAMPLE_NL, parseQuizText } from "./quiz-text";
 
 const one = (text: string) => parseQuizText(text).questions[0]!;
+
+test("the Dutch example says the same", () => {
+  const [en, nl] = [EXAMPLE, EXAMPLE_NL].map(parseQuizText);
+  expect(nl!.problems).toEqual([]);
+  expect(nl!.questions.map((q) => [q.type, q.options.length, q.correct.length, q.target])).toEqual(en!.questions.map((q) => [q.type, q.options.length, q.correct.length, q.target]));
+  expect(AI_INSTRUCTIONS).toContain("[LANGUAGE]");
+});
 
 test("the example shows every kind and is ready to host", () => {
   const { questions, problems } = parseQuizText(EXAMPLE);
