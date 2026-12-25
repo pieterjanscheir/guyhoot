@@ -21,6 +21,8 @@ export const test = base.extend<{ room: Room }>({
       const page = await context.newPage();
       // WebKit reports a page load that is cut short by going elsewhere as an error.
       page.on("pageerror", (e) => { if (!/_rsc=.*access control checks/.test(e.message)) errors.push(e.message); });
+      // What next.config.ts does not allow a page to load.
+      page.on("console", (m) => { if (/Content.Security.Policy/i.test(m.text())) errors.push(m.text()); });
       await page.setViewportSize(size);
       pages.push(page);
       return page;
