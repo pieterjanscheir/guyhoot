@@ -284,10 +284,11 @@ it("switches the speed bonus off, and gives more time", async () => {
   const pin = await local.createGame("sample-belgium");
   await local.joinGame(pin, { name: "Ann", look });
   await local.setCalm(pin, true);
+  await local.setRoomy(pin, true);
   await step(pin);
   await step(pin);
   const before = game(pin).phaseEndsAt!;
   await local.extendQuestion(pin, 0);
-  expect(game(pin)).toMatchObject({ calm: true, phase: "question" });
+  expect(game(pin)).toMatchObject({ calm: true, roomy: true, phase: "question" });
   expect(game(pin).phaseEndsAt).toBeGreaterThan(before);
 });

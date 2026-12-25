@@ -4,7 +4,7 @@ import { Otter } from "@/components/Otter";
 import { RunningGame } from "@/components/RecentGames";
 import { Token, TOKENS } from "@/components/Token";
 import { useAsking, type Action } from "@/components/ui";
-import { libraryLink, removePlayer, setApart, setCalm, setLength, setLocked, setTeams, shuffleGame } from "@/lib/backend";
+import { libraryLink, removePlayer, setApart, setCalm, setLength, setLocked, setRoomy, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
 import { asking, LENGTHS, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
 import { JoinCode } from "./Room";
@@ -36,6 +36,7 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
         <button className="btn" disabled={busy || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice otter")}</button>
         <button className="btn" onClick={() => queue(() => shuffleGame(game.pin))}>{game.shuffled ? t("Shuffled ✓") : t("Shuffle")}</button>
         <button className="btn" title={t("When it does not, a right answer earns the same however long it took")} onClick={() => queue(() => setCalm(game.pin, !game.calm))}>{game.calm ? t("Speed does not count") : t("Speed counts")}</button>
+        <button className="btn" title={t("Twice as long for every question, for children or grandparents")} onClick={() => queue(() => setRoomy(game.pin, !game.roomy))}>{game.roomy ? t("Double time") : t("Normal time")}</button>
         {game.quiz.questions.some((q) => (q.image && q.type !== "pin") || q.clip) && (
           <button className="btn" title={t("For people who do not see the big screen")} onClick={() => queue(() => setApart(game.pin, !game.apart))}>{game.apart ? t("Pictures and sound on phones too") : t("Pictures and sound only here")}</button>
         )}

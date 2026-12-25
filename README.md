@@ -20,7 +20,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Brainstorm:** after a word cloud, *Vote on these* turns the words given most into a poll, as the next question. Hide a word first and it is left out.
 - **A wrong question:** press "Does not count" at the answer. Shells, streaks and a used Big Splash go back to what they were; one more press undoes it.
 - **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
-- **Speed:** the lobby can switch the speed bonus off, so a right answer always earns the same.
+- **Speed:** the lobby can switch the speed bonus off, so a right answer always earns the same, and can give twice the time for every question.
 - **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door. 📲 there lets a player with an empty battery carry on elsewhere, shells included.
 - **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.

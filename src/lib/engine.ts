@@ -345,6 +345,15 @@ export function setCalm(game: Game, calm: boolean): Game {
   return { ...game, calm: calm || undefined };
 }
 
+/** Twice the time, for a room with children or grandparents. */
+export function setRoomy(game: Game, roomy: boolean): Game {
+  if (game.phase !== "lobby") throw new GameError("The rules are fixed once the game has started.");
+  return { ...game, roomy: roomy || undefined };
+}
+
+/** How long a question stays open in this game. */
+export const secondsFor = (game: Pick<Game, "roomy">, q: Question): number => q.seconds * (game.roomy ? 2 : 1);
+
 /** For people who do not see the big screen: phones get its pictures and sounds as well. */
 export function setApart(game: Game, apart: boolean): Game {
   if (game.phase !== "lobby") throw new GameError("The rules are fixed once the game has started.");
@@ -455,7 +464,7 @@ export function tick(game: Game, now: number): Game {
 function openQuestion(game: Game, now: number): Game {
   const q = currentQuestion(game);
   if (!q) return game;
-  return enter(game, "question", now, q.seconds * 1000);
+  return enter(game, "question", now, secondsFor(game, q) * 1000);
 }
 
 /** The host gives everyone a little longer for this question, unless it just closed. */
@@ -610,11 +619,11 @@ function pointsFor(
   return (base + bonus) * (q.double ? 2 : 1) * (a.bigHoot ? 2 : 1);
 }
 
-function speedBonus(q: Question, ms: number): number {
-  return Math.round(SPEED_POINTS * (1 - Math.min(1, ms / (q.seconds * 1000))));
+function speedBonus(seconds: number, ms: number): number {
+  return Math.round(SPEED_POINTS * (1 - Math.min(1, ms / (seconds * 1000))));
 }
 
-const basePoints = (game: Game, q: Question, a: Answer) => BASE_POINTS + (game.calm ? 0 : speedBonus(q, a.ms));
+const basePoints = (game: Game, q: Question, a: Answer) => BASE_POINTS + (game.calm ? 0 : speedBonus(secondsFor(game, q), a.ms));
 
 type Verdict = { correct: boolean | null; base?: number };
 
@@ -873,7 +882,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       id: q.id,
       type: q.type,
       prompt: q.prompt,
-      seconds: q.seconds,
+      seconds: secondsFor(game, q),
       double: q.double,
       multiple: isMultiple(q),
       unit: q.unit,

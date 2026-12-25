@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { randomLook } from "@/components/Otter";
 import { answerQuestion, joinGame } from "@/lib/backend";
-import { currentQuestion } from "./engine";
+import { currentQuestion, secondsFor } from "./engine";
 import { place, placeText } from "./spot";
 import type { Game, Question } from "./types";
 
@@ -63,7 +63,7 @@ export function useBots(game: Game) {
               ...guess(q),
               bigHoot: Math.random() < 0.12,
             }).catch(() => {}),
-          1200 + Math.random() * Math.min(9000, q.seconds * 700),
+          1200 + Math.random() * Math.min(9000, secondsFor(game, q) * 700),
         ),
       );
     return () => timers.forEach(clearTimeout);

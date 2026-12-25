@@ -10,7 +10,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer, voteOn } from "@/lib/backend";
-import { amount, average, currentQuestion, fastest, grouped, isMultiple, shownOptions, stragglers } from "@/lib/engine";
+import { amount, average, currentQuestion, fastest, grouped, isMultiple, secondsFor, shownOptions, stragglers } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
@@ -79,7 +79,7 @@ export function Round({ game }: { game: Game }) {
       </div>
       <div className={`grid flex-1 items-center gap-6 ${q.image && q.type !== "pin" ? "lg:grid-cols-2" : ""}`}>
         {q.image && q.type !== "pin" && (q.slow
-          ? <SlowPicture src={q.image} startedAt={game.phaseStartedAt} seconds={q.seconds} clear={phase === "reveal"} className={full ? "max-h-[42vh]" : "max-h-[52vh]"} />
+          ? <SlowPicture src={q.image} startedAt={game.phaseStartedAt} seconds={secondsFor(game, q)} clear={phase === "reveal"} className={full ? "max-h-[42vh]" : "max-h-[52vh]"} />
           : <img src={q.image} alt="" className={`mx-auto rounded-3xl object-contain ${full ? "max-h-[42vh]" : "max-h-[52vh]"}`} />)}
         {q.type === "estimate"
           ? <Estimates q={q} game={game} reveal={phase === "reveal"} />

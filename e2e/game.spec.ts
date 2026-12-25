@@ -164,12 +164,15 @@ test("teams and shuffle", async ({ room }) => {
   await expect(h.getByText("Shuffled")).toBeVisible();
   await h.getByRole("button", { name: "Speed counts" }).click();
   await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
+  await h.getByRole("button", { name: "Normal time" }).click();
+  await expect(h.getByRole("button", { name: "Double time" })).toBeVisible();
   // Another round goes by the same rules.
   await start(h);
   await end(h);
   await h.getByRole("button", { name: "Play again" }).click();
   await h.waitForURL((url) => !url.pathname.endsWith(pin));
   await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
+  await expect(h.getByRole("button", { name: "Double time" })).toBeVisible();
   await expect(h.getByLabel("Play in teams")).toHaveValue("3");
 });
 

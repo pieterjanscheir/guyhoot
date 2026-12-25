@@ -44,7 +44,7 @@ const step = fc.oneof(
   { weight: 3, arbitrary: fc.record({ do: fc.constant("join" as const), who }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("leave" as const), who }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("move" as const), who, to: who }) },
-  { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("auto" as const, "calm" as const, "lock" as const, "apart" as const), on: fc.boolean() }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("auto" as const, "calm" as const, "roomy" as const, "lock" as const, "apart" as const), on: fc.boolean() }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constantFrom("teams" as const, "team" as const), who, n: fc.nat(4) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("length" as const), n: fc.constantFrom(0, 5) }) },
   { weight: 4, arbitrary: fc.record({ do: fc.constantFrom("accept" as const, "unaccept" as const, "count" as const, "discount" as const, "vote" as const, "more" as const) }) },
@@ -107,6 +107,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 }, asyn
           }
           case "auto": return [() => t.mutation(api.games.setAuto, { ...host, auto: s.on }), () => engine.setAuto(twin, s.on, now)];
           case "calm": return [() => t.mutation(api.games.setCalm, { ...host, calm: s.on }), () => engine.setCalm(twin, s.on)];
+          case "roomy": return [() => t.mutation(api.games.setRoomy, { ...host, roomy: s.on }), () => engine.setRoomy(twin, s.on)];
           case "apart": return [() => t.mutation(api.games.setApart, { ...host, apart: s.on }), () => engine.setApart(twin, s.on)];
           case "lock": return [() => t.mutation(api.games.setLocked, { ...host, locked: s.on }), () => ({ ...twin, locked: s.on })];
           case "teams": return [() => t.mutation(api.games.setTeams, { ...host, teams: s.n }), () => engine.setTeams(twin, s.n)];

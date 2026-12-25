@@ -52,6 +52,17 @@ describe("a round", () => {
     expect(e.setCalm(e.setCalm(start("Ann"), true), false).calm).toBeUndefined();
     expect(() => e.setCalm(open(start("Ann")), true)).toThrow(/rules are fixed/);
   });
+  it("stays open twice as long in a game with double time, bonus included", () => {
+    const lobby = e.setRoomy(start("Ann", "Bo"), true);
+    let g = open(lobby);
+    expect(g.phaseEndsAt! - g.phaseStartedAt).toBe(g.quiz.questions[0]!.seconds * 2000);
+    expect(e.playerView(g, "Ann")!.question!.seconds).toBe(g.quiz.questions[0]!.seconds * 2);
+    // Halfway through the double time is as fast as halfway through the normal one.
+    g = say(say(g, "Ann", g.phaseStartedAt + g.quiz.questions[0]!.seconds * 1000, ["a"]), "Bo", g.phaseEndsAt! - 1, ["b"]);
+    expect(g.players.Ann!.score).toBe(125);
+    expect(e.setRoomy(lobby, false).roomy).toBeUndefined();
+    expect(() => e.setRoomy(g, false)).toThrow(/rules are fixed/);
+  });
   it("has no prize for the quickest when speed does not count", () => {
     const game = (calm: boolean): Game => {
       const g = e.setCalm(start("Ann"), calm);

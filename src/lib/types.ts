@@ -113,6 +113,8 @@ export type Game = {
   remoteCodeAt?: number;
   /** A right answer earns the same however long it took. */
   calm?: boolean;
+  /** Every question stays open twice as long. */
+  roomy?: boolean;
   /** Phones show pictures and play sounds too, for people who do not see the big screen. */
   apart?: boolean;
   /** Everyone against the quiz: one score for the whole room, and no ranking. */

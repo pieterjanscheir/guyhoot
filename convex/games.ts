@@ -91,7 +91,7 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
   const after = rule(() => step(before));
   if (after === before) return;
 
-  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, together, length, calm, apart, auto, closedAt, closestAt, quiz } = after;
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, together, length, calm, roomy, apart, auto, closedAt, closestAt, quiz } = after;
   let { nextPin } = after;
   if (phase === "finished" && doc.phase !== "finished") {
     const later = await ctx.db
@@ -100,7 +100,7 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
       .take(NEARBY_GAMES);
     nextPin = engine.preparedNext(doc, later, Date.now());
   }
-  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, together, length, calm, apart, auto, nextPin, closedAt, closestAt, ...(quiz !== before.quiz && { quiz }) });
+  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, together, length, calm, roomy, apart, auto, nextPin, closedAt, closestAt, ...(quiz !== before.quiz && { quiz }) });
   for (const row of players) {
     const next = after.players[row.id];
     if (next && next !== before.players[row.id]) await ctx.db.patch(row._id, next);
@@ -252,6 +252,12 @@ export const setLength = mutation({
   args: { owner: v.string(), pin: v.string(), length: v.number() },
   handler: async (ctx, { owner, pin, length }) =>
     change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setLength(g, length)),
+});
+
+export const setRoomy = mutation({
+  args: { owner: v.string(), pin: v.string(), roomy: v.boolean() },
+  handler: async (ctx, { owner, pin, roomy }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setRoomy(g, roomy)),
 });
 
 export const setCalm = mutation({
