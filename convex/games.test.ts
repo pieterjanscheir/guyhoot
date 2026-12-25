@@ -421,3 +421,18 @@ it("lets one phone of the host move the game on, for the whole evening", async (
   // Still linked to the finished game, which no longer points anywhere.
   expect((await see(phone))!.nextPin).toBeUndefined();
 });
+
+it("shows a player their own answers, and only after the end", async () => {
+  const { t, pin, next, wait, say } = await setup();
+  await next();
+  await wait(4000);
+  await say(ann, "a");
+  await say(bo, "c");
+  await wait(0);
+  const back = (playerId: string) => t.query(api.games.review, { pin, playerId });
+  expect(await back(ann)).toEqual([]);
+  await t.mutation(api.games.end, { owner, pin });
+  expect(await back(ann)).toMatchObject([{ correct: false, answers: ["Three"] }]);
+  expect(await back(bo)).toMatchObject([{ correct: true, given: "Three" }]);
+  expect(await back("x".repeat(24))).toEqual([]);
+});

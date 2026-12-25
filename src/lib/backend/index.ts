@@ -37,6 +37,7 @@ export const {
   pickTeam,
   removePlayer,
   usePlayerGame,
+  useReview,
   useGameExists,
   joinGame,
   answerQuestion,

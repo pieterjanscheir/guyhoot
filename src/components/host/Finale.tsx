@@ -7,10 +7,10 @@ import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame, saveQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { awards, correctLabels, hardQuestions, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
+import { awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
 import { revengeQuiz } from "@/lib/quiz";
 import { Teams } from "./Teams";
-import type { Answer, Game, Question } from "@/lib/types";
+import type { Game, Question } from "@/lib/types";
 
 export function Finale({ game }: { game: Game }) {
   const t = useT();
@@ -40,7 +40,7 @@ export function Finale({ game }: { game: Game }) {
         rank, player.name, ...(game.teams ? [t(TOKENS[player.team ?? 0]!.name)] : []), player.score, player.correctCount, player.bestStreak,
         ...questions.map(({ question }) => {
           const a = game.answers[question.id]?.[player.id];
-          return a ? given(question, a, message) : "";
+          return a ? inWords(question, a, message) : "";
         }),
       ]),
     ];
@@ -114,15 +114,6 @@ export function Finale({ game }: { game: Game }) {
   );
 }
 
-/** What someone answered, in words. */
-function given(q: Question, a: Answer, message: (text: string) => string): string {
-  if (q.type === "pin") return message(a.correct ? "On the spot" : "Next to it");
-  if (isTyped(q)) return a.text;
-  // The order they tapped matters only here.
-  if (q.type === "order") return a.choices.map((id) => q.options.find((o) => o.id === id)?.text).join(" > ");
-  return q.options.filter((o) => a.choices.includes(o.id)).map((o) => (q.type === "boolean" ? message(o.text) : o.text)).join(" / ");
-}
-
 /** Everyone who gave the same answer together, right answers first. */
 function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
   const message = useMessage();
@@ -130,7 +121,7 @@ function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
   for (const [id, a] of Object.entries(game.answers[question.id] ?? {})) {
     const player = game.players[id];
     if (!player) continue;
-    const text = given(question, a, message);
+    const text = inWords(question, a, message);
     // Two options may read the same, and "Bat" and "bat" are one answer.
     const key = isTyped(question) ? normalise(text) || text : (question.type === "order" ? a.choices : a.choices.toSorted()).join();
     const group = groups.get(key) ?? { text, correct: a.correct === true, names: [] };

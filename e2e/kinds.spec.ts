@@ -54,6 +54,14 @@ test("putting things in order, then a word cloud", async ({ room, browserName })
   await expect(h.getByRole("list", { name: "Everyone's words" }).getByRole("listitem")).toHaveText(["Cosy, 2 times"]);
   await expect(ann.getByText("Thanks for your word")).toBeVisible();
   if (browserName === "chromium") await accessible(h, "word cloud");
+  await h.getByRole("button", { name: /^Cosy/ }).click();
+  await expect(h.getByText("Cosy")).toHaveCount(0);
+  await h.getByRole("button", { name: "Final results" }).click();
+  await bo.getByText("The one you missed").click();
+  await expect(bo.getByText("You said: Whale > Owl > Ant")).toBeVisible();
+  if (browserName === "chromium") await accessible(bo, "what you missed");
+  await expect(ann.getByText("You finished")).toBeVisible();
+  await expect(ann.getByText("you missed")).toHaveCount(0);
 });
 
 test("extra time, a name from the dice, and answering with the keyboard", async ({ room }) => {

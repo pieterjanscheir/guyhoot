@@ -330,6 +330,18 @@ export const play = query({
   },
 });
 
+/** Apart from `play`, so it is only read by those who look back. */
+export const review = query({
+  args: { pin: v.string(), playerId: v.string() },
+  handler: async (ctx, { pin, playerId }) => {
+    const game = await findGame(ctx, pin);
+    const player = game && (await findPlayer(ctx, game._id, playerId));
+    if (!player || game.phase !== "finished") return [];
+    const mine = await ctx.db.query("answers").withIndex("by_player", (q) => q.eq("game", game._id).eq("player", playerId)).collect();
+    return engine.review(toGame(game, [player], mine), playerId);
+  },
+});
+
 export const join = mutation({
   args: { pin: v.string(), id: v.string(), name: v.string(), look, bot: v.optional(v.boolean()) },
   handler: async (ctx, { pin, ...input }) => {

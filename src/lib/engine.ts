@@ -14,6 +14,7 @@ import type {
   Question,
   Quiz,
   RemoteView,
+  ReviewLine,
   TeamStanding,
 } from "./types";
 
@@ -654,6 +655,30 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
     teamCount: game.teams ?? 0,
     nextPin: game.phase === "finished" || game.phase === "lobby" ? game.nextPin : undefined,
   };
+}
+
+/** What someone answered, in words. `say` translates the words that are ours and not the host's. */
+export function inWords(q: Question, a: Pick<Answer, "text" | "choices" | "correct">, say = (text: string) => text): string {
+  if (q.type === "pin") return say(a.correct ? "On the spot" : "Next to it");
+  if (isTyped(q)) return a.text;
+  // The order they tapped matters only here.
+  if (q.type === "order") return a.choices.map((id) => q.options.find((o) => o.id === id)?.text).join(" > ");
+  return q.options.filter((o) => a.choices.includes(o.id)).map((o) => (q.type === "boolean" ? say(o.text) : o.text)).join(" / ");
+}
+
+/**
+ * Everything one player answered, once the game is over. Leaves out questions
+ * that were closed before this player came in, and those the game never reached.
+ */
+export function review(game: Game, playerId: string): ReviewLine[] {
+  const me = game.players[playerId];
+  if (!me || game.phase !== "finished") return [];
+  return game.quiz.questions.flatMap((q, i) => {
+    const closed = game.closedAt?.[i];
+    if (!isScored(q) || closed === undefined || closed < me.joinedAt) return [];
+    const a = game.answers[q.id]?.[playerId];
+    return [{ type: q.type, prompt: q.prompt, given: a ? inWords(q, a) : null, answers: correctLabels(q), correct: a?.correct === true }];
+  });
 }
 
 /* ---------- the host's phone ---------- */

@@ -9,7 +9,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Score } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { newId } from "../ids";
-import type { Game, GameSummary, Look, PlayerView, Quiz, RemoteView } from "../types";
+import type { Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
 import { client } from "./client";
 
 /** Anything that is not a rule telling the user no. */
@@ -283,6 +283,8 @@ export function usePlayerGame(pin: string, playerId: string | null): PlayerView 
   const view = useQuery(api.games.play, playerId ? { pin, playerId } : "skip");
   return playerId ? view : null;
 }
+
+export const useReview = (pin: string, playerId: string): ReviewLine[] | undefined => useQuery(api.games.review, { pin, playerId });
 
 export function useGameExists(pin: string): boolean | undefined {
   return useQuery(api.games.exists, { pin });

@@ -131,6 +131,9 @@ export type GameSummary = {
   winningTeams: number[];
 };
 
+/** One question of a finished game, as one player answered it. */
+export type ReviewLine = { type: QuestionType; prompt: string; given: string | null; answers: string[]; correct: boolean };
+
 /** What the host's phone shows. It knows the answers all the time. */
 export type RemoteView = {
   pin: string;

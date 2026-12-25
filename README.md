@@ -25,6 +25,8 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Revenge:** the final screen can turn the questions most of the room got wrong into a new quiz.
 - **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
 - **Who said what:** the final screen shows per question who gave which answer.
+- **What you missed:** at the end every phone lists its own mistakes with the right answers.
+- **Rude words:** click a word in a cloud, or a typed answer, and it leaves the big screen.
 - **Reactions:** between questions phones can send 👏 😂 😮 🔥 ❤️, which float over the big screen.
 - **Music:** quiet and made up on the spot, off until the host turns it on.
 - **More time:** *+10 seconds* keeps a question open longer.

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { BODIES, EYES, HATS, Owl, randomLook } from "@/components/Owl";
 import { NewVersion } from "@/components/NewVersion";
 import { AnswerForm } from "@/components/player/AnswerForm";
+import { Review } from "@/components/player/Review";
 import { CheerBar } from "@/components/player/CheerBar";
 import { cheerable } from "@/lib/cheers";
 import { Centre, Result, TeamLine } from "@/components/player/Result";
@@ -158,6 +159,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             {view.nextPin
               ? <div className="mt-8"><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></div>
               : <p className="mt-6 text-mist">{t("Stay here for another round: the next game shows up by itself.")}</p>}
+            <Review pin={view.pin} playerId={playerId} />
             <Link className="btn btn-quiet mt-4" href="/">{t("Done")}</Link>
           </Centre>
         )}

@@ -231,3 +231,33 @@ it("an estimate is never a question for the revenge", () => {
   const g = play(seat(quizOf(ask("1", { type: "estimate", options: [], correct: [], target: 10 }), ask("2")), "Ann", "Bo", "Cy"), {}, {});
   expect(e.hardQuestions(e.endGame(g, 0)).map((q) => q.id)).toEqual(["2"]);
 });
+
+describe("looking back on a phone", () => {
+  const bool = { ...ask("2"), type: "boolean" as const, options: [{ id: "t", text: "True" }, { id: "f", text: "False" }], correct: ["t"] };
+  it("lists what one player answered, after the end", () => {
+    const poll = { ...ask("3"), type: "poll" as const, correct: [] };
+    let g = seat(quizOf(ask("1"), bool, poll, ask("4"), ask("5")), "Ann");
+    const closed = (id: string, choices: string[], correct: boolean) => ({ [id]: { Ann: { choices, text: "", bigHoot: false, ms: 1, correct, points: 0 } } });
+    g = { ...g, phase: "finished", index: 3, closedAt: [10, 20, 30, 40], answers: { ...closed("1", ["a"], true), ...closed("2", ["f"], false), ...closed("3", ["a"], false) } };
+    expect(e.review(g, "Ann").map((l) => [l.prompt, l.type, l.given, l.correct])).toEqual([
+      [ask("1").prompt, "choice", ask("1").options[0]!.text, true],
+      [bool.prompt, "boolean", "False", false],
+      [ask("4").prompt, "choice", null, false],
+    ]);
+    expect(e.review(g, "Ann")[1]!.answers).toEqual(["True"]);
+    expect(e.review({ ...g, players: { Ann: { ...g.players.Ann!, joinedAt: 15 } } }, "Ann")).toHaveLength(2);
+    expect(e.review({ ...g, phase: "standings" }, "Ann")).toEqual([]);
+    expect(e.review(g, "Bo")).toEqual([]);
+  });
+  it("puts every kind of answer in words", () => {
+    const a = (choices: string[], text = "", correct = false) => ({ choices, text, correct });
+    const upper = (s: string) => s.toUpperCase();
+    expect(e.inWords(bool, a(["f"]), upper)).toBe("FALSE");
+    expect(e.inWords({ ...ask("1"), type: "pin" }, a([], "1,2", true), upper)).toBe("ON THE SPOT");
+    expect(e.inWords({ ...ask("1"), type: "pin" }, a([], "1,2"))).toBe("Next to it");
+    expect(e.inWords({ ...ask("1"), type: "text" }, a([], "owl"), upper)).toBe("owl");
+    const list = [{ id: "x", text: "X" }, { id: "y", text: "Y" }];
+    expect(e.inWords({ ...ask("1"), type: "order", options: list }, a(["y", "x"]), upper)).toBe("Y > X");
+    expect(e.inWords({ ...ask("1"), type: "choice", options: list }, a(["y", "x"]), upper)).toBe("X / Y");
+  });
+});

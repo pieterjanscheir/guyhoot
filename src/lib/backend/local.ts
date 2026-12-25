@@ -8,7 +8,7 @@ import { accepts, type Cheer } from "../cheers";
 import { addScore, cleanScore, publicScores, type Score, type ScoreEntry } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { sampleQuizzes } from "../samples";
-import type { Game, GameSummary, Look, PlayerView, RemoteView, Quiz } from "../types";
+import type { Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
 
 const QUIZZES = "guyhoot:quizzes";
 const gameKey = (pin: string) => `guyhoot:game:${pin}`;
@@ -274,6 +274,11 @@ export function usePlayerGame(
     const view = game && (playerId ? engine.playerView(game, playerId) : null);
     return view?.nextPin && !engine.canJoin(target) ? { ...view, nextPin: undefined } : view;
   }, [game, target, playerId]);
+}
+
+export function useReview(pin: string, playerId: string): ReviewLine[] | undefined {
+  const game = useStored<Game>(gameKey(pin));
+  return useMemo(() => (game ? engine.review(game, playerId) : undefined), [game, playerId]);
 }
 
 /** Lets the join form check a PIN before asking for a name. */
