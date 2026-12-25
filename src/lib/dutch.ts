@@ -179,6 +179,7 @@ export const dutch = {
   "Disconnect the phone": "Gsm loskoppelen",
   "This phone is not the remote control": "Deze gsm is niet de afstandsbediening",
   "Press 📱 on the big screen and scan the code there.": "Druk op 📱 op het grote scherm en scan de code daar.",
+  "Go to the other game": "Naar het andere spel",
   "Start as soon as someone is in.": "Start zodra er iemand is.",
   "Start when everyone is in.": "Start als iedereen er is.",
   "That was it. The results are on the big screen.": "Dat was het. De uitslag staat op het grote scherm.",

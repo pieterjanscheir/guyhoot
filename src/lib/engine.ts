@@ -691,11 +691,18 @@ export const sameEvening = (game: Pick<Game, "phase" | "createdAt">, now: number
 export const inheritedRemote = (previous: Pick<Game, "remote" | "createdAt"> | null | undefined, now: number): string | undefined =>
   previous && now - previous.createdAt < SAME_EVENING_MS ? previous.remote : undefined;
 
-/** The code works once. The phone that used it may ask again, after a lost reply. */
-export function checkClaim(game: Pick<Game, "remote" | "remoteCode">, code: string, key: string): void {
-  if (game.remote === key) return;
-  if (!game.remoteCode || game.remoteCode !== code || !/^[0-9a-f]{24}$/.test(key))
+const CODE_MS = 10 * 60 * 1000;
+
+/**
+ * The code works once, for ten minutes, and not after the game. False when this
+ * phone is the remote already: asking again, after a lost reply, changes nothing.
+ */
+export function claims(game: Pick<Game, "phase" | "remote" | "remoteCode" | "remoteCodeAt">, code: string, key: string, now: number): boolean {
+  if (game.remote === key) return false;
+  const open = game.phase !== "finished" && now - (game.remoteCodeAt ?? 0) < CODE_MS;
+  if (!open || !game.remoteCode || game.remoteCode !== code || !/^[0-9a-f]{24}$/.test(key))
     throw new GameError("That code does not work any more. Press 📱 on the big screen for a new one.");
+  return true;
 }
 
 /** Needs only the answers to the current question. */

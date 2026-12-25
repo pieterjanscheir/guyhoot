@@ -178,8 +178,13 @@ describe("the host's phone", () => {
     await new Promise((resolve) => setTimeout(resolve, 2));
     const later = await local.createGame("sample-web");
     expect(game(later).remote).toBe(remote);
-    await local.dropRemote(later);
+    await local.endGame(later);
+    await local.dropRemote(prepared);
     expect([pin, prepared, later].map((one) => game(one).remote)).toEqual([undefined, undefined, undefined]);
+    await expect(local.claimRemote(later, "c".repeat(24))).rejects.toThrow(/does not work/);
+    await local.inviteRemote(pin);
+    await local.withdrawRemote(pin);
+    expect(game(pin).remoteCode).toBeUndefined();
   });
 });
 

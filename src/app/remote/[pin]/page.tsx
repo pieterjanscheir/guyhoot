@@ -49,8 +49,8 @@ function Remote({ view }: { view: RemoteView }) {
   const seconds = useSecondsLeft(phase === "question" ? view.phaseEndsAt : null);
   useWakeLock(phase !== "finished");
   useEffect(() => {
-    if (nextPin) router.replace(`/remote/${nextPin}`);
-  }, [nextPin, router]);
+    if (nextPin && phase === "finished") router.replace(`/remote/${nextPin}`);
+  }, [nextPin, phase, router]);
 
   const label = nextStep({ phase, index, total, slide: question?.type === "slide" });
   const next = () => run(() => advanceGame(pin, { phase, index }, remoteKey()));
@@ -65,6 +65,7 @@ function Remote({ view }: { view: RemoteView }) {
       {phase === "lobby" && (
         <p className="card text-xl">{t(view.players === 1 ? "{n} owl" : "{n} owls", { n: view.players })}. {view.players === 0 ? t("Start as soon as someone is in.") : t("Start when everyone is in.")}</p>
       )}
+      {phase === "lobby" && nextPin && <Link className="btn" href={`/remote/${nextPin}`}>{t("Go to the other game")}</Link>}
       {phase === "finished" && <h1 className="card text-2xl font-bold">{t("That was it. The results are on the big screen.")}</h1>}
       {question && (
         <section className="card">

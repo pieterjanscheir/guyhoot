@@ -322,6 +322,10 @@ export async function inviteRemote(pin: string): Promise<void> {
   await mutate(api.games.inviteRemote, { owner: ownerKey(), pin, code: newId() });
 }
 
+export async function withdrawRemote(pin: string): Promise<void> {
+  await mutate(api.games.withdrawRemote, { owner: ownerKey(), pin });
+}
+
 export async function dropRemote(pin: string): Promise<void> {
   await mutate(api.games.dropRemote, { owner: ownerKey(), pin });
 }

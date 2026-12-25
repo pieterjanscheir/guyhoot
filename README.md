@@ -17,7 +17,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Big Hoot:** once per game, before answering. Right doubles the acorns, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
 - **Speed:** the lobby can switch the speed bonus off, so a right answer always earns the same.
-- **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once, and the phone stays the remote for the whole evening.
+- **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door.
 - **Shuffle:** in the lobby, mixes questions and options for that game. Opening polls stay first.
 - **Your owl:** a phone remembers its name and owl for the next time.

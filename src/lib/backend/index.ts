@@ -44,6 +44,7 @@ export const {
   sendCheer,
   useCheers,
   inviteRemote,
+  withdrawRemote,
   dropRemote,
   claimRemote,
   useRemoteGame,

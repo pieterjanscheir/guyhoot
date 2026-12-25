@@ -131,9 +131,9 @@ function Order({ q, pin, answers, reveal }: { q: Question; pin: string; answers:
 }
 
 /** What the host clicked away: not every joke is fit for a big screen. */
-function useHidden(): [Set<string>, (text: string) => void] {
+function useHidden(): [Set<string>, (key: string) => void] {
   const [hidden, setHidden] = useState(new Set<string>());
-  return [hidden, (text) => setHidden((now) => new Set(now).add(text))];
+  return [hidden, (key) => setHidden((now) => new Set(now).add(key))];
 }
 
 /** Bigger means more people typed it. Nothing shows before the end, so nobody copies. */
@@ -141,14 +141,14 @@ function Cloud({ answers, reveal }: { answers: Answer[]; reveal: boolean }) {
   const t = useT();
   const [hidden, hide] = useHidden();
   if (!reveal) return <p className="text-center text-3xl text-mist">{t("Type a word on your phone")}</p>;
-  const words = grouped(answers).filter((w) => !hidden.has(w.text)).slice(0, 40);
+  const words = grouped(answers).filter((w) => !hidden.has(w.key)).slice(0, 40);
   if (words.length === 0 && hidden.size === 0) return <p className="text-center text-3xl text-mist">{t("Nobody found a word")}</p>;
   const most = words[0]?.count ?? 1;
   return (
     <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label={t("Everyone's words")}>
       {words.map((w, i) => (
         <li key={w.text} className="max-w-full animate-pop font-extrabold break-words" style={{ fontSize: `${1.4 + 2.6 * (w.count / most)}rem`, color: TOKENS[i % TOKENS.length]!.color, animationDelay: `${i * 40}ms` }}>
-          <button className="max-w-full rounded-lg break-words hover:line-through" title={t("Hide this")} onClick={() => hide(w.text)}>{w.text}{w.count > 1 && <span className="sr-only">, {t("{n} times", { n: w.count })}</span>}</button>
+          <button className="max-w-full rounded-lg break-words hover:line-through" title={t("Hide this")} onClick={() => hide(w.key)}>{w.text}{w.count > 1 && <span className="sr-only">, {t("{n} times", { n: w.count })}</span>}</button>
         </li>
       ))}
     </ul>
@@ -156,13 +156,13 @@ function Cloud({ answers, reveal }: { answers: Answer[]; reveal: boolean }) {
 }
 
 /** Same answer, other spelling: one group, spelled like the first who sent it. Most given first. */
-function grouped(answers: Answer[]): { text: string; count: number }[] {
-  const groups = new Map<string, { text: string; count: number }>();
+function grouped(answers: Answer[]): { key: string; text: string; count: number }[] {
+  const groups = new Map<string, { key: string; text: string; count: number }>();
   for (const { text } of answers.toSorted((a, b) => a.ms - b.ms)) {
     const key = normalise(text) || text;
     const known = groups.get(key);
     if (known) known.count++;
-    else groups.set(key, { text, count: 1 });
+    else groups.set(key, { key, text, count: 1 });
   }
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
@@ -171,14 +171,14 @@ function TypedAnswers({ q, answers, reveal }: { q: Question; answers: Answer[]; 
   const t = useT();
   const [hidden, hide] = useHidden();
   if (!reveal) return <p className="text-center text-3xl text-mist">{t("Type your answer on your phone")}</p>;
-  const others = grouped(answers.filter((a) => !a.correct)).filter((o) => !hidden.has(o.text)).slice(0, 8);
+  const others = grouped(answers.filter((a) => !a.correct)).filter((o) => !hidden.has(o.key)).slice(0, 8);
   return (
     <div className="text-center">
       <p className="inline-block animate-pop rounded-3xl bg-good px-10 py-5 text-4xl font-extrabold text-bark sm:text-5xl">{q.accepted[0]}</p>
       <p className="mt-4 text-2xl">{t("{n} got it", { n: answers.filter((a) => a.correct).length })}</p>
       {others.length > 0 && (
         <ul className="mt-6 flex flex-wrap justify-center gap-2 text-xl" aria-label={t("Other answers")}>
-          {others.map((o) => <li key={o.text} className="max-w-full"><button className="max-w-full rounded-full bg-moss px-4 py-1.5 break-words hover:line-through" title={t("Hide this")} onClick={() => hide(o.text)}>{o.text}{o.count > 1 && ` ×${o.count}`}</button></li>)}
+          {others.map((o) => <li key={o.text} className="max-w-full"><button className="max-w-full rounded-full bg-moss px-4 py-1.5 break-words hover:line-through" title={t("Hide this")} onClick={() => hide(o.key)}>{o.text}{o.count > 1 && ` ×${o.count}`}</button></li>)}
         </ul>
       )}
     </div>

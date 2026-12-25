@@ -226,6 +226,9 @@ test("the host's phone as a remote control", async ({ room }) => {
   const dialog = h.getByRole("dialog", { name: "Remote control" });
   const link = (await dialog.getByRole("link", { name: "Open the remote control" }).getAttribute("href"))!;
   await accessible(h, "remote control code");
+  // A clicker must not start the game behind the dialog.
+  await h.keyboard.press("PageDown");
+  await expect(h.getByText("Question 1 of")).toHaveCount(0);
   const stray = await room.phone();
   await stray.goto(`/remote/${pin}`);
   await expect(stray.getByText("This phone is not the remote control")).toBeVisible();
@@ -236,6 +239,10 @@ test("the host's phone as a remote control", async ({ room }) => {
   // The code is gone from the address bar, and a refresh keeps working.
   await expect(p).toHaveURL(new RegExp(`/remote/${pin}$`));
   await p.reload();
+  // Preparing another round does not take the phone away from this one.
+  const other = await room.open();
+  const second = await room.host(other, "Winter night quiz");
+  await expect(p.getByRole("link", { name: "Go to the other game" })).toHaveAttribute("href", `/remote/${second}`);
   await p.getByRole("button", { name: "Start" }).click();
   await expect(h.getByText("Question 1 of")).toBeVisible();
   await p.getByRole("button", { name: "Skip ahead" }).click();

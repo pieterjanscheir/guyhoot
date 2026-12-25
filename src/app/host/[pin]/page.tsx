@@ -121,7 +121,7 @@ function Host({ game }: { game: Game }) {
   // Space or the right arrow moves on, so a presentation clicker works too.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || phase === "finished") return;
+      if (e.repeat || phase === "finished" || document.querySelector("dialog[open]")) return;
       const target = e.target as HTMLElement;
       if (target.closest("input, select, textarea")) return;
       if (target.closest("button, a, summary") && e.key === " ") return;

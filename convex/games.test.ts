@@ -418,8 +418,21 @@ it("lets one phone of the host move the game on, for the whole evening", async (
   await t.mutation(api.games.dropRemote, { owner, pin: later });
   expect(await see(phone, later)).toBeNull();
   expect(await see(phone, prepared)).toBeNull();
-  // Still linked to the finished game, which no longer points anywhere.
-  expect((await see(phone))!.nextPin).toBeUndefined();
+  // Not through a finished game either, now or in the next one.
+  expect(await see(phone)).toBeNull();
+  await expect(t.mutation(api.games.claimRemote, { pin, code, key: phone })).rejects.toThrow(/does not work/);
+  const last = await t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  expect(await see(phone, last)).toBeNull();
+
+  // Closing the invitation keeps whoever just used it.
+  await t.mutation(api.games.inviteRemote, { owner, pin: last, code });
+  await t.mutation(api.games.claimRemote, { pin: last, code, key: phone });
+  await t.mutation(api.games.withdrawRemote, { owner, pin: last });
+  expect(await see(phone, last)).not.toBeNull();
+  await t.mutation(api.games.dropRemote, { owner, pin: last });
+  await t.mutation(api.games.inviteRemote, { owner, pin: last, code });
+  await t.mutation(api.games.withdrawRemote, { owner, pin: last });
+  await expect(t.mutation(api.games.claimRemote, { pin: last, code, key: phone })).rejects.toThrow(/does not work/);
 });
 
 it("shows a player their own answers, and only after the end", async () => {

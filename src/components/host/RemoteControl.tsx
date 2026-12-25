@@ -2,7 +2,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { ErrorText, showModal, useAction } from "@/components/ui";
-import { dropRemote, inviteRemote } from "@/lib/backend";
+import { dropRemote, inviteRemote, withdrawRemote } from "@/lib/backend";
 import { useT } from "@/lib/i18n";
 import type { Game } from "@/lib/types";
 import { Icon } from "./Icon";
@@ -20,7 +20,7 @@ export function RemoteControl({ game }: { game: Game }) {
   const close = () => {
     setOpen(false);
     // An invitation nobody looks at any more must not stay open.
-    if (!remote) void run(() => dropRemote(pin));
+    if (!remote) void run(() => withdrawRemote(pin));
   };
   const link = `${location.origin}/remote/${pin}#${remoteCode}`;
   return (

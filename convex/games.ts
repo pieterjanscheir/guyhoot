@@ -255,34 +255,44 @@ export const setAuto = mutation({
 
 /* ---------- the host's phone ---------- */
 
-/** Also for the rounds that are ready for later this evening. */
-async function setRemote(ctx: MutationCtx, game: Doc<"games">, remote: string | undefined) {
-  await ctx.db.patch(game._id, { remote, remoteCode: undefined });
-  const latest = await ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", game.owner)).order("desc").take(NEARBY_GAMES);
-  for (const other of latest)
-    if (other._id !== game._id && engine.sameEvening(other, Date.now())) await ctx.db.patch(other._id, { remote });
-}
+const latestGames = (ctx: QueryCtx, owner: string) =>
+  ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc").take(NEARBY_GAMES);
 
 export const inviteRemote = mutation({
   args: { owner: v.string(), pin: v.string(), code: v.string() },
   handler: async (ctx, { owner, pin, code }) => {
     const game = await needHosted(ctx, pin, owner);
     if (!/^[0-9a-f]{24}$/.test(code)) throw new ConvexError("Try again.");
-    await ctx.db.patch(game._id, { remoteCode: code });
+    await ctx.db.patch(game._id, { remoteCode: code, remoteCodeAt: Date.now() });
   },
 });
 
-export const dropRemote = mutation({
+/** Closes the invitation. Whoever just used it stays. */
+export const withdrawRemote = mutation({
   args: { owner: v.string(), pin: v.string() },
-  handler: async (ctx, { owner, pin }) => setRemote(ctx, await needHosted(ctx, pin, owner), undefined),
+  handler: async (ctx, { owner, pin }) =>
+    ctx.db.patch((await needHosted(ctx, pin, owner))._id, { remoteCode: undefined }),
 });
 
+/** From every game, also finished ones: a later game takes the phone over from those. */
+export const dropRemote = mutation({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const gone = { remote: undefined, remoteCode: undefined };
+    await ctx.db.patch((await needHosted(ctx, pin, owner))._id, gone);
+    for (const game of await latestGames(ctx, owner)) await ctx.db.patch(game._id, gone);
+  },
+});
+
+/** Also for the rounds that are ready for later this evening. */
 export const claimRemote = mutation({
   args: { pin: v.string(), code: v.string(), key: v.string() },
   handler: async (ctx, { pin, code, key }) => {
     const game = await need(ctx, pin);
-    rule(() => engine.checkClaim(game, code, key));
-    await setRemote(ctx, game, key);
+    if (!rule(() => engine.claims(game, code, key, Date.now()))) return;
+    await ctx.db.patch(game._id, { remote: key, remoteCode: undefined });
+    for (const other of await latestGames(ctx, game.owner))
+      if (other._id !== game._id && engine.sameEvening(other, Date.now())) await ctx.db.patch(other._id, { remote: key });
   },
 });
 

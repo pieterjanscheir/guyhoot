@@ -31,15 +31,22 @@ it("never tells a player about it", () => {
   expect(view).not.toMatch(/the-key|the-code/);
 });
 
-it("lets one phone in per code", () => {
+it("lets one phone in per code, for ten minutes", () => {
   const code = "c".repeat(24);
-  expect(() => e.checkClaim({ remoteCode: code }, code, key)).not.toThrow();
-  expect(() => e.checkClaim({ remote: key }, code, key)).not.toThrow();
-  expect(() => e.checkClaim({ remote: "b".repeat(24) }, code, key)).toThrow(/does not work any more/);
-  expect(() => e.checkClaim({ remoteCode: code }, "d".repeat(24), key)).toThrow(/does not work/);
-  expect(() => e.checkClaim({ remoteCode: code }, code, "short")).toThrow(/does not work/);
-  expect(() => e.checkClaim({ remoteCode: code }, code, `${key}a`)).toThrow(/does not work/);
-  expect(() => e.checkClaim({}, "", key)).toThrow(/does not work/);
+  const invited = { phase: "lobby" as const, remoteCode: code, remoteCodeAt: 1000 };
+  expect(e.claims(invited, code, key, 1000 + HOUR / 6 - 1)).toBe(true);
+  // Whoever is in changes nothing, whatever the code.
+  expect(e.claims({ ...invited, remote: key }, code, key, 1000)).toBe(false);
+  const refused = (extra: Partial<Game>, given = code, who = key, now = 1000) =>
+    expect(() => e.claims({ ...invited, ...extra }, given, who, now)).toThrow(/does not work any more/);
+  refused({}, code, key, 1000 + HOUR / 6);
+  refused({ phase: "finished" });
+  refused({ remote: "b".repeat(24), remoteCode: undefined });
+  refused({}, "d".repeat(24));
+  refused({}, code, "short");
+  refused({}, code, `${key}a`);
+  refused({ remoteCode: undefined }, "");
+  refused({ remoteCodeAt: undefined }, code, key, HOUR);
 });
 
 it("keeps the phone for one evening", () => {

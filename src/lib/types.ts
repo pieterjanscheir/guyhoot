@@ -96,6 +96,8 @@ export type Game = {
   remote?: string;
   /** Open invitation to become that phone. */
   remoteCode?: string;
+  /** When that invitation was made. */
+  remoteCodeAt?: number;
   /** A right answer earns the same however long it took. */
   calm?: boolean;
   /** When each question closed, in order: tells who was there for it. Absent in older games. */

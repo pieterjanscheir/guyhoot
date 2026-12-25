@@ -304,23 +304,28 @@ export const answerQuestion = (
 
 /* ---------- the host's phone ---------- */
 
-const evening = () => storedGames().filter((g) => engine.sameEvening(g, Date.now()));
-
 export const inviteRemote = (pin: string) =>
-  mutateGame(pin, (g) => ({ ...g, remoteCode: newId() }));
+  mutateGame(pin, (g) => ({ ...g, remoteCode: newId(), remoteCodeAt: Date.now() }));
 
-export async function dropRemote(pin: string): Promise<void> {
-  await mutateGame(pin, (g) => ({ ...g, remote: undefined, remoteCode: undefined }));
-  for (const other of evening()) await mutateGame(other.pin, (g) => ({ ...g, remote: undefined }));
+/** Closes the invitation. Whoever just used it stays. */
+export const withdrawRemote = (pin: string) =>
+  mutateGame(pin, (g) => ({ ...g, remoteCode: undefined }));
+
+/** From every game, also finished ones: a later game takes the phone over from those. */
+export async function dropRemote(_pin: string): Promise<void> {
+  for (const { pin } of storedGames()) await mutateGame(pin, (g) => ({ ...g, remote: undefined, remoteCode: undefined }));
 }
 
 export async function claimRemote(pin: string, code: string): Promise<void> {
   const remote = remoteKey();
+  let fresh = false;
   await mutateGame(pin, (g) => {
-    engine.checkClaim(g, code, remote);
-    return { ...g, remote, remoteCode: undefined };
+    fresh = engine.claims(g, code, remote, Date.now());
+    return fresh ? { ...g, remote, remoteCode: undefined } : g;
   });
-  for (const other of evening()) await mutateGame(other.pin, (g) => ({ ...g, remote }));
+  if (!fresh) return;
+  for (const other of storedGames())
+    if (engine.sameEvening(other, Date.now())) await mutateGame(other.pin, (g) => ({ ...g, remote }));
 }
 
 export function useRemoteGame(pin: string): RemoteView | null | undefined {
