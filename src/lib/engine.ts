@@ -2,6 +2,7 @@
  * The rules of the game as pure functions: (game, input, now) -> game.
  * No browser or framework imports, so Convex mutations can reuse this file.
  */
+import { CLIP_SECONDS } from "./clip";
 import { hits, placeText, readPlace } from "./spot";
 import type {
   Option,
@@ -242,6 +243,12 @@ export function setCalm(game: Game, calm: boolean): Game {
   return { ...game, calm: calm || undefined };
 }
 
+/** For people who do not see the big screen: phones get its pictures and sounds as well. */
+export function setApart(game: Game, apart: boolean): Game {
+  if (game.phase !== "lobby") throw new GameError("The rules are fixed once the game has started.");
+  return { ...game, apart: apart || undefined };
+}
+
 export function pickTeam(game: Game, playerId: string, team: number): Game {
   const player = game.players[playerId];
   if (!player) throw new GameError("You are not in this game.");
@@ -274,7 +281,7 @@ const aloud = (text: string) => text.length * 70;
 function pause(game: Game, phase: Phase): number | undefined {
   if (!game.auto) return undefined;
   const q = currentQuestion(game);
-  if (phase === "reveal" && q?.type === "slide") return Math.max(AUTO_SLIDE_MS, aloud(`${q.prompt} ${q.note ?? ""}`));
+  if (phase === "reveal" && q?.type === "slide") return Math.max(AUTO_SLIDE_MS, q.clip ? (CLIP_SECONDS + 2) * 1000 : 0, aloud(`${q.prompt} ${q.note ?? ""}`));
   if (phase === "reveal") return AUTO_REVEAL_MS + (q?.note ? Math.max(AUTO_NOTE_MS, aloud(q.note)) : 0);
   return phase === "standings" ? AUTO_STANDINGS_MS : undefined;
 }
@@ -358,7 +365,7 @@ export function extend(game: Game, index: number, now: number): Game {
 /** A game for one person without a host: straight to the first question, no clock. */
 export function practise(quiz: Quiz, pin: string, now: number): Game {
   const seated = join(createGame(quiz, pin, now), { id: "me", name: "You", look: { body: 0, eyes: 0, hat: 0 } }, now);
-  return ask({ ...seated, solo: true }, 0, now);
+  return ask({ ...seated, solo: true, apart: true }, 0, now);
 }
 
 /** From a result to the next question, or to the end. */
@@ -704,6 +711,12 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       multiple: isMultiple(q),
       unit: q.unit,
       image: q.type === "pin" && game.phase === "question" ? q.image : undefined,
+      ...(game.apart && game.phase === (q.type === "slide" ? "reveal" : "question") && {
+        image: q.image,
+        slow: q.slow,
+        clip: q.clip,
+        note: q.type === "slide" ? q.note : undefined,
+      }),
       options: game.phase === "ready" ? [] : shownOptions(q, game.pin),
     },
     myAnswer: mine

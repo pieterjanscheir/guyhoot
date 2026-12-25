@@ -264,9 +264,14 @@ test("a music round: a part of a song on the big screen alone", async ({ room })
   await h.getByRole("slider").fill("12");
   await expect(h.getByText("Now 0:12 to 0:42.")).toBeVisible();
   await accessible(h, "choosing a part of a song");
+  // Its start is already in the quiz; another part takes its place.
+  const chosen = h.getByLabel("Sound clip");
+  await h.getByRole("button", { name: "Cancel" }).click();
+  await expect(chosen).toHaveCount(0);
+  await input.setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: tone(45) });
+  await h.getByRole("slider").fill("15");
   await h.getByRole("button", { name: "Use this part" }).click();
   await expect(h.getByRole("button", { name: "Remove sound" })).toBeVisible();
-  const chosen = h.getByLabel("Sound clip");
   const long = await chosen.getAttribute("src");
   // A short one needs no choice. It also fits twice in the storage of WebKit, which has room for half as much text.
   await h.getByLabel("Replace sound").setInputFiles({ name: "short.wav", mimeType: "audio/wav", buffer: tone(6) });
@@ -280,9 +285,38 @@ test("a music round: a part of a song on the big screen alone", async ({ room })
   await expect(clip).toBeVisible();
   const state = () => clip.evaluate((a: HTMLAudioElement) => ({ at: a.currentTime, paused: a.paused, length: Math.round(a.duration) }));
   await expect.poll(async () => (await state()).at).toBeGreaterThan(0);
-  expect(await state()).toMatchObject({ paused: false, length: 6 });
+  // On the player, the space bar is for the sound and not for the game.
+  await clip.focus();
+  await h.keyboard.press("Space");
+  await expect(h.getByRole("timer").first()).toBeVisible();
+  expect((await state()).length).toBe(6);
   await expect(ann.locator("audio")).toHaveCount(0);
   await ann.getByRole("button", { name: "This" }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
   await expect.poll(async () => (await state()).paused).toBe(true);
+});
+
+test("someone at home sees the picture and hears the sound on the phone", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Apart", "Which song?\n* This\n- That\n\n# The end\n> Bye");
+  await h.getByRole("button", { name: /Which song/ }).click();
+  await h.getByLabel("Add sound").setInputFiles({ name: "short.wav", mimeType: "audio/wav", buffer: tone(3) });
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await expect(h.getByRole("button", { name: "Remove picture" })).toBeVisible();
+  await h.getByRole("button", { name: "Host this quiz" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  await h.getByRole("button", { name: "Pictures and sound only here" }).click();
+  await expect(h.getByRole("button", { name: "Pictures and sound on phones too" })).toBeVisible();
+  const ann = await room.join(h.url().split("/").pop()!, "Ann");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await expect(ann.getByLabel("Sound clip")).toBeVisible();
+  await expect(ann.locator("main img")).toHaveCount(1);
+  await accessible(ann, "phone of someone at home");
+  await ann.getByRole("button", { name: "This" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await h.getByRole("button", { name: "Standings" }).click();
+  await h.getByRole("button", { name: "Next question" }).click();
+  await expect(ann.getByText("Bye")).toBeVisible();
 });

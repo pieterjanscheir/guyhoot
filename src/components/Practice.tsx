@@ -4,10 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnswerForm } from "@/components/player/AnswerForm";
 import { Centre, Result } from "@/components/player/Result";
-import { ClipPlayer } from "./Clip";
 import { PictureBoard } from "@/components/PictureBoard";
 import { AddScore } from "@/components/Scores";
-import { SlowPicture } from "@/components/SlowPicture";
+import { Slide } from "@/components/player/Slide";
 import { Logo } from "@/components/ui";
 import { serverNow } from "@/lib/backend";
 import { answer, correctLabels, isScored, playerView, practise, practiseNext } from "@/lib/engine";
@@ -24,7 +23,7 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   const [game, setGame] = useState(() => fresh(quiz));
   const view = playerView(game, "me")!;
   const { question, result } = view;
-  const { clip, image, slow, spot, type } = game.quiz.questions[Math.min(game.index, view.total - 1)]!;
+  const { image, spot } = game.quiz.questions[Math.min(game.index, view.total - 1)]!;
   // The button that led here is gone. Without this, a keyboard or screen reader starts at the top again.
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -38,21 +37,15 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
       </header>
       <main ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {game.phase === "question" && question && (
-          <>
-            {clip && <ClipPlayer key={question.id} src={clip} playing className="mx-auto mb-4" />}
-            {image && type !== "pin" && (slow
-              ? <div className="mb-4"><SlowPicture key={question.id} src={image} startedAt={game.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[30vh]" /></div>
-              : <img src={image} alt="" className="mx-auto mb-4 max-h-[30vh] rounded-2xl object-contain" />)}
-            <AnswerForm
-              key={question.id} view={view} question={question} solo
-              onAnswer={async (input) => {
-                const next = answer(game, "me", input, serverNow());
-                const { correct } = playerView(next, "me")!.result!;
-                if (correct !== null) play(correct ? "right" : "wrong");
-                setGame(next);
-              }}
-            />
-          </>
+          <AnswerForm
+            key={question.id} view={view} question={question} solo
+            onAnswer={async (input) => {
+              const next = answer(game, "me", input, serverNow());
+              const { correct } = playerView(next, "me")!.result!;
+              if (correct !== null) play(correct ? "right" : "wrong");
+              setGame(next);
+            }}
+          />
         )}
         {game.phase === "reveal" && (
           <>
@@ -63,17 +56,6 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
         {game.phase === "finished" && <Done game={game} share={game.quiz.questions.length === quiz.questions.length ? share : undefined} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}
       </main>
     </div>
-  );
-}
-
-function Slide({ slide }: { slide: Question }) {
-  return (
-    <Centre>
-      {slide.image && <img src={slide.image} alt="" className="mx-auto mb-6 max-h-[45vh] rounded-2xl object-contain" />}
-      <h1 id="result" className="text-3xl font-bold break-words">{slide.prompt}</h1>
-      {slide.note && <p className="mt-4 text-lg break-words">{slide.note}</p>}
-      {slide.clip && <ClipPlayer src={slide.clip} playing className="mx-auto mt-6" />}
-    </Centre>
   );
 }
 

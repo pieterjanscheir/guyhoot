@@ -3,7 +3,7 @@ import { T, useT } from "@/lib/i18n";
 import { Otter } from "@/components/Otter";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { removePlayer, setCalm, setLocked, setTeams, shuffleGame } from "@/lib/backend";
+import { removePlayer, setApart, setCalm, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
 import { TEAM_CHOICES } from "@/lib/engine";
 import { JoinCode } from "./Room";
@@ -31,6 +31,9 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
         <button className="btn" disabled={adding || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice otter")}</button>
         <button className="btn" onClick={() => run(() => shuffleGame(game.pin))}>{game.shuffled ? t("Shuffled ✓") : t("Shuffle")}</button>
         <button className="btn" title={t("When it does not, a right answer earns the same however long it took")} onClick={() => run(() => setCalm(game.pin, !game.calm))}>{game.calm ? t("Speed does not count") : t("Speed counts")}</button>
+        {game.quiz.questions.some((q) => (q.image && q.type !== "pin") || q.clip) && (
+          <button className="btn" title={t("For people who do not see the big screen")} onClick={() => run(() => setApart(game.pin, !game.apart))}>{game.apart ? t("Pictures and sound on phones too") : t("Pictures and sound only here")}</button>
+        )}
         <label className="flex items-center gap-2">
           <span className="sr-only">{t("Play in teams")}</span>
           <select className="btn" value={game.teams ?? 0} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); run(() => setTeams(game.pin, teams)); }}>

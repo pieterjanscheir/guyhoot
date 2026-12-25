@@ -407,6 +407,8 @@ it("keeps the choice that speed does not count, and only for the host", async ()
   const { t, pin, game, next, wait, say } = await setup();
   await expect(t.mutation(api.games.setCalm, { owner: "x".repeat(48), pin, calm: true })).rejects.toThrow(/Only the host/);
   await t.mutation(api.games.setCalm, { owner, pin, calm: true });
+  await t.mutation(api.games.setApart, { owner, pin, apart: true });
+  expect(await game()).toMatchObject({ calm: true, apart: true });
   await next();
   await wait(4000);
   const q = (await game()).quiz.questions[0]!;

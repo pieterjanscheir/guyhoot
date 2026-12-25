@@ -2,7 +2,7 @@
 import { useMessage, useT, type Text } from "@/lib/i18n";
 import { Accepted } from "@/components/Accepted";
 import { BubbleTimer } from "@/components/BubbleTimer";
-import { ClipPlayer } from "@/components/Clip";
+import { ClipPlayer } from "@/components/ClipPlayer";
 import { PictureBoard } from "@/components/PictureBoard";
 import { SlowPicture } from "@/components/SlowPicture";
 import { useHidden } from "./hidden";

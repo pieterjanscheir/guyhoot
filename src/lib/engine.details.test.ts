@@ -323,3 +323,31 @@ it("keeps the sound clip off the phones, where its name could give the song away
   let g = seat(quizOf(ask("1", { clip: "https://x/secret-song" })), "Ann");
   for (let i = 0; i < 4; i++, g = e.advance(g, i * 1000)) expect(JSON.stringify(e.playerView(g, "Ann"))).not.toContain("secret-song");
 });
+
+describe("people who do not see the big screen", () => {
+  const secret = { image: "https://x/picture", clip: "https://x/song", slow: true, note: "The end" };
+  const quiz = quizOf(ask("1", secret), ask("2", { ...secret, type: "slide", options: [], correct: [] }));
+  const seen = (g: Game) => {
+    const { image, clip, slow, note } = e.playerView(g, "Ann")!.question ?? {};
+    return [image, clip, slow, note];
+  };
+  it("get pictures and sounds on their phone, not a moment early", () => {
+    let g = e.setApart(seat(quiz, "Ann"), true);
+    const views = [seen(g)];
+    while (g.phase !== "finished") views.push(seen((g = e.advance(g, 0))));
+    const nothing = [undefined, undefined, undefined, undefined];
+    // Lobby, ready, question, reveal, standings, then the slide with its text, and the end.
+    expect(views).toEqual([nothing, nothing, [secret.image, secret.clip, true, undefined], nothing, nothing, [secret.image, secret.clip, true, "The end"], nothing]);
+  });
+  it("are a choice of the host, before the start", () => {
+    const lobby = seat(quiz, "Ann");
+    expect(e.setApart(e.setApart(lobby, true), false).apart).toBeUndefined();
+    expect(() => e.setApart(e.advance(lobby, 0), true)).toThrow(/fixed once/);
+  });
+});
+
+it("lets a clip on a slide play to its end on autopilot", () => {
+  const slide = ask("1", { type: "slide", options: [], correct: [], clip: "x" });
+  const g = e.advance(e.setAuto(seat(quizOf(slide, ask("2")), "Ann"), true, 0), 0);
+  expect(g.phaseEndsAt).toBe(32_000);
+});

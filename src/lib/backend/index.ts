@@ -37,6 +37,7 @@ export const {
   acceptAnswer,
   extendQuestion,
   setTeams,
+  setApart,
   setCalm,
   pickTeam,
   removePlayer,

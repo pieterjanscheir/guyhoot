@@ -21,11 +21,11 @@ export function languageOf(quiz: Pick<Quiz, "title" | "questions">, otherwise: L
 export function spoken(game: Game, language: Language): string[] {
   const q = currentQuestion(game);
   if (!q) return [];
+  // The voice would talk through the music.
+  if (q.clip && (q.type === "slide" || game.phase === "question")) return [];
   if (q.type === "slide") return game.phase === "reveal" ? [q.prompt, q.note ?? ""].filter(Boolean) : [];
   const inWords = (text: string) => (q.type === "boolean" ? translateMessage(language, text) : text.replace(/^🖼️ (\d)$/, (_, n: string) => translate(language, "Picture {n}", { n })));
   if (game.phase === "ready") return [q.prompt];
-  // The voice would talk through the music.
-  if (game.phase === "question" && q.clip) return [];
   if (game.phase === "question") return shownOptions(q, game.pin).map((o) => inWords(optionName(q, o)));
   if (game.phase !== "reveal") return [];
   const right = correctLabels(q).map(inWords);

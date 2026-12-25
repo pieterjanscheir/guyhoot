@@ -9,6 +9,7 @@ import { AnswerForm } from "@/components/player/AnswerForm";
 import { Review } from "@/components/player/Review";
 import { CheerBar } from "@/components/player/CheerBar";
 import { cheerable } from "@/lib/cheers";
+import { Slide } from "@/components/player/Slide";
 import { Centre, Result, TeamLine } from "@/components/player/Result";
 import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
@@ -137,10 +138,9 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             </Centre>
           : <AnswerForm key={question.id} view={view} question={question} onAnswer={(input) => answerQuestion(view.pin, playerId, input)} />)}
         {phase === "reveal" && question?.type === "slide" && (
-          <Centre key={question.id}>
-            <h1 className="text-3xl font-bold break-words">{question.prompt}</h1>
-            <p className="mt-4 text-lg text-mist">{t("Have a look at the big screen.")}</p>
-          </Centre>
+          <Slide key={question.id} slide={question}>
+            {!question.image && !question.clip && !question.note && <p className="mt-4 text-lg text-mist">{t("Have a look at the big screen.")}</p>}
+          </Slide>
         )}
         {(phase === "reveal" || phase === "standings") && result && <Result view={view} result={result} />}
         {phase === "finished" && (

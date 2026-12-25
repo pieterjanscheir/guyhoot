@@ -1,22 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CLIP_RATE, CLIP_SECONDS, cut, MAX_SONG_BYTES, minutes, wav } from "@/lib/clip";
 import { useT } from "@/lib/i18n";
-import { useMuted } from "@/lib/sound";
 import { ErrorText, useAction } from "./ui";
-
-/** Starts by itself and stops when the question is over. The controls stay, to hear it once more. */
-export function ClipPlayer({ src, playing, className = "" }: { src: string; playing: boolean; className?: string }) {
-  const t = useT();
-  const [muted] = useMuted();
-  const audio = useRef<HTMLAudioElement>(null);
-  useEffect(() => {
-    // Refused when nobody has touched the page yet; the button is there then.
-    if (playing) audio.current!.play().catch(() => {});
-    else audio.current!.pause();
-  }, [src, playing]);
-  return <audio ref={audio} src={src} controls muted={muted} aria-label={t("Sound clip")} className={`block w-full max-w-md ${className}`} />;
-}
 
 async function readSong(file: File): Promise<Float32Array[]> {
   if (file.size > MAX_SONG_BYTES) throw new Error("That file is too large. Pick one of 40 MB at most.");
@@ -42,20 +28,18 @@ export function ClipInput({ clip, onChange, onBusy }: {
 }) {
   const t = useT();
   const { run, error, busy } = useAction();
-  /** A song longer than a clip, of which a part still has to be chosen. */
-  const [song, setSong] = useState<Float32Array[] | null>(null);
+  /** A song longer than a clip, of which another part can still be chosen, and what was there before. */
+  const [song, setSong] = useState<{ channels: Float32Array[]; before?: string } | null>(null);
   const [from, setFrom] = useState(0);
-  const length = song ? song[0]!.length / CLIP_RATE : 0;
+  const length = song ? song.channels[0]!.length / CLIP_RATE : 0;
   const keep = async (channels: Float32Array[], start: number) => onChange(await toDataUrl(wav(cut(channels, start))));
 
   const pick = async (file: File) => {
     const channels = await readSong(file);
-    if (channels[0]!.length > CLIP_SECONDS * CLIP_RATE) {
-      setFrom(0);
-      return setSong(channels);
-    }
-    setSong(null);
+    // Its start is kept at once, so nothing is lost for who starts the game before choosing.
     await keep(channels, 0);
+    setFrom(0);
+    setSong(channels[0]!.length > CLIP_SECONDS * CLIP_RATE ? { channels, before: song ? song.before : clip } : null);
   };
   const start = (work: Promise<void>) => {
     onBusy(work);
@@ -85,14 +69,14 @@ export function ClipInput({ clip, onChange, onBusy }: {
             {t("Which {n} seconds? Now {from} to {to}.", { n: CLIP_SECONDS, from: minutes(from), to: minutes(from + CLIP_SECONDS) })}
             <input type="range" className="mt-2 block w-full accent-amber" min={0} max={Math.floor(length - CLIP_SECONDS)} step={1} value={from} onChange={(e) => setFrom(e.target.valueAsNumber)} />
           </label>
-          <Preview song={song} from={from} />
+          <Preview song={song.channels} from={from} />
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-main" disabled={busy} onClick={() => start(keep(song, from).then(() => setSong(null)))}>{t("Use this part")}</button>
-            <button className="btn btn-quiet" onClick={() => setSong(null)}>{t("Cancel")}</button>
+            <button className="btn btn-main" disabled={busy} onClick={() => start(keep(song.channels, from).then(() => setSong(null)))}>{t("Use this part")}</button>
+            <button className="btn btn-quiet" disabled={busy} onClick={() => { onChange(song.before); setSong(null); }}>{t("Cancel")}</button>
           </div>
         </div>
       )}
-      {clip && <p className="text-mist">{t("Only the big screen plays it, when the answers appear.")}</p>}
+      {clip && <p className="text-mist">{t("The big screen plays it, when the answers appear.")}</p>}
       <ErrorText>{error}</ErrorText>
     </div>
   );

@@ -282,6 +282,9 @@ export async function acceptAnswer(pin: string, questionId: string, text: string
 export async function extendQuestion(pin: string, index: number, key?: string): Promise<void> {
   await mutate(api.games.extend, { owner: key ?? ownerKey(), pin, index });
 }
+export async function setApart(pin: string, apart: boolean): Promise<void> {
+  await mutate(api.games.setApart, { owner: ownerKey(), pin, apart });
+}
 export async function setCalm(pin: string, calm: boolean): Promise<void> {
   await mutate(api.games.setCalm, { owner: ownerKey(), pin, calm });
 }

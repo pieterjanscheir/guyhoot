@@ -19,8 +19,8 @@ export function useReader(game: Game, on: boolean, otherwise: Language): boolean
   useEffect(() => {
     const lines = text.split("\n").filter(Boolean);
     // The options wait until the question has been read, and everything waits for `announce`.
-    // Anything else is about something new.
-    const after = on && (phase === "question" || !wasOn.current);
+    // Anything else is about something new, or makes room for a sound clip.
+    const after = on && ((phase === "question" && lines.length > 0) || !wasOn.current);
     wasOn.current = on;
     missed.current = on && untouched() ? text : null;
     setWaiting(missed.current !== null);

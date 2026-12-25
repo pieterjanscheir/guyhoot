@@ -78,6 +78,7 @@ export default defineSchema({
     auto: v.optional(v.boolean()),
     shuffled: v.optional(v.boolean()),
     calm: v.optional(v.boolean()),
+    apart: v.optional(v.boolean()),
     remote: v.optional(v.string()),
     remoteCode: v.optional(v.string()),
     remoteCodeAt: v.optional(v.number()),

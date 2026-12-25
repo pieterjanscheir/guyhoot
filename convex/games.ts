@@ -85,7 +85,7 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
   const after = rule(() => step(before));
   if (after === before) return;
 
-  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, calm, auto, closedAt, quiz } = after;
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, calm, apart, auto, closedAt, quiz } = after;
   let { nextPin } = after;
   if (phase === "finished" && doc.phase !== "finished") {
     const later = await ctx.db
@@ -94,7 +94,7 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
       .take(NEARBY_GAMES);
     nextPin = engine.preparedNext(doc, later, Date.now());
   }
-  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, calm, auto, nextPin, closedAt, ...(quiz !== before.quiz && { quiz }) });
+  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, calm, apart, auto, nextPin, closedAt, ...(quiz !== before.quiz && { quiz }) });
   for (const row of players) {
     const next = after.players[row.id];
     if (next && next !== before.players[row.id]) await ctx.db.patch(row._id, next);
@@ -263,6 +263,12 @@ export const extend = mutation({
     await ctx.db.patch(doc._id, { phaseEndsAt });
     await planTick(ctx, doc, phase, phaseEndsAt);
   },
+});
+
+export const setApart = mutation({
+  args: { owner: v.string(), pin: v.string(), apart: v.boolean() },
+  handler: async (ctx, { owner, pin, apart }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setApart(g, apart)),
 });
 
 export const setAuto = mutation({

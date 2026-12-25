@@ -107,6 +107,8 @@ export type Game = {
   remoteCodeAt?: number;
   /** A right answer earns the same however long it took. */
   calm?: boolean;
+  /** Phones show pictures and play sounds too, for people who do not see the big screen. */
+  apart?: boolean;
   /** When each question closed, in order: tells who was there for it. Absent in older games. */
   closedAt?: number[];
   /** The game this host started afterwards, so phones can move along. */
@@ -199,8 +201,12 @@ export type PlayerView = {
     double: boolean;
     multiple: boolean;
     unit?: string;
-    /** Only when it takes the picture to answer. */
+    /** Only when it takes the picture to answer, or when people play apart. */
     image?: string;
+    slow?: boolean;
+    clip?: string;
+    /** Only on a slide. */
+    note?: string;
     options: Option[];
   } | null;
   myAnswer: { choices: string[]; text: string; bigHoot: boolean } | null;

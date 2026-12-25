@@ -279,6 +279,8 @@ export const acceptAnswer = (pin: string, questionId: string, text: string, undo
   mutateGame(pin, (g) => (undo ? engine.unaccept : engine.accept)(g, questionId, text));
 export const extendQuestion = (pin: string, index: number, _key?: string) =>
   mutateGame(pin, (g) => engine.extend(g, index, Date.now()));
+export const setApart = (pin: string, apart: boolean) =>
+  mutateGame(pin, (g) => engine.setApart(g, apart));
 export const setCalm = (pin: string, calm: boolean) =>
   mutateGame(pin, (g) => engine.setCalm(g, calm));
 

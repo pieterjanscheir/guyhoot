@@ -2,7 +2,9 @@
 import { useMessage, useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useSecondsLeft } from "@/components/BubbleTimer";
+import { ClipPlayer } from "@/components/ClipPlayer";
 import { PictureBoard } from "@/components/PictureBoard";
+import { SlowPicture } from "@/components/SlowPicture";
 import { Token } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { isScored, isTyped, MAX_WORD } from "@/lib/engine";
@@ -64,6 +66,10 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
         <h1 className="flex-1 text-2xl font-bold break-words">{question.prompt}</h1>
         {view.phaseEndsAt !== null && <span className={`rounded-full px-3 py-1 text-xl font-extrabold tabular-nums ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>{seconds}</span>}
       </div>
+      {question.clip && <ClipPlayer src={question.clip} playing className="mx-auto" />}
+      {question.image && question.type !== "pin" && (question.slow
+        ? <SlowPicture src={question.image} startedAt={view.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[30vh]" />
+        : <img src={question.image} alt="" className="mx-auto max-h-[30vh] rounded-2xl object-contain" />)}
       {question.multiple && <p className="text-mist">{t("Pick every right answer, then send.")}</p>}
       {question.type === "pin" && <p className="text-mist">{t("Tap the right spot on the picture, then send.")}</p>}
       {order && <p className="text-mist">{t("Tap them in the right order, first one first. Tap again to take one back.")}</p>}
