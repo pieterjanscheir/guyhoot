@@ -215,7 +215,7 @@ function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; a
   const others = grouped(answers.filter((a) => !a.correct)).filter((o) => !hidden.has(o.key)).slice(0, 8);
   return (
     <div className="text-center">
-      <p className="inline-block animate-pop rounded-3xl bg-good px-10 py-5 text-4xl font-extrabold text-bark sm:text-5xl">{q.accepted[0]}</p>
+      <p className="inline-block max-w-full animate-pop rounded-3xl bg-good px-10 py-5 text-4xl font-extrabold break-words text-bark sm:text-5xl">{q.accepted[0]}</p>
       <p className="mt-4 text-2xl">{t("{n} got it", { n: answers.filter((a) => a.correct).length })}</p>
       {others.length > 0 && (
         <ul className="mt-6 flex flex-wrap justify-center gap-2 text-xl" aria-label={t("Other answers")}>
@@ -266,7 +266,7 @@ function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boole
   const shown = guesses.slice(0, 8);
   return (
     <div>
-      <p className="mx-auto w-fit animate-pop rounded-3xl bg-good px-10 py-4 text-4xl font-extrabold text-bark sm:text-5xl">{say(amount(target, q.unit))}</p>
+      <p className="mx-auto w-fit max-w-full animate-pop rounded-3xl bg-good px-6 py-4 text-center text-4xl break-words sm:px-10 font-extrabold text-bark sm:text-5xl">{say(amount(target, q.unit))}</p>
       <div className="relative mt-3 h-56" aria-hidden>
         <span className="absolute left-1/2 h-44 w-1 -translate-x-1/2 bg-yes" />
         <span className="absolute inset-x-0 top-44 h-3 rounded-full bg-wave" />

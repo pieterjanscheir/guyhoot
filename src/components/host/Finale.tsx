@@ -81,7 +81,7 @@ export function Finale({ game }: { game: Game }) {
       {!game.together && <>{ranked.some((r) => r.player.score > 0) && <Rocks ranked={ranked.slice(0, 3)} />}<WholeEvening pin={game.pin} /></>}
 
       {prizes.length > 0 && (
-        <ul className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
+        <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
           {prizes.map((p) => (
             <li key={p.title} className="card flex items-center gap-3">
               <Otter look={p.player.look} className="size-14 shrink-0" />
@@ -100,7 +100,7 @@ export function Finale({ game }: { game: Game }) {
       </div>
       <ErrorText>{error}</ErrorText>
 
-      <div className="mx-auto mt-10 grid max-w-5xl items-start gap-5 lg:grid-cols-2">
+      <div className="mx-auto mt-10 grid max-w-5xl grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <section className="card">
           <h2 className="mb-3 text-2xl font-bold">{t("Everyone")}</h2>
           <ol className="space-y-1.5">

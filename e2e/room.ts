@@ -49,8 +49,12 @@ export const test = base.extend<{ room: Room }>({
   },
 });
 
-async function fits(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${page.url()} scrolls sideways`).toBeLessThanOrEqual(0);
+export async function fits(page: Page) {
+  const { over, out } = await page.evaluate(() => ({
+    over: document.documentElement.scrollWidth - innerWidth,
+    out: [...document.querySelectorAll("main *, header *, dialog *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).filter((e) => !e.closest("svg, [aria-hidden]")).slice(0, 5).map((e) => `${e.tagName} ${e.className} ${e.textContent?.slice(0, 30)}`),
+  }));
+  expect(over, `${page.url()} scrolls sideways:\n${out.join("\n")}`).toBeLessThanOrEqual(0);
 }
 
 /** A new quiz made from pasted text, ready to host. */
