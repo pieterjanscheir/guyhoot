@@ -292,6 +292,8 @@ export const dutch = {
   "{n} games": "{n} spellen",
   "results": "uitslag",
   "Download results": "Uitslag downloaden",
+  "I came {place} of {total}": "Ik werd {place} van de {total}",
+  "Picture of the result": "Foto van de uitslag",
   "Everyone": "Iedereen",
   "Question by question": "Vraag per vraag",
   "{n} of {total} right": "{n} van {total} juist",

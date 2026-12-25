@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { namesOf } from "@/components/RecentGames";
 import { Otter } from "@/components/Otter";
+import { SharePicture } from "@/components/SharePicture";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame, saveQuiz, setApart, setCalm, setLength, setTeams, useEvening, useQuiz } from "@/lib/backend";
@@ -30,6 +31,8 @@ export function Finale({ game }: { game: Game }) {
   const winners = teams.length > 0
     ? teams.filter((other) => other.rank === 1 && other.score > 0).map((winner) => t("Team {name}", { name: t(TOKENS[winner.team]!.name) }))
     : ranked.filter((r) => r.rank === 1 && r.player.score > 0).map((r) => r.player.name);
+
+  const crowned = winners.length > 0 && `${namesOf(winners, t)} ${winners.length > 1 ? t("share the crown") : t("takes the crown")}`;
 
   const given = (q: Question) => Object.values(game.answers[q.id] ?? {});
   const mine = useQuiz(game.quiz.id);
@@ -96,6 +99,12 @@ export function Finale({ game }: { game: Game }) {
         {hard.length > 0 && <button className="btn" disabled={busy} onClick={revenge}>{hard.length === 1 ? t("Make a quiz of the hardest question") : t("Make a quiz of the {n} hardest", { n: hard.length })}</button>}
         {learned && <button className="btn" disabled={busy} onClick={() => run(() => saveQuiz(learned.quiz, learned.quiz.updatedAt))}>{t("Keep “{answers}” in the quiz", { answers: learned.added.join(", ") })}</button>}
         <button className="btn" onClick={save}>{t("Download results")}</button>
+        {crowned && !game.together && (
+          <SharePicture
+            headline={crowned} title={game.quiz.title}
+            best={ranked.slice(0, 3).map(({ player, rank }) => ({ look: player.look, name: `${rank}. ${player.name}`, line: t("{n} shells", { n: player.score }), winner: rank === 1 }))}
+          />
+        )}
         <Link className="btn" href="/library">{t("Your quizzes")}</Link>
       </div>
       <ErrorText>{error}</ErrorText>
@@ -210,11 +219,11 @@ function Rocks({ ranked }: { ranked: ReturnType<typeof ranking> }) {
       {ranked.map(({ player, rank }, i) => {
         const spot = spots[i]!;
         return (
-          <div key={player.id} className={`absolute w-36 text-center ${spot.side}`} style={{ top: spot.top }}>
+          <div key={player.id} className={`absolute w-36 text-center sm:w-40 ${spot.side}`} style={{ top: spot.top }}>
             <div className="animate-pop" style={{ animationDelay: `${spot.delay}s` }}>
               <Otter look={player.look} mood={rank === 1 ? "winner" : undefined} className={`mx-auto ${spot.size}`} />
-              <div className="mt-3 rounded-2xl bg-paper px-3 py-1 text-bark">
-                <p className="truncate font-bold">{rank}. {player.name}</p>
+              <div className="mt-3 rounded-2xl bg-paper px-1.5 py-1 text-bark">
+                <p className={`truncate font-bold ${player.name.length > 11 ? "text-sm leading-6" : ""}`}>{rank}. {player.name}</p>
                 <p className="font-semibold">{t("{n} shells", { n: player.score })}</p>
               </div>
             </div>

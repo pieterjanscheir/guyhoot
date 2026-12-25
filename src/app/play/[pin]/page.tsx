@@ -9,6 +9,7 @@ import { AnswerForm } from "@/components/player/AnswerForm";
 import { Review } from "@/components/player/Review";
 import { CheerBar } from "@/components/player/CheerBar";
 import { cheerable } from "@/lib/cheers";
+import { SharePicture } from "@/components/SharePicture";
 import { Slide } from "@/components/player/Slide";
 import { Centre, Result, TeamLine } from "@/components/player/Result";
 import { Stars } from "@/components/Stars";
@@ -195,6 +196,14 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             {view.nextPin
               ? <div className="mt-8"><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></div>
               : <p className="mt-6 text-mist">{t("Stay here for another round: the next game shows up by itself.")}</p>}
+            {!view.together && me.score > 0 && (
+              <div className="mt-4">
+                <SharePicture
+                  headline={t("I came {place} of {total}", { place: ordinal(me.rank, language), total: view.playerCount })} title={view.title}
+                  best={[{ look: me.look, name: me.name, line: t("{n} shells", { n: me.score }), winner: me.rank === 1 }]}
+                />
+              </div>
+            )}
             <Review pin={view.pin} playerId={playerId} />
             <Link className="btn btn-quiet mt-4" href="/">{t("Done")}</Link>
           </Centre>

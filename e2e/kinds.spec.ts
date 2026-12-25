@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { accessible, end, expect, start, test, write } from "./room";
 
 // Colours are checked on the finished screen, not halfway through a fade.
@@ -451,6 +452,34 @@ test("a full screen at the answer fits a small projector, and phones and the rem
     if (i === 3) break;
     await h.getByRole("button", { name: "Standings" }).click();
     await h.getByRole("button", { name: "Next question" }).click();
+  }
+});
+
+test("a picture of the result, from the big screen and from a phone", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Souvenir", "One?\n* yes\n- no");
+  await h.getByRole("button", { name: "Host this quiz" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  const pin = h.url().split("/").pop()!;
+  const ann = await room.join(pin, "Ann");
+  await room.join(pin, "Bo");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await ann.getByRole("button", { name: "yes" }).click();
+  await h.getByRole("button", { name: "Close question" }).click();
+  await end(h);
+  for (const page of [h, ann]) {
+    // Not every browser here can share, so all of them save.
+    await page.evaluate(() => { navigator.canShare = () => false; });
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Picture of the result" }).click();
+    const file = await saved;
+    expect(file.suggestedFilename()).toBe("Souvenir results.png");
+    const png = readFileSync(await file.path());
+    // Width and height stand in the first block of a PNG.
+    expect([png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual(["PNG", 1080, 1080]);
+    // An empty canvas would be a few kB.
+    expect(png.length).toBeGreaterThan(30_000);
   }
 });
 
