@@ -1,12 +1,14 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import * as e from "./engine";
 import { readyMadeQuizzes } from "./samples";
-import { languageOf, pickVoice, spoken } from "./speech";
+import { languageOf, pickVoice, say, spoken } from "./speech";
 import type { Game, Phase, Question } from "./types";
 
 const question = (extra: Partial<Question>) =>
   ({ id: "q", type: "choice", prompt: "Which bird?", options: [{ id: "a", text: "Owl" }, { id: "b", text: "Ant" }], correct: ["a"], accepted: [], seconds: 20, ...extra }) as Question;
 const at = (phase: Phase, q: Question) => ({ pin: "123456", phase, index: 0, quiz: { id: "z", title: "Z", questions: [q] } }) as unknown as Game;
+
+afterEach(() => vi.unstubAllGlobals());
 
 it("hears the language of every ready-made quiz, whatever the buttons say", () => {
   for (const quiz of readyMadeQuizzes) expect([quiz.title, languageOf(quiz, "nl")]).toEqual([quiz.title, languageOf(quiz, "en")]);
@@ -46,4 +48,22 @@ it("picks a voice that knows the language", () => {
   expect(pickVoice([voice("nl-BE"), voice("nl-NL", true)], "nl")?.lang).toBe("nl-NL");
   expect(pickVoice([voice("fr-FR", true), voice("en-AU")], "en")?.lang).toBe("en-AU");
   expect(pickVoice([voice("fr-FR", true)], "nl")).toBeUndefined();
+});
+
+it("stops what it was saying, unless this belongs to it", () => {
+  const log: unknown[] = [];
+  const belgian = { lang: "nl-BE", default: false };
+  const speechSynthesis = { getVoices: () => [belgian], cancel: () => log.push("stop"), speak: (u: { text: string; lang: string; voice: unknown }) => log.push([u.text, u.lang, u.voice]) };
+  vi.stubGlobal("window", { speechSynthesis });
+  vi.stubGlobal("speechSynthesis", speechSynthesis);
+  vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(public text: string) {} });
+  say(["Hoi"], "nl", false);
+  say(["One", "Two"], "en", true);
+  say([], "en", false);
+  expect(log).toEqual(["stop", ["Hoi", "nl-BE", belgian], ["One", "en-GB", null], ["Two", "en-GB", null], "stop"]);
+});
+
+it("does nothing on a device that cannot speak", () => {
+  vi.stubGlobal("window", {});
+  expect(() => say(["Hoi"], "nl", false)).not.toThrow();
 });

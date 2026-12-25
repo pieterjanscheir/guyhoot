@@ -43,21 +43,26 @@ export function pickVoice<V extends Voice>(voices: V[], language: Language): V |
 
 export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
+/** Says every line. `after` waits for what is still being said; otherwise that stops at once. */
+export function say(lines: string[], language: Language, after: boolean) {
+  if (!canSpeak()) return;
+  if (!after) speechSynthesis.cancel();
+  for (const line of lines) {
+    const utterance = new SpeechSynthesisUtterance(line);
+    utterance.lang = language === "nl" ? "nl-BE" : "en-GB";
+    utterance.voice = pickVoice(speechSynthesis.getVoices(), language) ?? null;
+    speechSynthesis.speak(utterance);
+  }
+}
+
 export function useReader(game: Game, on: boolean, otherwise: Language) {
   const { phase, index } = game;
   const language = languageOf(game.quiz, otherwise);
   // A string, so an answer coming in does not start the reading again.
   const text = on ? spoken(game, language).join("\n") : "";
   useEffect(() => {
-    if (!canSpeak()) return;
     // The options wait until the question has been read; anything else is about something new.
-    if (phase !== "question" || !on) speechSynthesis.cancel();
-    for (const line of text.split("\n").filter(Boolean)) {
-      const utterance = new SpeechSynthesisUtterance(line);
-      utterance.lang = language === "nl" ? "nl-BE" : "en-GB";
-      utterance.voice = pickVoice(speechSynthesis.getVoices(), language) ?? null;
-      speechSynthesis.speak(utterance);
-    }
+    say(text.split("\n").filter(Boolean), language, on && phase === "question");
   }, [text, phase, index, on, language]);
-  useEffect(() => () => { if (canSpeak()) speechSynthesis.cancel(); }, []);
+  useEffect(() => () => say([], "en", false), []);
 }
