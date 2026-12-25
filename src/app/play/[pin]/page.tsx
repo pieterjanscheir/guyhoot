@@ -156,10 +156,13 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             {(view.together ? view.together.stars === 3 : me.rank === 1) && me.score > 0 ? <Reaction look={me.look} mood="winner" className="size-40" /> : <Otter look={me.look} className="mx-auto size-40 animate-bob" />}
             {view.together
               ? <><p className="mt-4 text-xl text-mist">{t("All together")}</p><h1 className="text-4xl font-extrabold">{view.together.asked > 0 ? t("{right} of {asked} right", view.together) : t("That was it")}</h1>{view.together.asked > 0 && <Stars n={view.together.stars} className="mt-3 text-5xl" />}</>
-              : <><p className="mt-4 text-xl text-mist">{t("You finished")}</p><h1 className="text-6xl font-extrabold text-gold">{ordinal(me.rank, language)}</h1></>}
-            <p className="mt-3 text-lg">{t(me.correctCount === 1 ? "{score} shells and {right} right answer, among {otters}." : "{score} shells and {right} right answers, among {otters}.", {
+              : me.rank === 1 && me.score === 0
+                // Then nobody has a shell, and first is no place.
+                ? <h1 className="mt-4 text-4xl font-extrabold">{t("That was it")}</h1>
+                : <><p className="mt-4 text-xl text-mist">{t("You finished")}</p><h1 className="text-6xl font-extrabold text-gold">{ordinal(me.rank, language)}</h1></>}
+            {(me.rank > 1 || me.score > 0) && <p className="mt-3 text-lg">{t(me.correctCount === 1 ? "{score} shells and {right} right answer, among {otters}." : "{score} shells and {right} right answers, among {otters}.", {
               score: me.score, right: me.correctCount, otters: t(view.playerCount === 1 ? "{n} otter" : "{n} otters", { n: view.playerCount }),
-            })}</p>
+            })}</p>}
             <TeamLine view={view} />
             {view.nextPin
               ? <div className="mt-8"><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></div>

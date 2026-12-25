@@ -2,6 +2,7 @@
 import { useAnswerText, T, useLanguage, useMessage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { namesOf } from "@/components/RecentGames";
 import { Otter } from "@/components/Otter";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
@@ -25,9 +26,10 @@ export function Finale({ game }: { game: Game }) {
   const hard = hardQuestions(game);
   const prizes = awards(game);
   const teams = teamRanking(game);
+  // First with nothing is no win: a quiz of only polls, or one that stopped early.
   const winners = teams.length > 0
-    ? teams.filter((other) => other.rank === 1).map((winner) => t("Team {name}", { name: t(TOKENS[winner.team]!.name) }))
-    : ranked.filter((r) => r.rank === 1).map((r) => r.player.name);
+    ? teams.filter((other) => other.rank === 1 && other.score > 0).map((winner) => t("Team {name}", { name: t(TOKENS[winner.team]!.name) }))
+    : ranked.filter((r) => r.rank === 1 && r.player.score > 0).map((r) => r.player.name);
 
   const given = (q: Question) => Object.values(game.answers[q.id] ?? {});
   const mine = useQuiz(game.quiz.id);
@@ -68,15 +70,15 @@ export function Finale({ game }: { game: Game }) {
       <Bubbles />
       {game.together && ranked.length > 0 ? <Together score={together(game)} over /> : <h1 className="text-center text-4xl font-extrabold sm:text-5xl">
         {winners.length === 0
-          ? t("Nobody stayed for the end")
-          : <>{winners.join(" & ")} <span className="text-gold">{winners.length > 1 ? t("share the crown") : t("takes the crown")}</span></>}
+          ? t(ranked.length === 0 ? "Nobody stayed for the end" : "That was it")
+          : <>{namesOf(winners, t)} <span className="text-gold">{winners.length > 1 ? t("share the crown") : t("takes the crown")}</span></>}
       </h1>}
-      {teams.length > 0 && (
+      {teams.length > 0 && winners.length > 0 && (
         <div className="mx-auto mt-8 max-w-4xl">
           <Teams game={game} />
         </div>
       )}
-      {!game.together && <><Rocks ranked={ranked.slice(0, 3)} /><WholeEvening pin={game.pin} /></>}
+      {!game.together && <>{ranked.some((r) => r.player.score > 0) && <Rocks ranked={ranked.slice(0, 3)} />}<WholeEvening pin={game.pin} /></>}
 
       {prizes.length > 0 && (
         <ul className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">

@@ -1098,8 +1098,9 @@ export function summary(game: Game): GameSummary {
     phase: game.phase,
     createdAt: game.createdAt,
     players: ranked.length,
-    winners: over && !game.teams && !game.together ? ranked.filter((r) => r.rank === 1).map((r) => r.player.name) : [],
-    winningTeams: over ? teamRanking(game).filter((t) => t.rank === 1).map((t) => t.team) : [],
+    winners: over && !game.teams && !game.together ? ranked.filter((r) => r.rank === 1 && r.player.score > 0).map((r) => r.player.name) : [],
+    together: game.together,
+    winningTeams: over ? teamRanking(game).filter((t) => t.rank === 1 && t.score > 0).map((t) => t.team) : [],
   };
 }
 

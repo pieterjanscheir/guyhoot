@@ -147,7 +147,8 @@ export type GameSummary = {
   phase: Phase;
   createdAt: number;
   players: number;
-  /** Everyone in first place; empty until the end and for team games. */
+  together?: boolean;
+  /** Everyone in first place; empty until the end, for team games, and when nobody has a shell. */
   winners: string[];
   winningTeams: number[];
 };

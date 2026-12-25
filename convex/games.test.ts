@@ -189,7 +189,7 @@ it("lists the host's own games, without the ones nobody joined", async () => {
   expect(await t.query(api.games.recent, { owner })).toMatchObject([{ pin, players: 2, phase: "lobby", winners: [] }]);
   await t.mutation(api.games.end, { owner, pin });
   const [game] = await t.query(api.games.recent, { owner });
-  expect(game).toMatchObject({ phase: "finished", winners: ["Ann", "Bo"] });
+  expect(game).toMatchObject({ phase: "finished", winners: [] });
   expect(JSON.stringify(game)).not.toContain(ann);
   expect(await t.query(api.games.recent, { owner: "x".repeat(48) })).toEqual([]);
 });

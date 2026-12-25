@@ -396,4 +396,9 @@ test("a brainstorm: words first, then a vote on them", async ({ room }) => {
   await expect(h.getByRole("main").getByRole("listitem")).toHaveCount(2);
   await expect(h.getByRole("main").getByRole("listitem").filter({ hasText: "Zoo" })).toContainText("3");
   await expect(h.getByRole("main").getByText("Rude")).toHaveCount(0);
+  // Nobody wins a brainstorm.
+  await h.getByRole("button", { name: "Final results" }).click();
+  await expect(h.getByRole("heading", { name: "That was it" })).toBeVisible();
+  await expect(ann.getByRole("heading", { name: "That was it" })).toBeVisible();
+  await expect(h.getByText("crown")).toHaveCount(0);
 });

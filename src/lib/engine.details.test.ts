@@ -549,6 +549,13 @@ describe("only some questions of a long quiz", () => {
   });
 });
 
+it("has no winner when nobody has a shell", () => {
+  const g = seat(quizOf(ask("1", { type: "poll", correct: [] })), "Ann", "Bo");
+  expect(e.summary(e.endGame(g, 0))).toMatchObject({ winners: [], winningTeams: [] });
+  expect(e.summary(e.endGame(e.setTeams(g, 2), 0))).toMatchObject({ winners: [], winningTeams: [] });
+  expect(e.summary(e.endGame(e.setTeams(g, 1), 0)).together).toBe(true);
+});
+
 describe("voting on the words of the room", () => {
   const names = ["Ann", "Bo", "Cas", "Dee", "Eve", "Fay", "Gus", "Hal"];
   const quiz = quizOf(ask("1", { type: "cloud", options: [], correct: [], note: "n" }), ask("2"));

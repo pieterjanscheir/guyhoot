@@ -34,7 +34,7 @@ export function Result({ view, result, solo = false }: { view: PlayerView; resul
       {!poll && !result.correct && result.pictures.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-3">{result.pictures.map((src) => <img key={src} src={src} alt="" className="max-h-32 max-w-[45%] rounded-xl object-contain" />)}</div>}
       {result.note && <p className="mx-auto mt-4 max-w-sm text-mist">{result.note}</p>}
       {view.together && view.together.asked > 0 && <p className="mt-6 text-lg">{t("All together")}: <strong>{t("{right} of {asked} right", view.together)}</strong></p>}
-      {!solo && !view.together && <p className="mt-6 text-lg"><T text="You are {place} of {total}" place={<strong>{ordinal(view.me.rank, language)}</strong>} total={view.playerCount} /></p>}
+      {!solo && !view.together && (view.me.rank > 1 || view.me.score > 0) && <p className="mt-6 text-lg"><T text="You are {place} of {total}" place={<strong>{ordinal(view.me.rank, language)}</strong>} total={view.playerCount} /></p>}
       {!solo && view.ahead && <p className="mt-1 text-mist">{t("{gap} shells behind {name}", view.ahead)}</p>}
       <TeamLine view={view} />
     </Centre>
