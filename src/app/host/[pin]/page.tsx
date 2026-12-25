@@ -71,6 +71,7 @@ function FullScreen() {
 
 function Host({ game }: { game: Game }) {
   const { pin, phase, index, phaseEndsAt } = game;
+  const slide = game.quiz.questions[index]?.type === "slide";
   const { run, error, busy } = useAction();
   const [muted, toggleMuted] = useMuted();
   const [music, toggleMusic] = useWantsMusic();
@@ -93,7 +94,7 @@ function Host({ game }: { game: Game }) {
 
   useEffect(() => {
     if (phase === "ready") play("hoot");
-    if (phase === "reveal") play("right");
+    if (phase === "reveal") play(slide ? "hoot" : "right");
     if (phase === "finished") play("finale");
     if (phase !== "question" || phaseEndsAt === null) return;
     const ticks = [5, 4, 3, 2, 1].map((s) => {
@@ -101,7 +102,7 @@ function Host({ game }: { game: Game }) {
       return wait > 0 ? setTimeout(() => play("tick"), wait) : undefined;
     });
     return () => ticks.forEach(clearTimeout);
-  }, [phase, index, phaseEndsAt]);
+  }, [phase, index, phaseEndsAt, slide]);
 
   const count = Object.keys(game.players).length;
   const known = useRef(count);
@@ -131,7 +132,7 @@ function Host({ game }: { game: Game }) {
   }, [next, phase]);
 
   const last = index >= game.quiz.questions.length - 1;
-  const label = phase === "reveal" && last ? "Final results" : NEXT[phase];
+  const label = phase !== "reveal" ? NEXT[phase] : last ? "Final results" : slide ? "Next" : NEXT.reveal;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4">

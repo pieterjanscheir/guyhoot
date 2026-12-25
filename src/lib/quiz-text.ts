@@ -15,6 +15,7 @@ import type { Question } from "./types";
  *   + First             things to put in order, first one first
  *   ?                   word cloud: everyone types a word
  *   > Shown after the answer
+ *   # Round two         a slide without a question; > adds a text to it
  *   ! 30 double         seconds and/or double points
  */
 export const EXAMPLE = `What is the capital of Belgium?
@@ -53,6 +54,7 @@ Do not number the questions. Use 2 to 6 options, each under 60 characters.
 * marks a right option, - a wrong one. A question with only - lines is a poll without a right answer.
 = is an accepted typed answer. ~ is one number to estimate, with a unit: no thousands separators, at most two decimals. A line with only true or false is a true or false question. + is a thing to put in order, listed in the right order (3 to 6 of them). A line with only ? asks everyone for one word.
 > is an optional short fact shown after the answer. ! 30 double is optional: seconds to answer (10, 15, 20, 30, 45, 60 or 90) and double points.
+A block that starts with # is a slide without a question, such as # Round two, with > for a line of text under it. Use one only between rounds.
 Check every fact. Mix the kinds of question.
 
 Example:
@@ -139,6 +141,8 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
   }
 
   const kinds = [options.length > 0, accepted.length > 0, estimate, truth !== undefined, ordered.length > 0, cloud].filter(Boolean).length;
+  const slide = /^#+\s+(.*)$/.exec(prompt)?.[1];
+  if (kinds === 0 && slide) return { ...newQuestion("slide"), prompt: slide, note };
   if (kinds === 0) return "has no answers.";
   if (kinds > 1) return "mixes different kinds of answers.";
   const common = { prompt, seconds, note };

@@ -129,6 +129,12 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
               <p className="mt-2 text-lg text-mist">{view.myAnswer.bigHoot ? "With a Big Hoot. Brave." : "Now try to look calm."}</p>
             </Centre>
           : <AnswerForm key={question.id} view={view} question={question} onAnswer={(input) => answerQuestion(view.pin, playerId, input)} />)}
+        {phase === "reveal" && question?.type === "slide" && (
+          <Centre key={question.id}>
+            <h1 className="text-3xl font-bold break-words">{question.prompt}</h1>
+            <p className="mt-4 text-lg text-mist">Have a look at the big screen.</p>
+          </Centre>
+        )}
         {(phase === "reveal" || phase === "standings") && result && <Result view={view} result={result} />}
         {phase === "finished" && (
           <Centre>

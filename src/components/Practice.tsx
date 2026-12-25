@@ -42,15 +42,25 @@ export function Practice({ quiz }: { quiz: Quiz }) {
             />
           </>
         )}
-        {game.phase === "reveal" && result && (
+        {game.phase === "reveal" && (
           <>
-            <Result view={view} result={result} solo />
-            <button autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, Date.now()))}>{view.index + 1 < view.total ? "Next question" : "See how you did"}</button>
+            {result ? <Result view={view} result={result} solo /> : <Slide key={game.index} slide={game.quiz.questions[game.index]!} />}
+            <button key={game.index} autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, Date.now()))}>{view.index + 1 < view.total ? (result ? "Next question" : "Next") : "See how you did"}</button>
           </>
         )}
         {game.phase === "finished" && <Done game={game} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}
       </main>
     </div>
+  );
+}
+
+function Slide({ slide }: { slide: Question }) {
+  return (
+    <Centre>
+      {slide.image && <img src={slide.image} alt="" className="mx-auto mb-6 max-h-[45vh] rounded-2xl object-contain" />}
+      <h1 id="result" className="text-3xl font-bold break-words">{slide.prompt}</h1>
+      {slide.note && <p className="mt-4 text-lg break-words">{slide.note}</p>}
+    </Centre>
   );
 }
 

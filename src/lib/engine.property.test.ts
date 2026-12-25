@@ -5,7 +5,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as e from "./engine";
-import { duplicateQuiz, parseQuizFile } from "./quiz";
+import { duplicateQuiz, newQuestion, parseQuizFile } from "./quiz";
 import { parseQuizText } from "./quiz-text";
 import { readyMadeQuizzes } from "./samples";
 import type { Game, Phase } from "./types";
@@ -44,7 +44,7 @@ function apply(g: Game, a: Action, now: number): Game {
 }
 
 const after: Record<Phase, Phase[]> = {
-  lobby: ["ready"], ready: ["question"], question: ["reveal"], reveal: ["standings", "finished"], standings: ["ready"], finished: [],
+  lobby: ["ready", "reveal"], ready: ["question"], question: ["reveal"], reveal: ["standings", "ready", "finished"], standings: ["ready", "reveal"], finished: [],
 };
 
 function check(before: Game, g: Game) {
@@ -70,7 +70,10 @@ function check(before: Game, g: Game) {
 
 /** Short enough for random clicking to reach the end. */
 const shortQuiz = fc.constantFrom(...readyMadeQuizzes).chain((quiz) =>
-  fc.shuffledSubarray(quiz.questions, { minLength: 1, maxLength: 4 }).map((questions) => ({ ...quiz, questions })),
+  fc.shuffledSubarray(quiz.questions, { minLength: 1, maxLength: 4 }).chain((questions) =>
+    // A slide somewhere, also first or last.
+    fc.option(fc.nat(questions.length)).map((at) => ({ ...quiz, questions: at === null ? questions : questions.toSpliced(at, 0, { ...newQuestion("slide"), prompt: "Round two" }) })),
+  ),
 );
 
 /** What a phone may know before the answer is on the big screen. */
@@ -141,7 +144,7 @@ describe("text from people", () => {
   });
 
   it("can be pasted as questions without a crash, and what is accepted can be saved", () => {
-    const line = fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("", "", "true", "false", "* a", "- b", "= c", "~ 12 km", "~ 1.000,5", "! 20 double", "> note", "```", "1. Q?", "2) R?"));
+    const line = fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("", "", "true", "false", "* a", "- b", "= c", "# d", "~ 12 km", "~ 1.000,5", "! 20 double", "> note", "```", "1. Q?", "2) R?"));
     const block = fc.constantFrom("1. Q?\ntrue", "2. R?\ntrue", "3. S?\ntrue", "24. December?\ntrue", "T?\ntrue");
     fc.assert(fc.property(fc.array(block, { maxLength: 9 }), (blocks) => {
       expect(parseQuizText(blocks.join("\n\n"))).toMatchObject({ problems: [], questions: { length: blocks.length } });
@@ -156,7 +159,7 @@ describe("text from people", () => {
   });
 
   it("never crashes the import of a quiz file with anything but a clear refusal", () => {
-    const question = fc.record({ type: fc.constantFrom("choice", "boolean", "text", "poll", "estimate", "x"), prompt: fc.anything(), options: fc.anything(), correct: fc.anything(), accepted: fc.anything(), target: fc.anything(), image: fc.anything() }, { requiredKeys: ["type"] });
+    const question = fc.record({ type: fc.constantFrom("choice", "boolean", "text", "poll", "estimate", "slide", "x"), prompt: fc.anything(), options: fc.anything(), correct: fc.anything(), accepted: fc.anything(), target: fc.anything(), image: fc.anything() }, { requiredKeys: ["type"] });
     fc.assert(fc.property(fc.record({ title: fc.oneof(fc.string(), fc.anything()), emoji: fc.anything(), questions: fc.oneof(fc.array(question), fc.anything()) }), (raw) => {
       let json: string | undefined;
       try { json = JSON.stringify(raw); } catch { return; }

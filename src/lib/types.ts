@@ -1,4 +1,4 @@
-export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate" | "order" | "cloud";
+export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate" | "order" | "cloud" | "slide";
 
 type Option = { id: string; text: string };
 
@@ -19,7 +19,7 @@ export type Question = {
   /** The true value and its unit (estimate). */
   target?: number;
   unit?: string;
-  /** Shown after the answer is revealed. */
+  /** Shown after the answer is revealed. On a slide, which asks nothing, the text under its title. */
   note?: string;
 };
 

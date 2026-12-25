@@ -10,7 +10,7 @@ export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90];
 
 export function newQuestion(type: QuestionType = "choice"): Question {
   const options =
-    isTyped({ type })
+    isTyped({ type }) || type === "slide"
       ? []
       : type === "boolean"
         ? ["True", "False"].map((text) => ({ id: newId(), text }))
@@ -114,9 +114,10 @@ export function parseQuizFile(json: string): Quiz {
     throw bad;
   const str = (v: unknown, max: number) =>
     typeof v === "string" ? v.slice(0, max) : "";
-  const types = new Set<QuestionType>(["choice", "boolean", "text", "poll", "estimate", "order", "cloud"]);
+  const types = new Set<QuestionType>(["choice", "boolean", "text", "poll", "estimate", "order", "cloud", "slide"]);
   const questions = raw.questions.slice(0, MAX_QUESTIONS).map((q: any): Question => {
     if (!q || !types.has(q.type)) throw bad;
+    const bare = isTyped(q) || q.type === "slide";
     const ids = new Map<string, string>();
     const options = (Array.isArray(q.options) ? q.options : [])
       .slice(0, MAX_OPTIONS)
@@ -133,8 +134,8 @@ export function parseQuizFile(json: string): Quiz {
       image: IMAGE_SOURCE.test(image) ? image : undefined,
       seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
       double: q.double === true && isScored(q),
-      options: isTyped(q) ? [] : options,
-      correct: isTyped(q) ? [] : [...new Set<string>((Array.isArray(q.correct) ? q.correct : []).map((c: unknown) => ids.get(String(c))).filter(Boolean))],
+      options: bare ? [] : options,
+      correct: bare ? [] : [...new Set<string>((Array.isArray(q.correct) ? q.correct : []).map((c: unknown) => ids.get(String(c))).filter(Boolean))],
       accepted: (Array.isArray(q.accepted) ? q.accepted : [])
         .slice(0, 10)
         .map((a: unknown) => str(a, 80)),

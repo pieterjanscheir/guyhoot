@@ -19,6 +19,7 @@ export const READY_MS = 4000;
 /** How long autopilot leaves results on screen. */
 export const AUTO_REVEAL_MS = 8000;
 const AUTO_NOTE_MS = 4000;
+const AUTO_SLIDE_MS = 10_000;
 const AUTO_STANDINGS_MS = 6000;
 /** Slack for answers that were on their way when the moon went dark. */
 export const GRACE_MS = 400;
@@ -95,7 +96,7 @@ export function currentQuestion(game: Game): Question | null {
 }
 
 /** Polls and word clouds have no right answer. */
-export const isScored = (q: Pick<Question, "type">): boolean => q.type !== "poll" && q.type !== "cloud";
+export const isScored = (q: Pick<Question, "type">): boolean => q.type !== "poll" && q.type !== "cloud" && q.type !== "slide";
 
 /** Answers that are typed instead of tapped. */
 export const isTyped = (q: Pick<Question, "type">): boolean => q.type === "text" || q.type === "estimate" || q.type === "cloud";
@@ -191,12 +192,14 @@ export function shuffle(game: Game, random: () => number): Game {
   const { questions } = game.quiz;
   const firstScored = questions.findIndex(isScored);
   const opening = firstScored < 0 ? questions.length : firstScored;
+  // A slide keeps its place, so the end of the second round stays the end of the second round.
+  const rest = mixed(questions.slice(opening).filter((q) => q.type !== "slide"), random);
   return {
     ...game,
     shuffled: true,
     quiz: {
       ...game.quiz,
-      questions: [...questions.slice(0, opening), ...mixed(questions.slice(opening), random)].map((q) =>
+      questions: [...questions.slice(0, opening), ...questions.slice(opening).map((q) => (q.type === "slide" ? q : rest.pop()!))].map((q) =>
         q.type === "boolean" || q.type === "order" ? q : { ...q, options: mixed(q.options, random) },
       ),
     },
@@ -252,6 +255,7 @@ export function teamRanking(game: Game): TeamStanding[] {
 /** Only autopilot puts a clock on the screens between questions. */
 function pause(game: Game, phase: Phase): number | undefined {
   if (!game.auto) return undefined;
+  if (phase === "reveal" && currentQuestion(game)?.type === "slide") return AUTO_SLIDE_MS;
   if (phase === "reveal") return AUTO_REVEAL_MS + (currentQuestion(game)?.note ? AUTO_NOTE_MS : 0);
   return phase === "standings" ? AUTO_STANDINGS_MS : undefined;
 }
@@ -272,6 +276,20 @@ function enter(game: Game, phase: Phase, now: number, duration = pause(game, pha
   };
 }
 
+/** On to this question. A slide has no answers to wait for, so it starts where a question ends. */
+function show(game: Game, index: number, now: number): Game {
+  const next = { ...game, index };
+  return currentQuestion(next)?.type === "slide"
+    ? enter({ ...next, closedAt: closing(next, now) }, "reveal", now)
+    : enter(next, "ready", now, READY_MS);
+}
+
+/** A game that was already under way before this was recorded stays without. */
+function closing(game: Game, now: number): number[] | undefined {
+  const closed = game.closedAt ?? [];
+  return closed.length === game.index ? [...closed, now] : game.closedAt;
+}
+
 /** The host pressed the big button. */
 export function advance(game: Game, now: number): Game {
   switch (game.phase) {
@@ -279,17 +297,16 @@ export function advance(game: Game, now: number): Game {
       if (Object.keys(game.players).length === 0)
         throw new GameError("Wait for at least one player.");
       // Started after all, so the players stay here.
-      return enter({ ...game, index: 0, nextPin: undefined }, "ready", now, READY_MS);
+      return show({ ...game, nextPin: undefined }, 0, now);
     case "ready":
       return openQuestion(game, now);
     case "question":
       return closeQuestion(game, now);
     case "reveal":
-      return game.index >= game.quiz.questions.length - 1
-        ? enter(game, "finished", now)
-        : enter(game, "standings", now);
+      if (game.index >= game.quiz.questions.length - 1) return enter(game, "finished", now);
+      return currentQuestion(game)?.type === "slide" ? show(game, game.index + 1, now) : enter(game, "standings", now);
     case "standings":
-      return enter({ ...game, index: game.index + 1 }, "ready", now, READY_MS);
+      return show(game, game.index + 1, now);
     case "finished":
       return game;
   }
@@ -322,13 +339,18 @@ export function extend(game: Game, index: number, now: number): Game {
 /** A game for one person without a host: straight to the first question, no clock. */
 export function practise(quiz: Quiz, pin: string, now: number): Game {
   const seated = join(createGame(quiz, pin, now), { id: "me", name: "You", look: { body: 0, eyes: 0, hat: 0 } }, now);
-  return { ...openQuestion({ ...seated, solo: true, index: 0 }, now), phaseEndsAt: null };
+  return ask({ ...seated, solo: true }, 0, now);
 }
 
 /** From a result to the next question, or to the end. */
 export function practiseNext(game: Game, now: number): Game {
   if (game.index >= game.quiz.questions.length - 1) return endGame(game, now);
-  return { ...openQuestion({ ...game, index: game.index + 1 }, now), phaseEndsAt: null };
+  return ask(game, game.index + 1, now);
+}
+
+function ask(game: Game, index: number, now: number): Game {
+  const next = show(game, index, now);
+  return next.phase === "reveal" ? next : { ...openQuestion(next, now), phaseEndsAt: null };
 }
 
 export function endGame(game: Game, now: number): Game {
@@ -509,11 +531,8 @@ function closeQuestion(game: Game, now: number): Game {
     }
     players[player.id] = next;
   }
-  // A game that was already under way before this was recorded stays without.
-  const closed = game.closedAt ?? [];
-  const closedAt = closed.length === game.index ? [...closed, now] : game.closedAt;
   return enter(
-    { ...game, players, closedAt, answers: { ...game.answers, [q.id]: scored } },
+    { ...game, players, closedAt: closing(game, now), answers: { ...game.answers, [q.id]: scored } },
     "reveal",
     now,
   );
@@ -594,7 +613,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       ? { choices: mine.choices, text: mine.text, bigHoot: mine.bigHoot }
       : null,
     result:
-      q && revealed
+      q && revealed && q.type !== "slide"
         ? {
             correct: !isScored(q) ? null : (mine?.correct ?? false),
             points: mine?.points ?? 0,
@@ -636,7 +655,7 @@ export function report(game: Game): QuestionReport[] {
   return game.quiz.questions
     .map((question, i) => ({ question, closed: game.closedAt?.[i], i }))
     // Nobody may have answered a question that was asked.
-    .filter(({ question, closed, i }) => closed !== undefined || i < game.index || game.answers[question.id])
+    .filter(({ question, closed, i }) => question.type !== "slide" && (closed !== undefined || i < game.index || game.answers[question.id]))
     .map(({ question, closed }) => {
       const all = Object.values(game.answers[question.id] ?? {});
       return {
@@ -721,12 +740,12 @@ export function quizProblems(
   const out: { questionId: string | null; message: string }[] = [];
   if (!quiz.title.trim())
     out.push({ questionId: null, message: "Give the quiz a title." });
-  if (quiz.questions.length === 0)
+  if (quiz.questions.every((q) => q.type === "slide"))
     out.push({ questionId: null, message: "Add at least one question." });
   quiz.questions.forEach((q, i) => {
     const add = (message: string) =>
       out.push({ questionId: q.id, message: `Question ${i + 1}: ${message}` });
-    if (!q.prompt.trim()) add("write the question.");
+    if (!q.prompt.trim()) add(q.type === "slide" ? "give the slide a title." : "write the question.");
     if (q.type === "text") {
       if (!q.accepted.some((a) => a.trim())) add("add an accepted answer.");
       return;
@@ -735,7 +754,7 @@ export function quizProblems(
       if (q.target === undefined || !Number.isFinite(q.target)) add("fill in the true value.");
       return;
     }
-    if (q.type === "cloud") return;
+    if (q.type === "cloud" || q.type === "slide") return;
     if (q.options.length < 2) add("needs at least two options.");
     if (q.options.some((o) => !o.text.trim())) add("fill in every option.");
     if (q.type === "order") {

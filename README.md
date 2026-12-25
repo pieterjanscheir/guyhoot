@@ -12,7 +12,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 
 ## Playing
 
-- **Questions:** choice (one or several right), true or false, typed, estimate, put in order, poll and word cloud.
+- **Questions:** choice (one or several right), true or false, typed, estimate, put in order, poll and word cloud. A slide between them asks nothing: a new round, an explanation or a picture.
 - **Points:** 100 acorns for a right answer, up to 50 more for speed and up to 50 for a streak. In an estimate the closest third scores, and the very closest gets 150.
 - **Big Hoot:** once per game, before answering. Right doubles the acorns, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
@@ -51,7 +51,7 @@ An owl can turn its head all the way round.
 false
 ```
 
-`*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `!` seconds and double points. *Copy instructions for an AI* puts a prompt for this format on the clipboard.
+`*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `!` seconds and double points, `# Round two` a slide. *Copy instructions for an AI* puts a prompt for this format on the clipboard.
 
 ## Data
 

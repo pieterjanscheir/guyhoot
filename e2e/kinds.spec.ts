@@ -106,3 +106,28 @@ test("practising alone, and once more what went wrong", async ({ room, browserNa
   await h.getByRole("button", { name: "See how you did" }).click();
   await expect(h.getByText("1 of 1")).toBeVisible();
 });
+
+test("a slide between questions, in a game and in practice", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Rounds", "# Round one\n> Easy ones\n\nIs it?\ntrue");
+  const pin = await room.host(h, "Rounds");
+  const p = await room.join(pin, "Ann");
+  await start(h);
+  await expect(h.getByRole("heading", { name: "Round one" })).toBeVisible();
+  await expect(h.getByText("Easy ones")).toBeVisible();
+  await expect(p.getByText("Have a look at the big screen.")).toBeVisible();
+  await accessible(p, "slide on a phone");
+  await h.getByRole("button", { name: "Next", exact: true }).click();
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await p.getByRole("button", { name: "True" }).click();
+  await expect(p.getByText("Spot on")).toBeVisible();
+
+  await p.goto("/library");
+  await p.getByRole("listitem").filter({ hasText: "Rounds" }).first().getByRole("link", { name: "Practise" }).click();
+  await expect(p.getByText("Easy ones")).toBeVisible();
+  await p.getByRole("button", { name: "Next", exact: true }).click();
+  await p.getByRole("button", { name: "False" }).click();
+  await expect(p.getByText("Easy ones")).toHaveCount(0);
+  await p.getByRole("button", { name: "See how you did" }).click();
+  await expect(p.getByText("0 of 1")).toBeVisible();
+});

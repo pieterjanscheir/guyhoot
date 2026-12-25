@@ -19,6 +19,17 @@ export function Round({ game }: { game: Game }) {
   const total = Object.keys(game.players).length;
   const { phase } = game;
 
+  if (q.type === "slide")
+    return (
+      <main className={`grid flex-1 items-center gap-8 py-8 text-center ${q.image ? "lg:grid-cols-2" : ""}`}>
+        {q.image && <img src={q.image} alt="" className="mx-auto max-h-[70vh] rounded-3xl object-contain" />}
+        <div className="animate-rise">
+          <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
+          {q.note && <p className="mx-auto mt-6 max-w-3xl text-2xl break-words sm:text-3xl">{q.note}</p>}
+        </div>
+      </main>
+    );
+
   if (phase === "ready")
     return (
       <main className="grid flex-1 place-items-center py-8 text-center">

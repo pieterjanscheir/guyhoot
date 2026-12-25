@@ -15,6 +15,7 @@ const TYPES: { value: QuestionType; label: string; hint: string }[] = [
   { value: "poll", label: "Poll", hint: "No right answer, no acorns. Good for warming up." },
   { value: "order", label: "Put in order", hint: "Write them in the right order, first one first. Players see them mixed." },
   { value: "cloud", label: "Word cloud", hint: "Everyone types a word or two. The more people type it, the bigger it gets. No acorns." },
+  { value: "slide", label: "Slide", hint: "Asks nothing. For a new round, some explanation or just a picture." },
 ];
 
 export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
@@ -26,6 +27,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
 }) {
   const { run, error, busy } = useAction();
   const set = (patch: Partial<Question>) => onChange((now) => ({ ...now, ...patch }));
+  const slide = q.type === "slide";
   const type = TYPES.find((t) => t.value === q.type)!;
 
   const toggle = (id: string) => {
@@ -47,10 +49,10 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
       </div>
 
       <label className="block">
-        <span className="mb-1 block font-semibold">Question</span>
+        <span className="mb-1 block font-semibold">{slide ? "Title" : "Question"}</span>
         <textarea
           className="field text-xl font-semibold" rows={2} maxLength={240} value={q.prompt}
-          placeholder="What do you want to ask?" onChange={(e) => set({ prompt: e.target.value })}
+          placeholder={slide ? "Round two" : "What do you want to ask?"} onChange={(e) => set({ prompt: e.target.value })}
         />
       </label>
 
@@ -75,7 +77,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
         <ErrorText>{error}</ErrorText>
       </div>
 
-      {q.type === "cloud" ? <p className="text-mist">{type.hint}</p> : <fieldset>
+      {q.type === "cloud" || slide ? <p className="text-mist">{type.hint}</p> : <fieldset>
         <legend className="font-semibold">{q.type === "order" ? "In the right order" : q.type === "text" ? "Accepted answers" : q.type === "estimate" ? "True value" : "Options"}</legend>
         <p className="mb-3 text-mist">{type.hint}</p>
         {q.type === "estimate" && (
@@ -135,7 +137,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
         )}
       </fieldset>}
 
-      <div className="flex flex-wrap items-end gap-5">
+      {!slide && <div className="flex flex-wrap items-end gap-5">
         <label>
           <span className="mb-1 block font-semibold">Time</span>
           <select className="field" value={q.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })}>
@@ -148,10 +150,10 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
             Double acorns
           </label>
         )}
-      </div>
+      </div>}
 
       <label className="block">
-        <span className="mb-1 block font-semibold">Did you know? <span className="font-normal text-mist">(shown after the answer)</span></span>
+        <span className="mb-1 block font-semibold">{slide ? "Text" : "Did you know?"} <span className="font-normal text-mist">{slide ? "(optional)" : "(shown after the answer)"}</span></span>
         <input className="field" maxLength={240} value={q.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
       </label>
     </div>
