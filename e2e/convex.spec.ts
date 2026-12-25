@@ -30,7 +30,9 @@ test("separate devices play one game, and a stranger cannot host it", async ({ r
   await start(h);
   await h.getByRole("button", { name: "Skip ahead" }).click();
   await ann.getByRole("button", { name: "yes" }).click();
+  await expect(ann.getByText("Answer’s in")).toBeVisible();
   await ann.reload();
+  await expect(ann.getByText("Answer’s in")).toBeVisible();
   await expect(ann.getByText("Spot on")).toHaveCount(0);
   await bo.getByRole("button", { name: "no" }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
