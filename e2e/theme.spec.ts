@@ -10,6 +10,7 @@ test("light and dark follow the device, until someone chooses", async ({ room })
   await expect.poll(theme).toBe("light");
   await h.getByRole("button", { name: "Dark colours" }).click();
   await expect.poll(theme).toBe("dark");
+  expect(await h.locator("meta[name=theme-color]").evaluateAll((all) => all.map((m) => m.getAttribute("content")))).toEqual(["#1d4a50", "#1d4a50"]);
   const pin = await room.host(h, "Winter night quiz");
   expect(await theme()).toBe("dark");
   // Before any script of the app itself has run.

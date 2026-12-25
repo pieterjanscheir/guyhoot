@@ -42,7 +42,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Question bank:** *From another quiz* in the editor copies questions out of your other quizzes.
 - **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link, if you want until a day you choose.
 
-The library offers ready-made quizzes (`src/lib/samples.ts`) that are not in it yet.
+The library offers ready-made quizzes (`src/lib/ready-made.ts`) that are not in it yet.
 
 ## Questions as text
 

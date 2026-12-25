@@ -2,7 +2,7 @@
 import { gzipSync } from "node:zlib";
 import { expect, test } from "./room";
 
-const LIMIT_KB = { "/": 220, "/play/000000": 220 };
+const LIMIT_KB = { "/": 190, "/play/000000": 220 };
 
 for (const [path, limit] of Object.entries(LIMIT_KB))
   test(`${path} loads at most ${limit} kB of scripts and styles`, async ({ room, browserName }) => {

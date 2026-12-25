@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as e from "./engine";
-import { readyMadeQuizzes } from "./samples";
+import { readyMadeQuizzes } from "./ready-made";
 import { announce, languageOf, pickVoice, say, spoken } from "./speech";
 import type { Game, Phase, Question } from "./types";
 

@@ -4,7 +4,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { hardQuestions } from "../src/lib/engine";
-import { readyMadeQuizzes } from "../src/lib/samples";
+import { readyMadeQuizzes } from "../src/lib/ready-made";
 import "./games"; // Now and not in the first test, so mutation testing sees who uses what.
 import "./quizzes";
 import schema from "./schema";

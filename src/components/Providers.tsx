@@ -10,6 +10,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   // Screen readers pronounce a page by this.
   useEffect(() => { document.documentElement.lang = language; }, [language]);
   const theme = useTheme();
-  useEffect(() => { if (theme) document.documentElement.dataset.theme = theme; }, [theme]);
+  useEffect(() => {
+    if (!theme) return;
+    document.documentElement.dataset.theme = theme;
+    // The bar of the browser follows the device by itself, but not someone's choice.
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--color-night");
+    document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]").forEach((meta) => { meta.content = color; });
+  }, [theme]);
   return client ? <ConvexProvider client={client}>{children}</ConvexProvider> : children;
 }

@@ -1,4 +1,4 @@
-import { readyMadeFor, readyMadeQuizzes } from "./samples";
+import { readyMadeFor, readyMadeQuizzes } from "./ready-made";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -61,7 +61,7 @@ it("follows the browser until someone chooses", () => {
 
 it("offers ready-made quizzes in the reader's language first, and all of them", () => {
   const ids = (language: "en" | "nl") => readyMadeFor(language).map((q) => q.id);
-  expect(ids("nl").slice(0, 2)).toEqual(["ready-oudejaar", "ready-belgie"]);
+  expect(ids("nl").slice(0, 2)).toEqual(["ready-otters-nl", "ready-oudejaar"]);
   expect(ids("en").slice(-2)).toEqual(["ready-oudejaar", "ready-belgie"]);
   expect(ids("nl").toSorted()).toEqual(readyMadeQuizzes.map((q) => q.id).toSorted());
 });

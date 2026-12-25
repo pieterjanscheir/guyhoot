@@ -105,7 +105,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       {!solo && isScored(question) && view.me.bigHootAvailable && (
         <button
           type="button" aria-pressed={bigHoot} onClick={() => { if (!bigHoot) play("splash"); setBigHoot(!bigHoot); }}
-          className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-gold bg-amber/20" : "border-moss"}`}
+          className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-gold bg-amber/10" : "border-moss"}`}
         >
           <span className="font-bold">{bigHoot ? t("Big Splash is on") : t("Use your Big Splash")}</span>
           <span className="block text-sm text-mist">{t("Once per game, before you answer. Right doubles your shells, wrong costs 50.")}</span>

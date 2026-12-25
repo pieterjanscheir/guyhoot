@@ -30,6 +30,8 @@ for (const colorScheme of ["light", "dark"] as const) test.describe(colorScheme,
     await h.getByRole("button", { name: "Skip ahead" }).click();
     await expect(p.getByRole("button", { name: "Three" })).toBeVisible();
     await accessible(p, "answering");
+    await p.getByRole("button", { name: /Big Splash/ }).click();
+    await accessible(p, "answering with a Big Splash");
     await accessible(h, "question");
     await p.getByRole("button", { name: "Three" }).click();
     await expect(h.getByRole("button", { name: "Standings" })).toBeVisible();

@@ -355,6 +355,8 @@ test("the big screen says who the room is waiting for", async ({ room }) => {
   await expect(h.getByText("Waiting for")).toHaveCount(0);
   await answer(bo);
   await expect(h.getByText("Waiting for Cas")).toBeVisible();
+  const [note, first] = [await h.getByText("Waiting for Cas").boundingBox(), await h.locator("main li").first().boundingBox()];
+  expect(note!.y + note!.height).toBeLessThanOrEqual(first!.y + 1);
   await accessible(h, "waiting for someone");
   await answer(cas);
   await expect(h.getByText("Waiting for")).toHaveCount(0);

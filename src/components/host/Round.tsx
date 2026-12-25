@@ -53,9 +53,9 @@ export function Round({ game }: { game: Game }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 py-6">
-      {/* In a corner, so the answers stay where they are. */}
-      {waiting.length > 0 && <p className="pointer-events-none fixed right-5 bottom-5 z-10 max-w-[80vw] animate-rise truncate rounded-full bg-amber px-5 py-2 text-xl font-bold text-bark">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
-      <div className="flex items-center gap-6">
+      <div className="relative flex items-center gap-6">
+        {/* In the gap below, so the answers stay where they are and nothing covers them. */}
+        {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
         <h1 className="flex-1 text-3xl font-extrabold break-words sm:text-5xl">{q.prompt}</h1>
         {phase === "question" && game.phaseEndsAt !== null && (
           <div className="shrink-0 text-center">

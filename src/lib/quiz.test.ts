@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { quizProblems } from "./engine";
 import { changeType, duplicateQuestion, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, parseQuizFile, revengeQuiz, withAccepted } from "./quiz";
-import { readyMadeQuizzes } from "./samples";
+import { readyMadeQuizzes } from "./ready-made";
 import type { Question, QuestionType } from "./types";
 
 const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate"];

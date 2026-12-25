@@ -22,7 +22,7 @@ export default function Home() {
       <Scene />
       <header className="flex items-center justify-between">
         <Logo />
-        <Link href="/library" className="btn">{t("Your quizzes")}</Link>
+        <Link prefetch={false} href="/library" className="btn">{t("Your quizzes")}</Link>
       </header>
       <div className="grid flex-1 items-center gap-10 py-10 md:grid-cols-[1.2fr_1fr]">
         <div>
@@ -41,7 +41,7 @@ export default function Home() {
             onChange={(e) => type(e.target.value)}
           />
           <button className="btn btn-main w-full text-lg" disabled={pin.length !== 6}>{t("Join the game")}</button>
-          <p className="text-center text-mist"><T text="or {link}" link={<Link href="/library" className="inline-block py-2 font-semibold text-ink underline underline-offset-4">{t("host one yourself")}</Link>} /></p>
+          <p className="text-center text-mist"><T text="or {link}" link={<Link prefetch={false} href="/library" className="inline-block py-2 font-semibold text-ink underline underline-offset-4">{t("host one yourself")}</Link>} /></p>
         </form>
       </div>
       <footer className="flex flex-wrap items-center justify-center gap-x-6"><LanguagePicker /><ThemeButton /></footer>

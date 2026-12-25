@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import * as e from "./engine";
 import { duplicateQuiz, newQuestion, parseQuizFile } from "./quiz";
 import { parseQuizText } from "./quiz-text";
-import { readyMadeQuizzes } from "./samples";
+import { readyMadeQuizzes } from "./ready-made";
 import type { Game, Phase } from "./types";
 
 const look = { body: 0, eyes: 0, hat: 0 };

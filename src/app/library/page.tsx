@@ -12,7 +12,7 @@ import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes, useSharedIds } from "@/lib/backend";
 import { download } from "@/lib/download";
 import { normalise, quizProblems } from "@/lib/engine";
-import { readyMadeFor } from "@/lib/samples";
+import { readyMadeFor } from "@/lib/ready-made";
 import { duplicateQuiz, newQuiz, parseQuizFile } from "@/lib/quiz";
 
 export default function Library() {
