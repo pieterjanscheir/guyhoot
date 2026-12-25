@@ -13,6 +13,8 @@ export type Question = {
   image?: string;
   /** The picture starts blurred and gets sharp while the time runs. */
   slow?: boolean;
+  /** A sound the big screen plays, stored like the picture. */
+  clip?: string;
   seconds: number;
   double: boolean;
   /** For "order" these are in the right order; screens show them mixed, see `shownOptions`. */

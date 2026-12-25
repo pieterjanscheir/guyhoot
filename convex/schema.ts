@@ -14,6 +14,7 @@ export const quizFields = {
       prompt: v.string(),
       image: v.optional(v.string()),
       slow: v.optional(v.boolean()),
+      clip: v.optional(v.string()),
       seconds: v.number(),
       double: v.boolean(),
       options: v.array(v.object({ id: v.string(), text: v.string(), image: v.optional(v.string()) })),

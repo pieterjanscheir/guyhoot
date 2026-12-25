@@ -11,6 +11,8 @@ import { look, quizFields } from "./schema";
 const MAX_QUIZZES = 200;
 /** Where storage puts pictures: online, or on a developer's own machine. */
 const STORED = /^(https:\/\/|http:\/\/127\.0\.0\.1:\d+\/)/;
+/** Our own pictures and clips stay well below this. */
+export const MAX_UPLOAD = 2_000_000;
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 
 /** What the owner wrote, without what the server keeps next to it. */
@@ -68,8 +70,8 @@ export const save = mutation({
   handler: async (ctx, { owner, quiz, base }) => {
     if (!(await findOwner(ctx, owner))) throw new ConvexError("Open your quizzes first.");
     if (quiz.questions.length > 100) throw new ConvexError("A quiz can have 100 questions at most.");
-    if (quiz.questions.flatMap((q) => [q, ...q.options]).some(({ image }) => image && !STORED.test(image)))
-      throw new ConvexError("That picture was not uploaded properly.");
+    if (quiz.questions.flatMap((q) => [q.clip, q.image, ...q.options.map((o) => o.image)]).some((url) => url && !STORED.test(url)))
+      throw new ConvexError("That picture or sound was not uploaded properly.");
     const existing = await findQuiz(ctx, owner, quiz.id);
     if (existing && base !== undefined && existing.updatedAt > base) throw new ConvexError(CHANGED_ELSEWHERE);
     const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
@@ -211,7 +213,11 @@ export const imageUrl = mutation({
   handler: async (ctx, { owner, storageId }) => {
     if (!(await findOwner(ctx, owner))) throw new ConvexError("Open your quizzes first.");
     const url = await ctx.storage.getUrl(storageId);
-    if (!url) throw new ConvexError("That picture could not be found.");
-    return url;
+    if (!url) throw new ConvexError("That picture or sound could not be found.");
+    const file = await ctx.db.system.get(storageId);
+    if (file!.size <= MAX_UPLOAD) return url;
+    // Throwing would undo the delete.
+    await ctx.storage.delete(storageId);
+    return null;
   },
 });

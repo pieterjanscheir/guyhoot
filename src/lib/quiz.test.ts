@@ -17,7 +17,7 @@ describe("editing", () => {
   it("starts blank, and stops being blank once anything is filled in", () => {
     for (const type of types) expect(isBlank(newQuestion(type)), type).toBe(true);
     const q = newQuestion();
-    for (const change of [{ prompt: "x" }, { note: "x" }, { image: "x" }, { target: 0 }, { accepted: ["x"] }, { options: [{ id: "a", text: "x" }] }])
+    for (const change of [{ prompt: "x" }, { note: "x" }, { image: "x" }, { clip: "x" }, { target: 0 }, { accepted: ["x"] }, { options: [{ id: "a", text: "x" }] }])
       expect(isBlank({ ...q, ...change }), JSON.stringify(change)).toBe(false);
     expect(quizProblems(newQuiz()).length).toBeGreaterThan(0);
   });
@@ -54,6 +54,11 @@ describe("editing", () => {
 
 describe("a quiz file from someone else", () => {
   it("only keeps pictures that are embedded or uploaded", () => {
+    const clip = (src: unknown) => file({ clip: src }).questions[0]!.clip;
+    for (const good of ["data:audio/wav;base64,AAAA", "https://happy-owl-1.convex.cloud/api/storage/abc"]) expect(clip(good)).toBe(good);
+    // Half a sound is no sound, so a long one is not cut off.
+    for (const bad of ["data:audio/mpeg;base64,AAAA", "https://evil.example/x.wav", `data:audio/wav;base64,${"A".repeat(2_000_000)}`, 5, null])
+      expect(clip(bad), String(bad).slice(0, 40)).toBeUndefined();
     const image = (src: unknown) => file({ image: src }).questions[0]!.image;
     expect(image("data:image/png;base64,AAAA")).toBeDefined();
     expect(image("https://happy-owl-1.convex.cloud/api/storage/abc")).toBeDefined();

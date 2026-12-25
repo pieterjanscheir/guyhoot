@@ -169,9 +169,11 @@ function upload(dataUrl: string): Promise<string> {
         headers: { "Content-Type": blob.type },
         body: blob,
       });
-      if (!response.ok) throw new Error("The picture could not be uploaded.");
+      if (!response.ok) throw new Error("The picture or sound could not be uploaded.");
       const { storageId } = await response.json();
-      return mutate(api.quizzes.imageUrl, { owner, storageId });
+      const url = await mutate(api.quizzes.imageUrl, { owner, storageId });
+      if (!url) throw new Error("That picture or sound is too large.");
+      return url;
     })();
     uploads.set(dataUrl, pending);
     pending.catch(() => uploads.delete(dataUrl));
@@ -187,7 +189,11 @@ export async function saveQuiz(quiz: Quiz, base?: number): Promise<number> {
   const stored = async <T extends { image?: string }>(one: T): Promise<T> =>
     one.image?.startsWith("data:") ? { ...one, image: await upload(one.image) } : one;
   const questions = await Promise.all(
-    quiz.questions.map(async (q) => ({ ...(await stored(q)), options: await Promise.all(q.options.map(stored)) })),
+    quiz.questions.map(async (q) => ({
+      ...(await stored(q)),
+      ...(q.clip?.startsWith("data:") && { clip: await upload(q.clip) }),
+      options: await Promise.all(q.options.map(stored)),
+    })),
   );
   return mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions }, base });
 }

@@ -76,11 +76,12 @@ function FullScreen() {
 function Host({ game }: { game: Game }) {
   const t = useT();
   const { pin, phase, index, phaseEndsAt } = game;
-  const slide = game.quiz.questions[index]?.type === "slide";
+  const question = game.quiz.questions[index];
+  const slide = question?.type === "slide";
   const { run, error, busy } = useAction();
   const [muted, toggleMuted] = useMuted();
   const [music, toggleMusic] = useWantsMusic();
-  useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" ? "thinking" : null);
+  useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" && !question?.clip ? "thinking" : null);
   const [reader, toggleReader] = useWantsReader();
   const language = useLanguage();
   const voiceWaits = useReader(game, reader && !muted, language);

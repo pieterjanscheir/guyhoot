@@ -6,6 +6,7 @@ import { newId } from "@/lib/ids";
 import { changeType, MAX_ACCEPTED, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
 import { MAX_SPOT, MIN_SPOT } from "@/lib/spot";
 import type { Question, QuestionType } from "@/lib/types";
+import { ClipInput } from "./Clip";
 import { PictureBoard } from "./PictureBoard";
 import { Token } from "./Token";
 import { ErrorText, useAction } from "./ui";
@@ -75,6 +76,8 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
           </label>
         )}
       </div>
+
+      <ClipInput clip={q.clip} onChange={(clip) => set({ clip })} onBusy={onPicture} />
 
       {q.type === "pin" && q.image && (
         <div className="space-y-3">

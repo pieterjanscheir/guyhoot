@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnswerForm } from "@/components/player/AnswerForm";
 import { Centre, Result } from "@/components/player/Result";
+import { ClipPlayer } from "./Clip";
 import { PictureBoard } from "@/components/PictureBoard";
 import { AddScore } from "@/components/Scores";
 import { SlowPicture } from "@/components/SlowPicture";
@@ -23,7 +24,7 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   const [game, setGame] = useState(() => fresh(quiz));
   const view = playerView(game, "me")!;
   const { question, result } = view;
-  const { image, slow, spot, type } = game.quiz.questions[Math.min(game.index, view.total - 1)]!;
+  const { clip, image, slow, spot, type } = game.quiz.questions[Math.min(game.index, view.total - 1)]!;
   // The button that led here is gone. Without this, a keyboard or screen reader starts at the top again.
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -38,6 +39,7 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
       <main ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {game.phase === "question" && question && (
           <>
+            {clip && <ClipPlayer key={question.id} src={clip} playing className="mx-auto mb-4" />}
             {image && type !== "pin" && (slow
               ? <div className="mb-4"><SlowPicture key={question.id} src={image} startedAt={game.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[30vh]" /></div>
               : <img src={image} alt="" className="mx-auto mb-4 max-h-[30vh] rounded-2xl object-contain" />)}
@@ -70,6 +72,7 @@ function Slide({ slide }: { slide: Question }) {
       {slide.image && <img src={slide.image} alt="" className="mx-auto mb-6 max-h-[45vh] rounded-2xl object-contain" />}
       <h1 id="result" className="text-3xl font-bold break-words">{slide.prompt}</h1>
       {slide.note && <p className="mt-4 text-lg break-words">{slide.note}</p>}
+      {slide.clip && <ClipPlayer src={slide.clip} playing className="mx-auto mt-6" />}
     </Centre>
   );
 }

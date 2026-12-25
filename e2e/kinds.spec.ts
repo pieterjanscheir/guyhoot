@@ -239,3 +239,45 @@ test("answers that are pictures", async ({ room, browserName }) => {
   await expect(bo.locator("main img")).toHaveCount(1);
   await expect(h.getByText("✓ Right")).toBeVisible();
 });
+
+/** A tone, as a file someone could pick. */
+function tone(seconds: number): Buffer {
+  const rate = 8000;
+  const file = Buffer.alloc(44 + seconds * rate * 2);
+  file.write("RIFF", 0);
+  file.writeUInt32LE(file.length - 8, 4);
+  file.write("WAVEfmt ", 8);
+  [16, 0x10001, rate, rate * 2, 0x100002].forEach((n, i) => file.writeUInt32LE(n, 16 + i * 4));
+  file.write("data", 36);
+  file.writeUInt32LE(file.length - 44, 40);
+  for (let i = 0; i < seconds * rate; i++) file.writeInt16LE(Math.round(Math.sin(i / 3) * 9000), 44 + i * 2);
+  return file;
+}
+
+test("a music round: a part of a song on the big screen alone", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Music", "Which song?\n* This\n- That");
+  const input = h.getByLabel("Add sound");
+  await input.setInputFiles({ name: "x.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("x") });
+  await expect(h.getByText("That file is not a sound this browser can read.")).toBeVisible();
+  await input.setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: tone(45) });
+  await h.getByRole("slider").fill("12");
+  await expect(h.getByText("Now 0:12 to 0:42.")).toBeVisible();
+  await accessible(h, "choosing a part of a song");
+  await h.getByRole("button", { name: "Use this part" }).click();
+  await expect(h.getByRole("button", { name: "Remove sound" })).toBeVisible();
+  await h.getByRole("button", { name: "Host this quiz" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  const ann = await room.join(h.url().split("/").pop()!, "Ann");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  const clip = h.getByLabel("Sound clip");
+  await expect(clip).toBeVisible();
+  const state = () => clip.evaluate((a: HTMLAudioElement) => ({ at: a.currentTime, paused: a.paused, length: Math.round(a.duration) }));
+  await expect.poll(async () => (await state()).at).toBeGreaterThan(0);
+  expect(await state()).toMatchObject({ paused: false, length: 30 });
+  await expect(ann.locator("audio")).toHaveCount(0);
+  await ann.getByRole("button", { name: "This" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await expect.poll(async () => (await state()).paused).toBe(true);
+});

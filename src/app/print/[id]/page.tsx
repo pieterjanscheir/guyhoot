@@ -37,6 +37,7 @@ export default function PrintPage() {
                 ? <h2 className="text-2xl font-extrabold break-words">{q.prompt}</h2>
                 : <h2 className="text-lg font-bold break-words">{numbers.get(q.id)}. {q.prompt}</h2>}
               {q.type === "slide" && q.note && <p className="break-words">{q.note}</p>}
+              {q.clip && <p>🎵 {t("Play the sound clip.")}</p>}
               {q.image && <img src={q.image} alt="" className="mt-2 max-h-64 object-contain" />}
               <Space q={q} seed={quiz.id} />
             </section>

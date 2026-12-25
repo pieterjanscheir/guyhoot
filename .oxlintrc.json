@@ -29,6 +29,8 @@
     "jsx-a11y/no-autofocus": "off",
     // Does not know "nickname", which is a valid value.
     "jsx-a11y/autocomplete-valid": "off",
+    // The songs are the host's own; there is no text of them to show.
+    "jsx-a11y/media-has-caption": "off",
     "jsx-a11y/prefer-tag-over-role": "off",
     // Vitest takes a message as second argument, and loops over samples need conditions.
     "vitest/valid-expect": "off",

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import "./games"; // Now and not in the first test, so mutation testing sees who uses what.
-import "./quizzes";
+import { MAX_UPLOAD } from "./quizzes";
 import schema from "./schema";
 
 const modules = import.meta.glob(["./**/*.ts", "./**/*.js", "!./**/*.test.ts", "!./**/*.d.ts"]);
@@ -110,6 +110,8 @@ describe("limits", () => {
     for (const image of ["data:image/png;base64,AAAA", "http://example.com/x.png", "http://127.0.0.1.example.com:1/x"])
       await expect(save([{ ...q, image }]), image).rejects.toThrow(/not uploaded/);
     await save([{ ...q, image: "http://127.0.0.1:3210/api/storage/x" }]);
+    await expect(save([{ ...q, clip: "data:audio/wav;base64,AAAA" }])).rejects.toThrow(/not uploaded/);
+    await save([{ ...q, clip: "https://example.convex.cloud/api/storage/x" }]);
     await expect(save([{ ...q, surprise: 1 }])).rejects.toThrow();
   });
 
@@ -146,6 +148,15 @@ describe("pictures", () => {
     await expect(t.mutation(api.quizzes.imageUrl, { owner: stranger, storageId })).rejects.toThrow(/Open your quizzes/);
     await t.run((ctx) => ctx.storage.delete(storageId));
     await expect(t.mutation(api.quizzes.imageUrl, { owner, storageId })).rejects.toThrow(/could not be found/);
+  });
+
+  it("are thrown away when they are too large", async () => {
+    const { t } = await setup();
+    const store = (size: number) => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(size)]))) as Promise<Id<"_storage">>;
+    const [fits, large] = [await store(MAX_UPLOAD), await store(MAX_UPLOAD + 1)];
+    expect(await t.mutation(api.quizzes.imageUrl, { owner, storageId: fits })).toMatch(/^https:/);
+    expect(await t.mutation(api.quizzes.imageUrl, { owner, storageId: large })).toBeNull();
+    expect(await t.run((ctx) => ctx.storage.getUrl(large))).toBeNull();
   });
 });
 

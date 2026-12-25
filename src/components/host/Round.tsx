@@ -1,6 +1,7 @@
 "use client";
 import { useMessage, useT, type Text } from "@/lib/i18n";
 import { BubbleTimer } from "@/components/BubbleTimer";
+import { ClipPlayer } from "@/components/Clip";
 import { PictureBoard } from "@/components/PictureBoard";
 import { SlowPicture } from "@/components/SlowPicture";
 import { useHidden } from "./hidden";
@@ -36,6 +37,7 @@ export function Round({ game }: { game: Game }) {
         <div className="animate-rise">
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
           {q.note && <p className="mx-auto mt-6 max-w-3xl text-2xl break-words sm:text-3xl">{q.note}</p>}
+          {q.clip && <ClipPlayer key={q.id} src={q.clip} playing className="mx-auto mt-8" />}
         </div>
       </main>
     );
@@ -43,6 +45,8 @@ export function Round({ game }: { game: Game }) {
   if (phase === "ready")
     return (
       <main className="grid flex-1 place-items-center py-8 text-center">
+        {/* Fetched early, so the sound starts together with the clock. */}
+        {q.clip && <audio src={q.clip} preload="auto" className="hidden" />}
         <div className="animate-rise">
           {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">{t("Double shells")}</p>}
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
@@ -56,7 +60,10 @@ export function Round({ game }: { game: Game }) {
       <div className="relative flex items-center gap-6">
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
         {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
-        <h1 className="flex-1 text-3xl font-extrabold break-words sm:text-5xl">{q.prompt}</h1>
+        <div className="min-w-0 flex-1 space-y-4">
+          <h1 className="text-3xl font-extrabold break-words sm:text-5xl">{q.prompt}</h1>
+          {q.clip && <ClipPlayer key={q.id} src={q.clip} playing={phase === "question"} />}
+        </div>
         {phase === "question" && game.phaseEndsAt !== null && (
           <div className="shrink-0 text-center">
             <BubbleTimer startedAt={game.phaseStartedAt} endsAt={game.phaseEndsAt} className="mx-auto size-24 sm:size-32" />

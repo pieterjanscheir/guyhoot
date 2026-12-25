@@ -298,3 +298,8 @@ describe("looking back on a phone", () => {
     expect(e.inWords({ ...ask("1"), type: "choice", options: list }, a(["y", "x"]), upper)).toBe("X / Y");
   });
 });
+
+it("keeps the sound clip off the phones, where its name could give the song away", () => {
+  let g = seat(quizOf(ask("1", { clip: "https://x/secret-song" })), "Ann");
+  for (let i = 0; i < 4; i++, g = e.advance(g, i * 1000)) expect(JSON.stringify(e.playerView(g, "Ann"))).not.toContain("secret-song");
+});

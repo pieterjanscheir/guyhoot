@@ -27,6 +27,10 @@ it("reads the question, then the options, then the answer", () => {
   expect(spoken(at("question", q), "en")).toEqual(["Owl", "Ant"]);
   expect(spoken(at("reveal", q), "en")).toEqual(["Right answer: Owl", "It hoots."]);
   expect(spoken(at("standings", q), "en")).toEqual([]);
+  // The options are on the screen, and the song should be heard.
+  const song = question({ clip: "x" });
+  expect(spoken(at("ready", song), "en")).toEqual(["Which bird?"]);
+  expect(spoken(at("question", song), "en")).toEqual([]);
 });
 
 it("does not give the answer away before the reveal", () => {

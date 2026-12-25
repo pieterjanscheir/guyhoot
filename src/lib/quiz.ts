@@ -31,6 +31,7 @@ export function newQuestion(type: QuestionType = "choice"): Question {
 
 export const isBlank = (q: Question): boolean =>
   !q.image &&
+  !q.clip &&
   !q.options.some((o) => o.image) &&
   q.target === undefined &&
   !q.spot &&
@@ -50,6 +51,7 @@ export function changeType(q: Question, type: QuestionType): Question {
     id: q.id,
     prompt: q.prompt,
     image: q.image,
+    clip: q.clip,
     slow: type === "pin" ? undefined : q.slow,
     seconds: q.seconds,
     double: isScored({ type }) && q.double,
@@ -121,6 +123,10 @@ export function withAccepted(mine: Quiz, played: Quiz): { quiz: Quiz; added: str
 const IMAGE_SOURCE =
   /^(data:image\/(jpeg|png|webp);base64,|https:\/\/[a-z0-9.-]+\.convex\.cloud\/api\/storage\/)/;
 
+/** Our own clips take about 1.8 million characters. */
+const CLIP_SOURCE =
+  /^(data:audio\/wav;base64,|https:\/\/[a-z0-9.-]+\.convex\.cloud\/api\/storage\/)/;
+
 function parseSpot(raw: any): Spot | undefined {
   const { x, y, r, ratio } = raw ?? {};
   if (![x, y, r, ratio].every(Number.isFinite) || ratio <= 0) return;
@@ -144,6 +150,7 @@ export function parseQuizFile(json: string): Quiz {
     const image = str(v, 600_000);
     return IMAGE_SOURCE.test(image) ? image : undefined;
   };
+  const sound = (v: unknown) => (typeof v === "string" && v.length < 2_000_000 && CLIP_SOURCE.test(v) ? v : undefined);
   const types = new Set<QuestionType>(["choice", "boolean", "text", "poll", "estimate", "order", "cloud", "pin", "slide"]);
   const questions = raw.questions.slice(0, MAX_QUESTIONS).map((q: any): Question => {
     if (!q || !types.has(q.type)) throw bad;
@@ -161,6 +168,7 @@ export function parseQuizFile(json: string): Quiz {
       type: q.type,
       prompt: str(q.prompt, 240),
       image: picture(q.image),
+      clip: sound(q.clip),
       slow: q.slow === true || undefined,
       seconds: TIME_CHOICES.includes(q.seconds) ? q.seconds : 20,
       double: q.double === true && isScored(q),
