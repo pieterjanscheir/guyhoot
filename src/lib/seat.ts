@@ -31,13 +31,13 @@ export function takeSeat(pin: string, id: string) {
   remember(localStorage, LAST, `${pin}:${id}`);
 }
 
-/** The host can hand someone's seat to another phone. It comes in the address, which keeps no trace of it. */
-export function takeOverSeat(pin: string) {
+/** The host can hand someone's seat to another phone. Its code comes in the address, which keeps no trace of it. */
+export function offeredSeat(): string | null {
   const id = /^#([0-9a-f]{24})$/.exec(location.hash)?.[1];
-  if (!id) return;
-  takeSeat(pin, id);
+  if (!id) return null;
   // Next keeps its own state there; without it the Back button breaks.
   history.replaceState(history.state, "", location.pathname);
+  return id;
 }
 
 export function leaveSeat(pin: string) {

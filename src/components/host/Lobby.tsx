@@ -3,7 +3,7 @@ import { T, useT } from "@/lib/i18n";
 import { Otter } from "@/components/Otter";
 import { RunningGame } from "@/components/RecentGames";
 import { Token, TOKENS } from "@/components/Token";
-import type { Action } from "@/components/ui";
+import { useAsking, type Action } from "@/components/ui";
 import { libraryLink, removePlayer, setApart, setCalm, setLength, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
 import { asking, LENGTHS, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
@@ -76,18 +76,25 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
 }
 
 function Branch({ players, crowded, onRemove }: { players: Player[]; crowded: boolean; onRemove: (id: string) => void }) {
-  const t = useT();
   return (
     <ul className={`flex flex-wrap justify-center ${crowded ? "gap-x-1 gap-y-2" : "gap-x-3 gap-y-6"}`}>
-      {players.map((p) => (
-        <li key={p.id} className="animate-pop">
-          <button className={`group rounded-xl p-1 text-center ${crowded ? "w-20" : "w-28"}`} title={t("Remove {name}", { name: p.name })} aria-label={t("Remove {name}", { name: p.name })} onClick={() => onRemove(p.id)}>
-            <Otter look={p.look} className={`mx-auto ${crowded ? "size-12" : "size-20"}`} />
-            <span className="block h-2 rounded-full bg-wave" />
-            <span className={`mt-1 block truncate font-bold ${crowded ? "text-sm" : "text-lg"} group-hover:text-no group-hover:line-through`}>{p.name}</span>
-          </button>
-        </li>
-      ))}
+      {players.map((p) => <Seat key={p.id} player={p} crowded={crowded} onRemove={() => onRemove(p.id)} />)}
     </ul>
+  );
+}
+
+function Seat({ player: { name, look }, crowded, onRemove }: { player: Player; crowded: boolean; onRemove: () => void }) {
+  const t = useT();
+  // A finger lands on an otter easily, and there is no way back.
+  const [sure, setSure] = useAsking();
+  const label = sure ? t("Remove {name}?", { name }) : t("Remove {name}", { name });
+  return (
+    <li className="animate-pop">
+      <button className={`group rounded-xl p-1 text-center ${crowded ? "w-20" : "w-28"} ${sure ? "bg-bad text-bark" : ""}`} title={label} aria-label={label} onClick={() => { if (sure) onRemove(); setSure(!sure); }}>
+        <Otter look={look} className={`mx-auto ${crowded ? "size-12" : "size-20"}`} />
+        <span className="block h-2 rounded-full bg-wave" />
+        <span className={`mt-1 block truncate font-bold ${crowded ? "text-sm" : "text-lg"}`}>{sure ? t("Remove?") : name}</span>
+      </button>
+    </li>
   );
 }

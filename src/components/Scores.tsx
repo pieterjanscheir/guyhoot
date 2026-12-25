@@ -60,6 +60,7 @@ export function AddScore({ share, right, total }: { share: string; right: number
           <p className="text-sm text-mist">{t("Everyone with the link to this quiz can see the list. Only your best try counts.")}</p>
         </form>
       )}
+      {done && <p role="status" className="font-semibold">{t("You are on the list, with your best try.")}</p>}
       <ErrorText>{error}</ErrorText>
       <Deadline share={share} />
       <Scores share={share} />

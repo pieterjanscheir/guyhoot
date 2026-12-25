@@ -306,6 +306,11 @@ export async function setTeams(pin: string, teams: number): Promise<void> {
 export async function pickTeam(pin: string, playerId: string, team: number): Promise<void> {
   await mutate(api.games.pickTeam, { pin, playerId, team });
 }
+export async function moveSeat(pin: string, from: string): Promise<string> {
+  const to = newId();
+  await patiently(() => mutate(api.games.moveSeat, { pin, from, to }), (e) => e instanceof ServerTrouble);
+  return to;
+}
 export async function removePlayer(pin: string, playerId: string): Promise<void> {
   await mutate(api.games.leave, { pin, playerId });
 }

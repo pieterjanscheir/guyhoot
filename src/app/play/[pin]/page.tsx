@@ -14,10 +14,10 @@ import { Centre, Result, TeamLine } from "@/components/player/Result";
 import { Stars } from "@/components/Stars";
 import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
-import { answerQuestion, joinGame, pickTeam, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
+import { answerQuestion, joinGame, moveSeat, pickTeam, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
 import { randomName } from "@/lib/names";
-import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, takeOverSeat, takeSeat } from "@/lib/seat";
+import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, offeredSeat, takeSeat } from "@/lib/seat";
 import { play } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Connection } from "@/components/Connection";
@@ -26,11 +26,19 @@ import type { Look, PlayerView } from "@/lib/types";
 export default function PlayPage() {
   const t = useT();
   const { pin } = useParams<{ pin: string }>();
+  const [refused, setRefused] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     const arrive = () => {
-      takeOverSeat(pin);
-      setPlayerId(seatInTab(pin));
+      const offered = offeredSeat();
+      if (!offered) return setPlayerId(seatInTab(pin));
+      moveSeat(pin, offered).then((id) => {
+        takeSeat(pin, id);
+        setPlayerId(id);
+      }, (e: Error) => {
+        setRefused(e.message);
+        setPlayerId(seatInTab(pin));
+      });
     };
     arrive();
     window.addEventListener("hashchange", arrive);
@@ -48,6 +56,8 @@ export default function PlayPage() {
   if (exists === undefined || playerId === undefined) return null;
   if (!exists)
     return <Notice title={t("No game with that PIN")}><p className="mb-5">{t("Check the six digits on the big screen.")}</p><Link className="btn btn-main" href="/">{t("Try again")}</Link></Notice>;
+  if (refused && !playerId)
+    return <Notice title={t("That did not work")}><div className="mb-5"><ErrorText>{refused}</ErrorText></div><button className="btn btn-main" onClick={() => setRefused(null)}>{t("Join as someone else")}</button></Notice>;
   if (!playerId) return <JoinForm key={pin} pin={pin} onJoined={sit} />;
   if (view === undefined) return null;
   if (view === null)

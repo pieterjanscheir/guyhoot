@@ -40,3 +40,9 @@ it("refuses what cannot be a score", () => {
   for (const bad of [{ name: " " }, { right: 4 }, { right: -1 }, { right: 1.5 }, { right: NaN }, { right: 0, total: 0 }, { total: 101 }, { total: 3.5 }])
     expect(cleanScore({ ...ok, ...bad }), JSON.stringify(bad)).toBeNull();
 });
+
+it("gives everyone in a class with one tablet a line", () => {
+  const one = (name: string, right: number, at: number): ScoreEntry => ({ ...entry("tablet", right, at), name });
+  const all = [one("Emma", 5, 1), one("Noah", 7, 2), one("Lotte", 2, 3), one("EMMA", 6, 4)].reduce(addScore, []);
+  expect(all.map((s) => [s.name, s.right])).toEqual([["Noah", 7], ["EMMA", 6], ["Lotte", 2]]);
+});

@@ -320,6 +320,11 @@ export const setTeams = (pin: string, teams: number) =>
   mutateGame(pin, (g) => engine.setTeams(g, teams));
 export const pickTeam = (pin: string, playerId: string, team: number) =>
   mutateGame(pin, (g) => engine.pickTeam(g, playerId, team));
+export async function moveSeat(pin: string, from: string): Promise<string> {
+  const to = newId();
+  await mutateGame(pin, (g) => engine.moveSeat(g, from, to));
+  return to;
+}
 export const removePlayer = (pin: string, playerId: string) =>
   mutateGame(pin, (g) => engine.removePlayer(g, playerId, Date.now()));
 

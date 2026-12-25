@@ -628,3 +628,15 @@ describe("an answer that is partly right", () => {
     expect(e.setCounts(e.setCounts(g, "1", false), "1", true).players.Ann!.score).toBe(67);
   });
 });
+
+it("moves a seat to another phone, with everything on it", () => {
+  const g = round(seat(quizOf(ask("1"), ask("2")), "Ann", "Bo"), { Ann: { pick: "a" }, Bo: { pick: "b" } });
+  const moved = e.moveSeat(g, "Ann", "New");
+  expect(Object.keys(moved.players).sort()).toEqual(["Bo", "New"]);
+  expect(moved.players.New).toEqual({ ...g.players.Ann, id: "New" });
+  expect(moved.answers["1"]).toEqual({ New: g.answers["1"]!.Ann, Bo: g.answers["1"]!.Bo });
+  expect(e.playerView(moved, "Ann")).toBeNull();
+  expect(() => e.moveSeat(moved, "Ann", "Other")).toThrow(/already used/);
+  // Someone without an answer gets none.
+  expect(e.moveSeat(round(seat(quizOf(ask("1")), "Ann", "Bo"), { Bo: { pick: "a" } }), "Ann", "New").answers["1"]).not.toHaveProperty("New");
+});

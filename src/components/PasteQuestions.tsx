@@ -15,8 +15,10 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
   const instructions = language === "nl" ? AI_INSTRUCTIONS.replace("[LANGUAGE]", "Dutch") : AI_INSTRUCTIONS;
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
+  /** How many went in while others stayed behind. */
+  const [left, setLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
-  const { questions, problems, notes } = parseQuizText(text);
+  const { questions, problems, notes, failed } = parseQuizText(text);
 
   const messages = [
     ...(questions.length > room ? [t("A quiz holds 100 questions, so there is room for {n} more.", { n: room })] : []),
@@ -26,8 +28,10 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
 
   const add = () => {
     onAdd(questions);
-    setText("");
-    dialog.current?.close();
+    // What could not be read stays, to repair.
+    setText(failed);
+    setLeft(failed ? questions.length : null);
+    if (!failed) dialog.current?.close();
   };
 
   return (
@@ -50,6 +54,7 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
           placeholder={language === "nl" ? EXAMPLE_NL : EXAMPLE} value={text} onChange={(e) => setText(e.target.value)}
         />
         <div aria-live="polite">
+          {left !== null && failed && <p className="mt-2 font-semibold">{t(left === 1 ? "{n} question added. Only what still needs work is left here." : "{n} questions added. Only what still needs work is left here.", { n: left })}</p>}
           {messages.length > 0 && (
             <ul className="mt-2 max-h-28 list-disc overflow-y-auto pl-5 text-gold">
               {messages.map((p) => <li key={p}>{p}</li>)}

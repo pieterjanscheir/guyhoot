@@ -6,7 +6,7 @@ import { copyText } from "@/lib/copy";
 import type { Quiz } from "@/lib/types";
 import { ChooseDeadline } from "./Deadline";
 import { Scores } from "./Scores";
-import { ErrorText, showModal, useAction } from "./ui";
+import { ConfirmButton, ErrorText, showModal, useAction } from "./ui";
 
 /** A link with which others can copy this quiz. It never gives access to the quiz itself. */
 export function ShareQuiz({ quiz, shared }: { quiz: Quiz; shared: boolean }) {
@@ -40,7 +40,7 @@ export function ShareQuiz({ quiz, shared }: { quiz: Quiz; shared: boolean }) {
             onClick={async () => { if (await copyText(link)) setCopied(true); else field.current?.focus(); }}
           >{copied ? t("Copied") : t("Copy link")}</button>
           <button className="btn" onClick={() => setLink("")}>{t("Done")}</button>
-          <button className="btn btn-quiet ml-auto" disabled={busy} onClick={stop}>{t("Stop sharing")}</button>
+          <ConfirmButton className="btn-quiet ml-auto" disabled={busy} confirm={t("Stop, and delete the scores?")} onConfirm={stop}>{t("Stop sharing")}</ConfirmButton>
         </div>
         <ErrorText>{error}</ErrorText>
         <Scores share={link.split("/").pop()!} />

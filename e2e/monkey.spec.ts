@@ -72,7 +72,7 @@ for (const [name, size] of Object.entries({ laptop: { width: 1280, height: 720 }
 
 test("the longest words stay on the screen", async ({ room }) => {
   const h = await room.open();
-  await write(h, LONG.repeat(2), [`${LONG}?\n= ${LONG.repeat(2)}`, `${LONG.repeat(3)}\n~ 123456789.5 ${LONG.slice(0, 12)}`, `${LONG}\n* ${LONG}\n- ${LONG.repeat(2)}`, `${LONG}\n+ ${LONG}\n+ ${LONG.repeat(2)}`, `# ${LONG.repeat(2)}`].join("\n\n"));
+  await write(h, LONG.repeat(2), [`${LONG}?\n= ${LONG.repeat(2)}`, `${LONG.repeat(3)}\n~ 123456789.5 ${LONG.slice(0, 12)}`, `${LONG}\n* ${LONG}\n- ${LONG.repeat(2)}`, `${LONG}\n+ ${LONG}\n+ ${LONG.repeat(2)}\n+ Z${LONG}`, `# ${LONG.repeat(2)}`].join("\n\n"));
   const pin = await room.host(h, LONG);
   const p = await room.join(pin, "W".repeat(16));
   await p.setViewportSize({ width: 320, height: 568 });

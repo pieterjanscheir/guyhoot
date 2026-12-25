@@ -345,3 +345,23 @@ describe("the list of scores", () => {
     expect(await left()).toBe(0);
   });
 });
+
+it("moves a seat once, with its answers, and only to a real secret", async () => {
+  const { t, pin, game, next, settle, say, see } = await setup();
+  const other = "d".repeat(24);
+  await next(); await next();
+  await say(ann, "c");
+  const before = (await see(ann)).myAnswer;
+  await expect(t.mutation(api.games.moveSeat, { pin, from: ann, to: "x" })).rejects.toThrow(/Try joining again/);
+  await expect(t.mutation(api.games.moveSeat, { pin, from: "e".repeat(24), to: other })).rejects.toThrow(/already used/);
+  await t.mutation(api.games.moveSeat, { pin, from: ann, to: other });
+  // The reply got lost, so the phone asks again.
+  await t.mutation(api.games.moveSeat, { pin, from: ann, to: other });
+  await expect(t.mutation(api.games.moveSeat, { pin, from: ann, to: "e".repeat(24) })).rejects.toThrow(/already used/);
+  expect(await t.query(api.games.play, { pin, playerId: ann })).toBeNull();
+  expect((await see(other)).myAnswer).toEqual(before);
+  await expect(say(ann, "a")).rejects.toThrow(/not in this game/);
+  await say(bo, "a");
+  await settle();
+  expect((await game()).players[other]).toMatchObject({ name: "Ann", correctCount: 1 });
+});

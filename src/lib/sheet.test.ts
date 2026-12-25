@@ -108,3 +108,22 @@ it("says so when the right answer of the first row is a letter", () => {
   expect(questions).toHaveLength(1);
   expect(problems).toEqual([expect.stringMatching(/^Row 2 \(One\?\): needs the number of a right answer/)]);
 });
+
+it("says so when no row can be read, or the first question cannot", () => {
+  const none = sheet(["Question", "A", "B", "C", "Right"], ["Capital of Belgium", "Brussels", "Ghent", "Antwerp", "Brussels"]);
+  expect(none.problems).toEqual(["Row 2 (Capital of Belgium): needs the seconds in the second to last column."]);
+  expect(sheet(["Capital", "Brussels", "Ghent", "Antwerp", "Brussels"]).problems).toHaveLength(1);
+  const first = sheet(["Is this one?", "a", "b", "c"], ["Two?", "a", "b", "20", "2"]);
+  expect(first.questions).toHaveLength(1);
+  expect(first.problems).toEqual([expect.stringContaining("Row 1 (Is this one?)")]);
+  // A title that asks something, all by itself, is still a title.
+  expect(sheet(["Ready?"], ["Two?", "a", "b", "20", "2"]).problems).toEqual([]);
+});
+
+it("hands back what it could not read, to repair", () => {
+  const { failed } = sheet(["One?", "a", "b", "20", "9"], ["Two?", "a", "b", "20", "2"], ["Three?", "a", "b", "x", "1"]);
+  expect(failed).toBe("One?\ta\tb\t20\t9\nThree?\ta\tb\tx\t1");
+  expect(parseQuizText(failed).problems).toHaveLength(2);
+  expect(parseQuizText("One?\n* a\n\nTwo?\n* a\n- b\n\nThree?").failed).toBe("One?\n* a\n\nThree?");
+  expect(parseQuizText("Two?\n* a\n- b").failed).toBe("");
+});

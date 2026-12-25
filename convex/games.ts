@@ -435,6 +435,24 @@ export const pickTeam = mutation({
   },
 });
 
+/** Only the host shows the secret of a seat, for whoever goes on with another phone. */
+export const moveSeat = mutation({
+  args: { pin: v.string(), from: v.string(), to: v.string() },
+  handler: async (ctx, { pin, from, to }) => {
+    const game = await need(ctx, pin);
+    if (!/^[0-9a-f]{24}$/.test(to)) throw new ConvexError("Try joining again.");
+    // A retry after a lost reply.
+    if (await findPlayer(ctx, game._id, to)) return;
+    const player = await findPlayer(ctx, game._id, from);
+    rule(() => engine.moveSeat(toGame(game, player ? [player] : [], []), from, to));
+    const answers = await ctx.db.query("answers").withIndex("by_player", (q) => q.eq("game", game._id).eq("player", from)).collect();
+    for (const row of answers) await ctx.db.patch(row._id, { player: to });
+    const cheer = await findCheer(ctx, game._id, from);
+    if (cheer) await ctx.db.delete(cheer._id);
+    await ctx.db.patch(player!._id, { id: to });
+  },
+});
+
 /** Used by a player leaving and by the host removing someone; both know the secret id. */
 export const leave = mutation({
   args: { pin: v.string(), playerId: v.string() },

@@ -29,12 +29,15 @@ export default function Library() {
     setAdded(null);
     // What was just added has to be in sight.
     setSearch("");
-    const all = parseQuizFile(await picked.text());
+    const text = await picked.text();
+    const all = parseQuizFile(text);
+    // A list, also of one. A quiz by itself is just that quiz.
+    const backup = text.trimStart().startsWith("[");
     // One quiz on purpose may be a second copy; a backup only fills in what is gone.
-    const fresh = all.length === 1 ? all : notYetIn(quizzes!, all);
+    const fresh = backup ? notYetIn(quizzes!, all) : all;
     // Last one first, so the library shows them in the order of the file.
     for (const quiz of fresh.toReversed()) await saveQuiz(quiz);
-    if (all.length > 1) setAdded({ n: fresh.length, known: all.length - fresh.length });
+    if (backup) setAdded({ n: fresh.length, known: all.length - fresh.length });
   });
 
   const [search, setSearch] = useState("");

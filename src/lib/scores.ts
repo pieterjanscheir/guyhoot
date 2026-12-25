@@ -3,7 +3,7 @@ import { MAX_NAME } from "./engine";
 import type { Look } from "./types";
 
 export type Score = { name: string; look: Look; right: number; total: number };
-/** `player` is a secret of the browser that played, so it can improve its own line and nobody else's. */
+/** `player` is a secret of the browser that played, so it can improve its own lines and nobody else's. */
 export type ScoreEntry = Score & { player: string; at: number };
 
 export const MAX_SCORES = 100;
@@ -32,9 +32,12 @@ export function cleanScore({ name, look, right, total }: Score): Score | null {
   return short && whole ? { name: short, look, right, total } : null;
 }
 
+/** One tablet can go round a class, so the name counts too. */
+const same = (a: ScoreEntry, b: ScoreEntry) => a.player === b.player && a.name.toLowerCase() === b.name.toLowerCase();
+
 /** The list with this entry in it. A second try only counts when it is better. */
 export function addScore(all: ScoreEntry[], entry: ScoreEntry): ScoreEntry[] {
-  const mine = all.find((s) => s.player === entry.player);
+  const mine = all.find((s) => same(s, entry));
   if (mine && share(mine) >= share(entry)) return all;
   return [...all.filter((s) => s !== mine), entry].sort(byRank).slice(0, MAX_SCORES);
 }

@@ -65,12 +65,23 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
   return children ? <p role="alert" className="font-semibold text-no">{typeof children === "string" ? message(children) : children}</p> : null;
 }
 
-/** Button that asks once more before doing something destructive. */
 /** For the `ref` of a dialog that only exists while open. Also closes with Escape, as a modal dialog should. */
 export function showModal(dialog: HTMLDialogElement | null) {
   if (dialog && !dialog.open) dialog.showModal();
 }
 
+/** Whether something was tapped once and waits for the second tap. Not for long. */
+export function useAsking() {
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(() => setAsking(false), 3000);
+    return () => clearTimeout(timer);
+  }, [asking]);
+  return [asking, setAsking] as const;
+}
+
+/** Button that asks once more before doing something destructive. */
 export function ConfirmButton({ onConfirm, children, confirm, label, disabled, className = "" }: {
   onConfirm: () => void;
   children: React.ReactNode;
@@ -80,12 +91,7 @@ export function ConfirmButton({ onConfirm, children, confirm, label, disabled, c
   disabled?: boolean;
   className?: string;
 }) {
-  const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    if (!asking) return;
-    const timer = setTimeout(() => setAsking(false), 3000);
-    return () => clearTimeout(timer);
-  }, [asking]);
+  const [asking, setAsking] = useAsking();
   return (
     <button
       type="button"

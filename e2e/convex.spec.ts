@@ -124,6 +124,7 @@ test("a quiz shared with someone else", async ({ room, browser, baseURL }) => {
   await expect(friend.getByRole("heading", { name: "For you" })).toBeVisible();
   await expect(friend.getByRole("link", { name: "Edit" })).toHaveCount(4);
   await h.getByRole("button", { name: "Stop sharing" }).click();
+  await h.getByRole("button", { name: "Stop, and delete the scores?" }).click();
   await expect(h.getByRole("dialog")).toHaveCount(0);
   await friend.goto(link);
   await expect(friend.getByText("This quiz is not shared any more")).toBeVisible();

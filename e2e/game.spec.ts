@@ -290,7 +290,6 @@ test("an empty battery: carrying on with another phone", async ({ room }) => {
   await h.getByRole("button", { name: "Skip ahead" }).click();
   await ann.getByRole("button", { name: "yes" }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
-  await ann.close();
   await h.getByRole("button", { name: "let someone in, or out" }).click();
   const dialog = h.getByRole("dialog", { name: "Who is in" });
   await dialog.getByRole("button", { name: "Other phone for Ann" }).click();
@@ -313,8 +312,14 @@ test("an empty battery: carrying on with another phone", async ({ room }) => {
   expect(new URL(other.url()).hash).toBe("");
   await other.reload();
   await expect(other.getByText("Spot on")).toBeVisible();
-  await dialog.getByRole("button", { name: "Back to the PIN" }).click();
+  // The old phone is out, and the code is worth nothing any more.
+  await expect(ann.getByText("You are no longer in this game.")).toBeVisible();
   await expect(dialog.getByRole("link")).toHaveAttribute("href", new RegExp(`/play/${pin}$`));
+  const third = await room.phone();
+  await third.goto(link!);
+  await expect(third.getByText("This code was already used")).toBeVisible();
+  await third.getByRole("button", { name: "Join as someone else" }).click();
+  await expect(third.getByRole("button", { name: "Take a seat" })).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await h.getByRole("button", { name: "Standings" }).click();
   await h.getByRole("button", { name: /Next/ }).click();

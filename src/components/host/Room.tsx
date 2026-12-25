@@ -36,7 +36,7 @@ export function Room({ game }: { game: Game }) {
             {moving ? (
               <div className="min-w-0 flex-1 basis-60">
                 <p className="text-2xl font-bold break-words">{moving.name}</p>
-                <p className="mt-1 text-lg">{t("Scan this with the other phone. The shells come along.")}</p>
+                <p className="mt-1 text-lg">{t("Scan this with the other phone. The shells come along, and the old phone is out.")}</p>
                 <button className="mt-2 cursor-pointer py-1 font-bold underline underline-offset-4" onClick={() => setMover(null)}>{t("Back to the PIN")}</button>
               </div>
             ) : <div>

@@ -218,6 +218,14 @@ export function removePlayer(game: Game, playerId: string, now: number): Game {
   return closeIfEveryoneAnswered({ ...game, players, answers, closestAt: closestWithout(game, (q) => game.answers[q]?.[playerId]) }, now);
 }
 
+/** The same player under a new secret, so the phone that knew the old one is out. */
+export function moveSeat(game: Game, from: string, to: string): Game {
+  const { [from]: player, ...others } = game.players;
+  if (!player) throw new GameError("This code was already used. Ask the host for a new one.");
+  const answers = Object.fromEntries(Object.entries(game.answers).map(([question, { [from]: mine, ...rest }]) => [question, mine ? { ...rest, [to]: mine } : rest]));
+  return { ...game, players: { ...others, [to]: { ...player, id: to } }, answers };
+}
+
 /* ---------- order ---------- */
 
 function mixed<T>(list: T[], random: () => number): T[] {

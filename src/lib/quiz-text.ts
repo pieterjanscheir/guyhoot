@@ -96,6 +96,8 @@ export type ParsedText = {
   questions: Question[];
   /** Things that could not be read, each naming its question. */
   problems: string[];
+  /** The source of those, to repair. */
+  failed: string;
   /** How doubtful numbers were read. */
   notes: string[];
 };
@@ -113,6 +115,7 @@ export function parseQuizText(source: string): ParsedText {
   const questions: Question[] = [];
   const problems: string[] = [];
   const notes: string[] = [];
+  const failed: string[] = [];
   // Lists are often numbered, from any number; "24. December" stands alone, so it stays.
   const listed = blocks.map((lines) => /^(\d{1,3})[.)]\s+(?=\S)/.exec(lines[0]!));
   const numbers = listed.map((m) => (m ? Number(m[1]) : NaN));
@@ -122,10 +125,12 @@ export function parseQuizText(source: string): ParsedText {
     if (listed[i] && (n === 1 || (isList && (numbers.slice(0, i).includes(n - 1) || numbers.slice(i + 1).includes(n + 1))))) lines[0] = lines[0]!.slice(listed[i]![0].length);
     const name = `Question ${i + 1} (${lines[0]!.slice(0, 40)})`;
     const result = parseBlock(lines, (note) => notes.push(`${name}: ${note}`));
-    if (typeof result === "string") problems.push(`${name}: ${result}`);
-    else questions.push(result);
+    if (typeof result === "string") {
+      problems.push(`${name}: ${result}`);
+      failed.push(lines.join("\n"));
+    } else questions.push(result);
   });
-  return { questions, problems, notes };
+  return { questions, problems, notes, failed: failed.join("\n\n") };
 }
 
 function parseBlock([first, ...rest]: string[], remark: (note: string) => void): Question | string {

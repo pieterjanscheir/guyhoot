@@ -52,7 +52,7 @@ describe("a stranger", () => {
     };
     // Everything else that is open to the world. A new control has to be in one of the two lists.
     // These ask for a player, a code, or only touch what is their own.
-    const others = new Set(["join", "pickTeam", "leave", "answer", "cheer", "claimRemote", "create", "dropRemote", "clock"]);
+    const others = new Set(["join", "pickTeam", "leave", "moveSeat", "answer", "cheer", "claimRemote", "create", "dropRemote", "clock"]);
     const open = Object.entries(games).filter(([, f]) => "isMutation" in f && f.isMutation && "isPublic" in f && f.isPublic).map(([name]) => name);
     expect(open.filter((name) => !(name in attempts) && !others.has(name))).toEqual([]);
     const before = await t.query(api.games.host, { owner, pin });

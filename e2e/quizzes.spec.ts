@@ -113,6 +113,7 @@ test("sharing a quiz by link", async ({ room, browserName }) => {
   await h.goto("/library");
   await h.getByRole("button", { name: "Shared ✓" }).click();
   await h.getByRole("button", { name: "Stop sharing" }).click();
+  await h.getByRole("button", { name: "Stop, and delete the scores?" }).click();
   await practising.getByRole("button", { name: "Three" }).click();
   await expect(practising.getByText("Spot on")).toBeVisible();
   await friend.goto(link);
@@ -388,4 +389,29 @@ test("nothing typed gets lost: a quick reload, and two tabs with the same quiz",
   await expect(loser.getByLabel("Quiz title")).toHaveValue(/^From the (phone|laptop) \(copy\)$/);
   await loser.goto("/library");
   await expect(loser.getByRole("heading", { name: "From the" })).toHaveCount(2);
+});
+
+test("pasted questions that cannot be read stay to be repaired, and a backup of one quiz adds nothing twice", async ({ room }) => {
+  const h = await room.open({ width: 390, height: 760 });
+  await write(h, "Paste", "One?\n* yes\n- no");
+  await h.getByRole("button", { name: "Paste questions" }).click();
+  const text = h.getByLabel("Questions as text");
+  await text.fill("Two?\n* yes\n- no\n\nThree?\n* only one\n\nFour?\n= owl");
+  await h.getByRole("button", { name: "Add 2 questions" }).click();
+  await expect(h.getByText("2 questions added. Only what still needs work is left here.")).toBeVisible();
+  await expect(text).toHaveValue("Three?\n* only one");
+  await text.fill("Three?\n* only one\n- two");
+  await h.getByRole("button", { name: "Add 1 question" }).click();
+  await expect(text).toBeHidden();
+  await expect(h.getByRole("navigation", { name: "Questions" }).getByRole("listitem")).toHaveCount(4);
+  await expect(h.getByText("Saved")).toBeVisible();
+
+  await h.goto("/library");
+  const only = await h.evaluate(() => {
+    const [quiz] = JSON.parse(localStorage.getItem("guyhoot:quizzes")!).filter((q: { title: string }) => q.title === "Paste");
+    return JSON.stringify([quiz]);
+  });
+  await h.locator("input[type=file]").first().setInputFiles({ name: "all.json", mimeType: "application/json", buffer: Buffer.from(only) });
+  await expect(h.getByText(/Already here: 1/)).toBeVisible();
+  await expect(h.getByRole("heading", { name: "Paste" })).toHaveCount(1);
 });

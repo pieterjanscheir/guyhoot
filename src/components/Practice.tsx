@@ -1,5 +1,7 @@
 "use client";
 import { answerText, useLanguage, useT } from "@/lib/i18n";
+import { PictureBoard } from "@/components/PictureBoard";
+import { readPlace } from "@/lib/spot";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnswerForm } from "@/components/player/AnswerForm";
@@ -73,6 +75,10 @@ function Done({ game, share, all, onAgain }: { game: Game; share?: string; all: 
             <li key={q.id}>
               <p className="font-semibold break-words">{q.prompt}</p>
               <p className="text-mist break-words">{correctLabels(q).map((text) => answerText(language, q.type, text)).join(q.type === "order" ? " → " : ", ")}</p>
+              {q.type === "pin" && <div className="mt-2"><PictureBoard src={q.image!} spot={q.spot} picked={readPlace(game.answers[q.id]?.me?.text ?? "")} className="max-h-[40dvh]" /></div>}
+              {q.type === "choice" && q.options.some((o) => o.image && q.correct.includes(o.id)) && (
+                <div className="mt-2 flex flex-wrap gap-3">{q.options.map((o) => o.image && q.correct.includes(o.id) && <img key={o.id} src={o.image} alt="" className="max-h-32 max-w-[45%] rounded-xl object-contain" />)}</div>
+              )}
             </li>
           ))}
         </ul>
