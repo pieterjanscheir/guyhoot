@@ -21,7 +21,7 @@ export default function EditPage() {
   return <Editor key={id} initial={quiz} />;
 }
 
-const LABELS: Record<QuestionType, Text> = { choice: "Choice", boolean: "True or false", text: "Typed", poll: "Poll", estimate: "Estimate", order: "Put in order", cloud: "Word cloud", slide: "Slide" };
+const LABELS: Record<QuestionType, Text> = { choice: "Choice", boolean: "True or false", text: "Typed", poll: "Poll", estimate: "Estimate", order: "Put in order", cloud: "Word cloud", pin: "On the picture", slide: "Slide" };
 
 function Editor({ initial }: { initial: Quiz }) {
   const t = useT();

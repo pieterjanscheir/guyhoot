@@ -115,6 +115,7 @@ export function Finale({ game }: { game: Game }) {
 
 /** What someone answered, in words. */
 function given(q: Question, a: Answer, message: (text: string) => string): string {
+  if (q.type === "pin") return message(a.correct ? "On the spot" : "Next to it");
   if (isTyped(q)) return a.text;
   // The order they tapped matters only here.
   if (q.type === "order") return a.choices.map((id) => q.options.find((o) => o.id === id)?.text).join(" > ");

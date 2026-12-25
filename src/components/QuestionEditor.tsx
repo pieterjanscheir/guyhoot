@@ -4,7 +4,9 @@ import { compressImage } from "@/lib/download";
 import { isScored } from "@/lib/engine";
 import { newId } from "@/lib/ids";
 import { changeType, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
+import { MAX_SPOT, MIN_SPOT } from "@/lib/spot";
 import type { Question, QuestionType } from "@/lib/types";
+import { PictureBoard } from "./PictureBoard";
 import { Token } from "./Token";
 import { ErrorText, useAction } from "./ui";
 
@@ -16,6 +18,7 @@ const TYPES: { value: QuestionType; label: Text; hint: Text }[] = [
   { value: "poll", label: "Poll", hint: "No right answer, no acorns. Good for warming up." },
   { value: "order", label: "Put in order", hint: "Write them in the right order, first one first. Players see them mixed." },
   { value: "cloud", label: "Word cloud", hint: "Everyone types a word or two. The more people type it, the bigger it gets. No acorns." },
+  { value: "pin", label: "On the picture", hint: "Add a picture and tap the right spot. Everyone taps on their phone; inside the circle is right." },
   { value: "slide", label: "Slide", hint: "Asks nothing. For a new round, some explanation or just a picture." },
 ];
 
@@ -60,7 +63,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
       </label>
 
       <div className="flex flex-wrap items-center gap-3">
-        {q.image && <img src={q.image} alt={t("Chosen for this question")} className="max-h-40 rounded-xl" />}
+        {q.image && q.type !== "pin" && <img src={q.image} alt={t("Chosen for this question")} className="max-h-40 rounded-xl" />}
         <label className="btn has-focus-visible:outline-3 has-focus-visible:outline-amber">
           {busy ? t("Shrinking…") : q.image ? t("Replace picture") : t("Add picture")}
           <input
@@ -69,15 +72,15 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
               const file = e.target.files?.[0];
               e.target.value = "";
               if (file) {
-                const shrinking = compressImage(file).then((image) => set({ image }));
+                const shrinking = compressImage(file).then((image) => set({ image, spot: undefined }));
                 onPicture(shrinking);
                 run(() => shrinking);
               }
             }}
           />
         </label>
-        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined, slow: undefined })}>{t("Remove picture")}</button>}
-        {q.image && !slide && (
+        {q.image && <button className="btn btn-quiet" disabled={busy} onClick={() => set({ image: undefined, slow: undefined, spot: undefined })}>{t("Remove picture")}</button>}
+        {q.image && !slide && q.type !== "pin" && (
           <label className="flex min-h-11 items-center gap-2 font-semibold">
             <input type="checkbox" className="size-5 accent-amber" checked={!!q.slow} onChange={(e) => set({ slow: e.target.checked || undefined })} />
             {t("Starts blurred, slowly gets sharp")}
@@ -86,7 +89,21 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
         <ErrorText>{error}</ErrorText>
       </div>
 
-      {q.type === "cloud" || slide ? <p className="text-mist">{t(type.hint)}</p> : <fieldset>
+      {q.type === "pin" && q.image && (
+        <div className="space-y-3">
+          <PictureBoard
+            src={q.image} spot={q.spot} className="max-h-[60vh]" picked={q.spot}
+            onPick={(at, ratio) => set({ spot: { ...at, ratio, r: q.spot?.r ?? 10 } })}
+          />
+          {q.spot && (
+            <label className="flex items-center gap-3 font-semibold">
+              {t("Size of the circle")}
+              <input type="range" className="min-w-0 flex-1 accent-amber" min={MIN_SPOT} max={MAX_SPOT} value={q.spot.r} onChange={(e) => set({ spot: { ...q.spot!, r: e.target.valueAsNumber } })} />
+            </label>
+          )}
+        </div>
+      )}
+      {q.type === "cloud" || q.type === "pin" || slide ? <p className="text-mist">{t(type.hint)}</p> : <fieldset>
         <legend className="font-semibold">{q.type === "order" ? t("In the right order") : q.type === "text" ? t("Accepted answers") : q.type === "estimate" ? t("True value") : t("Options")}</legend>
         <p className="mb-3 text-mist">{t(type.hint)}</p>
         {q.type === "estimate" && (

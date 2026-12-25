@@ -2,6 +2,7 @@
  * The rules of Guyhoot as pure functions: (game, input, now) -> game.
  * No browser or framework imports, so Convex mutations can reuse this file.
  */
+import { hits, placeText, readPlace } from "./spot";
 import type {
   Answer,
   Game,
@@ -99,7 +100,7 @@ export function currentQuestion(game: Game): Question | null {
 export const isScored = (q: Pick<Question, "type">): boolean => q.type !== "poll" && q.type !== "cloud" && q.type !== "slide";
 
 /** Answers that are typed instead of tapped. */
-export const isTyped = (q: Pick<Question, "type">): boolean => q.type === "text" || q.type === "estimate" || q.type === "cloud";
+export const isTyped = (q: Pick<Question, "type">): boolean => q.type === "text" || q.type === "estimate" || q.type === "cloud" || q.type === "pin";
 
 function hash(text: string): number {
   let h = 2166136261;
@@ -380,7 +381,9 @@ export function submitAnswer(
   const known = new Set(q.options.map((o) => o.id));
   let choices = [...new Set(input.choices)].filter((c) => known.has(c));
   if (!isMultiple(q) && q.type !== "order") choices = choices.slice(0, 1);
-  const text = input.text.trim().slice(0, q.type === "cloud" ? MAX_WORD : 80);
+  const at = q.type === "pin" ? readPlace(input.text) : null;
+  if (q.type === "pin" && !at) throw new GameError("Tap the picture first.");
+  const text = at ? placeText(at) : input.text.trim().slice(0, q.type === "cloud" ? MAX_WORD : 80);
   if (q.type === "estimate" && (!text || !Number.isFinite(Number(text))))
     throw new GameError("Type a number first.");
   if (q.type === "order" && choices.length < q.options.length)
@@ -440,6 +443,10 @@ function isCorrect(
 ): boolean | null {
   if (!isScored(q)) return null;
   if (q.type === "order") return q.options.every((o, i) => given.choices[i] === o.id);
+  if (q.type === "pin") {
+    const at = readPlace(given.text);
+    return !!at && !!q.spot && hits(q.spot, at);
+  }
   if (q.type === "text") {
     const mine = normalise(given.text);
     return q.accepted.some((a) =>
@@ -607,6 +614,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       double: q.double,
       multiple: isMultiple(q),
       unit: q.unit,
+      image: q.type === "pin" && game.phase === "question" ? q.image : undefined,
       options: game.phase === "ready" ? [] : shownOptions(q, game.pin),
     },
     myAnswer: mine
@@ -752,6 +760,11 @@ export function quizProblems(
     }
     if (q.type === "estimate") {
       if (q.target === undefined || !Number.isFinite(q.target)) add("fill in the true value.");
+      return;
+    }
+    if (q.type === "pin") {
+      if (!q.image) add("add a picture.");
+      else if (!q.spot) add("tap the right spot on the picture.");
       return;
     }
     if (q.type === "cloud" || q.type === "slide") return;

@@ -10,7 +10,7 @@ export const quizFields = {
   questions: v.array(
     v.object({
       id: v.string(),
-      type: v.union(v.literal("choice"), v.literal("boolean"), v.literal("text"), v.literal("poll"), v.literal("estimate"), v.literal("order"), v.literal("cloud"), v.literal("slide")),
+      type: v.union(v.literal("choice"), v.literal("boolean"), v.literal("text"), v.literal("poll"), v.literal("estimate"), v.literal("order"), v.literal("cloud"), v.literal("pin"), v.literal("slide")),
       prompt: v.string(),
       image: v.optional(v.string()),
       slow: v.optional(v.boolean()),
@@ -21,6 +21,7 @@ export const quizFields = {
       accepted: v.array(v.string()),
       target: v.optional(v.number()),
       unit: v.optional(v.string()),
+      spot: v.optional(v.object({ x: v.number(), y: v.number(), r: v.number(), ratio: v.number() })),
       note: v.optional(v.string()),
     }),
   ),

@@ -59,6 +59,11 @@ function letGo(e: MouseEvent) {
   if (e.detail > 0) (e.target as HTMLElement).closest("button")?.blur();
 }
 
+/** Small, so the row of buttons stays on one line on a 720p projector. */
+function Icon({ name, on, onClick, children }: { name: string; on: boolean; onClick: () => void; children: string }) {
+  return <button className="btn btn-quiet px-2.5 text-xl leading-none" aria-label={name} title={name} aria-pressed={on} onClick={onClick}><span className={on || children === "⛶" ? "" : "opacity-60 grayscale"} aria-hidden>{children}</span></button>;
+}
+
 /** Hidden where the browser cannot do it, such as on an iPhone. */
 function FullScreen() {
   const t = useT();
@@ -71,7 +76,7 @@ function FullScreen() {
   }, []);
   if (on === null) return null;
   const toggle = () => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
-  return <button className="btn btn-quiet" aria-pressed={on} onClick={toggle}>{t("Full screen")}</button>;
+  return <Icon name={t("Full screen")} on={on} onClick={toggle}>⛶</Icon>;
 }
 
 function Host({ game }: { game: Game }) {
@@ -154,9 +159,9 @@ function Host({ game }: { game: Game }) {
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>
         )}
         {phase === "question" && <MoreTime pin={pin} index={index} />}
-        {phase !== "finished" && !muted && <button className="btn btn-quiet" aria-pressed={music} onClick={toggleMusic}>{music ? t("Music on") : t("Music off")}</button>}
+        {phase !== "finished" && !muted && <Icon name={music ? t("Music on") : t("Music off")} on={music} onClick={toggleMusic}>🎵</Icon>}
         <FullScreen />
-        <button className="btn btn-quiet" aria-pressed={!muted} onClick={toggleMuted}>{muted ? t("Sound off") : t("Sound on")}</button>
+        <Icon name={muted ? t("Sound off") : t("Sound on")} on={!muted} onClick={toggleMuted}>{muted ? "🔇" : "🔊"}</Icon>
         {phase !== "finished" && phase !== "lobby" && (
           <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => run(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}

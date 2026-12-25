@@ -1,10 +1,12 @@
 "use client";
 import { useMessage, useT, type Text } from "@/lib/i18n";
 import { MoonTimer } from "@/components/MoonTimer";
+import { PictureBoard } from "@/components/PictureBoard";
 import { SlowPicture } from "@/components/SlowPicture";
 import { Token, TOKENS } from "@/components/Token";
 import { Owl } from "@/components/Owl";
 import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
+import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
 const INTRO: Partial<Record<Question["type"], Text>> = {
@@ -13,6 +15,7 @@ const INTRO: Partial<Record<Question["type"], Text>> = {
   poll: "Just a poll, vote as you like",
   order: "Put them in the right order",
   cloud: "One word from everyone",
+  pin: "Tap the right spot on your phone",
 };
 
 export function Round({ game }: { game: Game }) {
@@ -55,12 +58,14 @@ export function Round({ game }: { game: Game }) {
           </div>
         )}
       </div>
-      <div className={`grid flex-1 items-center gap-6 ${q.image ? "lg:grid-cols-2" : ""}`}>
-        {q.image && (q.slow
+      <div className={`grid flex-1 items-center gap-6 ${q.image && q.type !== "pin" ? "lg:grid-cols-2" : ""}`}>
+        {q.image && q.type !== "pin" && (q.slow
           ? <SlowPicture src={q.image} startedAt={game.phaseStartedAt} seconds={q.seconds} clear={phase === "reveal"} className="max-h-[52vh]" />
           : <img src={q.image} alt="" className="mx-auto max-h-[52vh] rounded-3xl object-contain" />)}
         {q.type === "estimate"
           ? <Estimates q={q} game={game} reveal={phase === "reveal"} />
+          : q.type === "pin"
+          ? <Pins q={q} game={game} reveal={phase === "reveal"} />
           : q.type === "cloud"
           ? <Cloud answers={answers} reveal={phase === "reveal"} />
           : q.type === "order"
@@ -167,6 +172,22 @@ function TypedAnswers({ q, answers, reveal }: { q: Question; answers: Answer[]; 
           {others.map((o) => <li key={o.text} className="max-w-full rounded-full bg-moss px-4 py-1.5 break-words">{o.text}{o.count > 1 && ` ×${o.count}`}</li>)}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Every owl sits where it tapped. */
+function Pins({ q, game, reveal }: { q: Question; game: Game; reveal: boolean }) {
+  const t = useT();
+  const given = Object.entries(game.answers[q.id] ?? {}).flatMap(([id, a]) => {
+    const player = game.players[id];
+    const at = readPlace(a.text);
+    return player && at ? [{ ...at, id, right: a.correct, mark: <Owl look={player.look} className={Object.keys(game.players).length > 20 ? "size-7" : "size-12"} /> }] : [];
+  });
+  return (
+    <div className="text-center">
+      <PictureBoard src={q.image!} spot={reveal ? q.spot : undefined} pins={reveal ? given : []} className="max-h-[50vh]" />
+      {reveal && <p className="mt-4 text-2xl">{t("{n} got it", { n: given.filter((g) => g.right).length })}</p>}
     </div>
   );
 }

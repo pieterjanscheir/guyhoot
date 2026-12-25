@@ -1,4 +1,6 @@
-export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate" | "order" | "cloud" | "slide";
+import type { Spot } from "./spot";
+
+export type QuestionType = "choice" | "boolean" | "text" | "poll" | "estimate" | "order" | "cloud" | "pin" | "slide";
 
 type Option = { id: string; text: string };
 
@@ -21,6 +23,8 @@ export type Question = {
   /** The true value and its unit (estimate). */
   target?: number;
   unit?: string;
+  /** The right place on the picture (pin). */
+  spot?: Spot;
   /** Shown after the answer is revealed. On a slide, which asks nothing, the text under its title. */
   note?: string;
 };
@@ -152,6 +156,8 @@ export type PlayerView = {
     double: boolean;
     multiple: boolean;
     unit?: string;
+    /** Only when it takes the picture to answer. */
+    image?: string;
     options: Option[];
   } | null;
   myAnswer: { choices: string[]; text: string; bigHoot: boolean } | null;

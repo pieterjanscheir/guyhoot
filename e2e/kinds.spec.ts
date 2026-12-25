@@ -1,4 +1,4 @@
-import { accessible, expect, start, test, write } from "./room";
+import { accessible, end, expect, start, test, write } from "./room";
 
 // Colours are checked on the finished screen, not halfway through a fade.
 test.use({ reducedMotion: "reduce" } as object);
@@ -130,4 +130,60 @@ test("a slide between questions, in a game and in practice", async ({ room }) =>
   await expect(p.getByText("Easy ones")).toHaveCount(0);
   await p.getByRole("button", { name: "See how you did" }).click();
   await expect(p.getByText("0 of 1")).toBeVisible();
+});
+
+test("tapping the right spot on a picture, by finger and by keyboard", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Spots", "Where is it?\n* x\n- y");
+  await h.getByRole("group", { name: "Question type" }).getByRole("button", { name: "On the picture" }).click();
+  await expect(h.getByText("Question 1: add a picture.")).toBeVisible();
+  // Twice as wide as high.
+  const png = await h.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 800, height: 400 });
+    const paint = canvas.getContext("2d")!;
+    paint.fillStyle = "#9cf";
+    paint.fillRect(0, 0, 800, 400);
+    return canvas.toDataURL().split(",")[1]!;
+  });
+  await h.locator("input[type=file]").first().setInputFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  const board = h.getByRole("button", { name: /^Picture\./ });
+  const tap = async (page: typeof h, x: number, y: number) => {
+    const target = page.getByRole("button", { name: /^Picture\./ });
+    const box = (await target.boundingBox())!;
+    await target.click({ position: { x: box.width * x, y: box.height * y } });
+  };
+  await expect(board).toBeVisible();
+  await tap(h, 0.25, 0.5);
+  await expect(board).toHaveAccessibleName(/25% from the left and 50% from the top/);
+  await accessible(h, "editor with a spot");
+  await h.getByRole("button", { name: "Host this quiz" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  const pin = h.url().split("/").pop()!;
+  const ann = await room.join(pin, "Ann");
+  const bob = await room.join(pin, "Bob");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  // Everything on one 720p screen, without scrolling.
+  expect(await h.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  await tap(ann, 0.28, 0.5);
+  await accessible(ann, "phone with a picture");
+  await ann.getByRole("button", { name: "Send" }).click();
+  await bob.getByRole("button", { name: /^Picture\./ }).focus();
+  await bob.keyboard.press("Shift+ArrowRight");
+  await expect(bob.getByRole("button", { name: /Your spot is 50% from the left/ })).toBeVisible();
+  await bob.keyboard.press("ArrowRight");
+  await bob.getByRole("button", { name: "Send" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await expect(bob.getByText("Not this time")).toBeVisible();
+  await expect(h.getByText("1 got it")).toBeVisible();
+  await accessible(h, "spots on the big screen");
+  await end(h);
+  await h.locator("summary").first().click();
+  await expect(h.getByText("On the spot ✓")).toBeVisible();
+
+  await h.goto("/library");
+  await h.getByRole("listitem").filter({ hasText: "Spots" }).first().getByRole("link", { name: "Practise" }).click();
+  await tap(h, 0.9, 0.5);
+  await h.getByRole("button", { name: "Send" }).click();
+  await expect(h.getByText("Not this time")).toBeVisible();
 });

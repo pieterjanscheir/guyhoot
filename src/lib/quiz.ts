@@ -1,5 +1,6 @@
 import { isScored, isTyped } from "./engine";
 import { newId } from "./ids";
+import { MAX_SPOT, MIN_SPOT, place, type Spot } from "./spot";
 import type { Question, QuestionType, Quiz } from "./types";
 
 export const MAX_OPTIONS = 6;
@@ -30,6 +31,7 @@ export function newQuestion(type: QuestionType = "choice"): Question {
 export const isBlank = (q: Question): boolean =>
   !q.image &&
   q.target === undefined &&
+  !q.spot &&
   ![q.prompt, q.note ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
 
 /** Types with options of your own. */
@@ -46,7 +48,7 @@ export function changeType(q: Question, type: QuestionType): Question {
     id: q.id,
     prompt: q.prompt,
     image: q.image,
-    slow: q.slow,
+    slow: type === "pin" ? undefined : q.slow,
     seconds: q.seconds,
     double: isScored({ type }) && q.double,
     note: q.note,
@@ -102,6 +104,12 @@ export function revengeQuiz(played: Quiz, questions: Question[]): Quiz {
 const IMAGE_SOURCE =
   /^(data:image\/(jpeg|png|webp);base64,|https:\/\/[a-z0-9.-]+\.convex\.cloud\/api\/storage\/)/;
 
+function parseSpot(raw: any): Spot | undefined {
+  const { x, y, r, ratio } = raw ?? {};
+  if (![x, y, r, ratio].every(Number.isFinite) || ratio <= 0) return;
+  return { ...place(x, y), r: Math.min(MAX_SPOT, Math.max(MIN_SPOT, r)), ratio };
+}
+
 /** Rebuild a quiz from an untrusted JSON file, dropping anything unexpected. */
 export function parseQuizFile(json: string): Quiz {
   const bad = new Error("That file is not a Guyhoot quiz.");
@@ -115,7 +123,7 @@ export function parseQuizFile(json: string): Quiz {
     throw bad;
   const str = (v: unknown, max: number) =>
     typeof v === "string" ? v.slice(0, max) : "";
-  const types = new Set<QuestionType>(["choice", "boolean", "text", "poll", "estimate", "order", "cloud", "slide"]);
+  const types = new Set<QuestionType>(["choice", "boolean", "text", "poll", "estimate", "order", "cloud", "pin", "slide"]);
   const questions = raw.questions.slice(0, MAX_QUESTIONS).map((q: any): Question => {
     if (!q || !types.has(q.type)) throw bad;
     const bare = isTyped(q) || q.type === "slide";
@@ -145,6 +153,7 @@ export function parseQuizFile(json: string): Quiz {
         target: Number.isFinite(q.target) ? q.target : undefined,
         unit: str(q.unit, 20) || undefined,
       }),
+      ...(q.type === "pin" && { spot: parseSpot(q.spot) }),
       note: str(q.note, 240) || undefined,
     };
   });

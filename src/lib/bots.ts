@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { randomLook } from "@/components/Owl";
 import { answerQuestion, joinGame } from "./backend";
 import { currentQuestion } from "./engine";
+import { place, placeText } from "./spot";
 import type { Game, Question } from "./types";
 
 const NAMES = ["Wilma", "Otis", "Pip", "Juniper", "Bram", "Saffi", "Moss", "Tuur", "Clove", "Hazel", "Nox", "Fien"];
@@ -32,6 +33,11 @@ function guess(q: Question): { choices: string[]; text: string } {
   if (q.type === "order") {
     const ids = q.options.map((o) => o.id);
     return { choices: right ? ids : ids.toReversed(), text: "" };
+  }
+  if (q.type === "pin") {
+    const { x, y } = q.spot!;
+    const off = right ? 0 : 60;
+    return { choices: [], text: placeText(place((x + off) % 100, (y + off) % 100)) };
   }
   if (q.type === "estimate") {
     const spread = Math.abs(q.target ?? 0) * 0.5 || 10;

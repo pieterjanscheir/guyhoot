@@ -2,9 +2,11 @@
 import { useMessage, useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useSecondsLeft } from "@/components/MoonTimer";
+import { PictureBoard } from "@/components/PictureBoard";
 import { Token } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { isScored, isTyped, MAX_WORD } from "@/lib/engine";
+import { placeText, readPlace } from "@/lib/spot";
 import { play } from "@/lib/sound";
 import type { PlayerView } from "@/lib/types";
 
@@ -62,9 +64,12 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
         {view.phaseEndsAt !== null && <span className={`rounded-full px-3 py-1 text-xl font-extrabold tabular-nums ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>{seconds}</span>}
       </div>
       {question.multiple && <p className="text-mist">{t("Pick every right answer, then send.")}</p>}
+      {question.type === "pin" && <p className="text-mist">{t("Tap the right spot on the picture, then send.")}</p>}
       {order && <p className="text-mist">{t("Tap them in the right order, first one first. Tap again to take one back.")}</p>}
 
-      {question.type === "estimate" ? (
+      {question.type === "pin" ? (
+        <PictureBoard src={question.image!} className="max-h-[58dvh]" picked={readPlace(text)} onPick={busy ? undefined : (at) => setText(placeText(at))} />
+      ) : question.type === "estimate" ? (
         <label className="flex items-center gap-3 text-2xl font-bold">
           <input className="field text-3xl font-extrabold" type="number" step="any" aria-label={t("Your estimate")} placeholder={t("Your guess")} autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
           {question.unit}

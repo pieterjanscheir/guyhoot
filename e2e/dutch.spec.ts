@@ -43,7 +43,7 @@ test("a Dutch browser gets a Dutch game, from library to final screen", async ({
   await box.fill("Vliegen uilen?\nwaar\n\nHoe hoog?\n~ 102 m");
   await h.getByRole("button", { name: "2 vragen toevoegen" }).click();
   await expect(h.getByText("Bewaard", { exact: true })).toBeVisible();
-  for (const type of ["Keuze", "Getypt antwoord", "Schatting", "Peiling", "Op volgorde", "Woordwolk", "Dia", "Waar of niet waar"]) {
+  for (const type of ["Keuze", "Getypt antwoord", "Schatting", "Peiling", "Op volgorde", "Woordwolk", "Op de foto", "Dia", "Waar of niet waar"]) {
     await h.getByRole("group", { name: "Soort vraag" }).getByRole("button", { name: type }).click();
     await allDutch(h, `editor, ${type}`);
   }
@@ -64,6 +64,8 @@ test("a Dutch browser gets a Dutch game, from library to final screen", async ({
   await expect(h.getByText("Er is één juist antwoord")).toBeVisible();
   await expect(h.getByText("Niet waar")).toBeVisible();
   await allDutch(h, "question");
+  // Dutch words are longer; the row of buttons still has to fit next to each other.
+  expect((await h.locator("header").boundingBox())!.height).toBeLessThan(60);
   await allDutch(p, "phone with a question");
   await p.getByRole("button", { name: /Waar$/ }).click();
   await expect(p.getByText("Helemaal juist")).toBeVisible();
