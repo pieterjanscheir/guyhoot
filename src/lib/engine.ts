@@ -463,8 +463,9 @@ function judge(q: Question, given: Record<string, Answer>, solo = false): Record
     const target = q.target ?? 0;
     // Without a unit this is most likely a year, and a tenth of a year is two centuries.
     const year = !q.unit && Number.isInteger(target) && target >= 1000 && target <= 2100;
+    // The hair extra makes up for rounding: 0.09 is a tenth away from 0.1.
     const near = year ? SOLO_YEARS : Math.abs(target) * SOLO_MARGIN;
-    return Object.fromEntries(entries.map(([id, a]) => [id, { correct: off(a) <= near }]));
+    return Object.fromEntries(entries.map(([id, a]) => [id, { correct: off(a) <= near * (1 + 1e-9), base: BASE_POINTS }]));
   }
   const sorted = entries.map(([, a]) => off(a)).sort((a, b) => a - b);
   const limit = sorted[Math.ceil(sorted.length / 3) - 1] ?? 0;

@@ -76,3 +76,8 @@ describe("a quiz file from someone else", () => {
       expect(() => parseQuizFile(bad), bad).toThrow("That file is not a Guyhoot quiz.");
   });
 });
+
+it("drops right answers together with the options they point to", () => {
+  const cloud = { type: "cloud", prompt: "p", options: [{ id: "a", text: "x" }], correct: ["a"] };
+  expect(parseQuizFile(JSON.stringify({ title: "T", questions: [cloud] })).questions[0]).toMatchObject({ options: [], correct: [] });
+});

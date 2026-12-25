@@ -7,7 +7,7 @@ npm install
 npm run dev     # http://localhost:3000
 npm test        # game rules and server functions
 npm run check   # linters, types and tests with coverage: everything but the browser
-npm run e2e     # plays through it in a browser; first time: npx playwright install chromium
+npm run e2e     # plays through it in a browser; first time: npx playwright install
 ```
 
 ## Playing

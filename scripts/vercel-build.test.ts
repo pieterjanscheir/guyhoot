@@ -15,7 +15,10 @@ beforeEach(() => {
     chmodSync(join(bin, name), 0o755);
   }
 });
-afterEach(() => rmSync(bin, { recursive: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(bin, { recursive: true });
+});
 
 function build(key: string | undefined, fail = "nothing") {
   const { CONVEX_DEPLOY_KEY: _, ...env } = process.env;
@@ -72,10 +75,10 @@ it("refuses other values, says why, and never shows them", () => {
 it("does not say phones cannot join when an address is set", () => {
   vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://happy-owl-1.convex.cloud");
   expect(build(undefined).output).not.toContain("phones cannot join");
-  vi.unstubAllEnvs();
 });
 
 it("builds for one browser when there is no key", () => {
+  vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "");
   const { status, output, calls } = build(undefined);
   expect(status).toBe(0);
   expect(calls).toEqual(["npm run check key=", "npm run build key="]);

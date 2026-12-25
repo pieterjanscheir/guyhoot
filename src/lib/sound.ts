@@ -91,7 +91,9 @@ export function useMusic(mood: "waiting" | "thinking" | null) {
     let at = 3;
     const timer = setInterval(() => {
       // A tab in the background would save up notes and play them all at once.
+      // So would one that has not been touched yet: start the sound, but keep quiet until it runs.
       if (document.visibilityState === "hidden") return;
+      if (ctx?.state !== "running") return sing(() => {});
       sing(() => {
         if (step % 8 === 0) note(BASS[(step / 8) % BASS.length]!, 0, beat * 6, 0.07);
         at = Math.min(SCALE.length - 1, Math.max(0, at + Math.floor(Math.random() * 5) - 2));

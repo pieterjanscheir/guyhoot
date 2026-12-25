@@ -59,7 +59,8 @@ test("hosting waits for a picture that is still being shrunk", async ({ room }) 
   await expect(h.getByText("Shrinking…")).toBeVisible();
   await h.getByRole("button", { name: "Host" }).click();
   await h.waitForURL(/\/host\/\d{6}/);
-  expect(await h.evaluate(() => JSON.stringify({ ...localStorage }))).toContain("data:image/");
+  const pin = h.url().split("/").pop();
+  expect(await h.evaluate((p) => localStorage.getItem(`guyhoot:game:${p}`), pin)).toContain("data:image/");
 });
 
 test("searching a long library", async ({ room }) => {

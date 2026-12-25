@@ -224,6 +224,7 @@ it("an estimate is close within a tenth, a year within ten", () => {
   };
   expect([solo(2000, "2150"), solo(2000, "2150", "m"), solo(2100, "2150"), solo(1000, "1050"), solo(5000, "5400"), solo(1500.5, "1600")])
     .toEqual([false, true, false, false, true, true]);
+  expect([solo(0.1, "0.09", "m"), solo(0.1, "0.11", "m"), solo(0.1, "0.0899", "m")]).toEqual([true, true, false]);
 });
 
 it("an estimate is never a question for the revenge", () => {

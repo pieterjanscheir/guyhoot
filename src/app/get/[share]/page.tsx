@@ -37,7 +37,7 @@ export default function SharedQuiz() {
         <p className="mt-2 text-mist">{quiz.questions.length} {quiz.questions.length === 1 ? "question" : "questions"}, shared with you</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button className="btn btn-main" disabled={busy} onClick={add}>Add to my quizzes</button>
-          {quizProblems(quiz).length === 0 && <button className="btn" onClick={() => setPractising(quiz)}>Practise alone</button>}
+          {quizProblems(quiz).length === 0 && <button className="btn" disabled={busy} onClick={() => setPractising(quiz)}>Practise alone</button>}
         </div>
         <ErrorText>{error}</ErrorText>
         <p className="mt-4 text-sm text-mist">You get your own copy to host and change.</p>

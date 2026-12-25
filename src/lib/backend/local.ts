@@ -113,7 +113,9 @@ export function saveQuiz(quiz: Quiz, base?: number): Promise<number> {
   });
 }
 
-export function deleteQuiz(id: string): Promise<void> {
+export async function deleteQuiz(id: string): Promise<void> {
+  // A ready-made quiz can come back under the same id, and must not be shared then.
+  await unshareQuiz(id);
   return exclusive(QUIZZES, () =>
     write(QUIZZES, loadQuizzes().filter((q) => q.id !== id)),
   );

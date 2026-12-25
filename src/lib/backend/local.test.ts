@@ -133,10 +133,10 @@ it("shares a quiz under one link, until it stops", async () => {
   const link = await local.shareQuiz("sample-belgium");
   expect(await local.shareQuiz("sample-belgium")).toBe(link);
   const other = await local.shareQuiz("sample-winter");
-  await local.unshareQuiz("sample-belgium");
+  await local.deleteQuiz("sample-belgium");
   expect(shares()).toEqual({ [other]: "sample-winter" });
   await local.adoptQuiz({ ...(await import("../samples")).sampleQuizzes[0]!, id: "copy" });
-  expect(quizzes()).toHaveLength(4);
+  expect(quizzes()).toHaveLength(3);
 });
 
 it("gives a running question more time, once", async () => {

@@ -6,7 +6,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { createGame, saveQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { awards, correctLabels, hardQuestions, isScored, isTyped, ranking, report, teamRanking } from "@/lib/engine";
+import { awards, correctLabels, hardQuestions, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
 import { revengeQuiz } from "@/lib/quiz";
 import { Teams } from "./Teams";
 import type { Answer, Game, Question } from "@/lib/types";
@@ -118,23 +118,25 @@ function given(q: Question, a: Answer): string {
 
 /** Everyone who gave the same answer together, right answers first. */
 function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
-  const groups = new Map<string, { correct: boolean; names: string[] }>();
+  const groups = new Map<string, { text: string; correct: boolean; names: string[] }>();
   for (const [id, a] of Object.entries(game.answers[question.id] ?? {})) {
     const player = game.players[id];
     if (!player) continue;
     const text = given(question, a);
-    const group = groups.get(text) ?? { correct: a.correct === true, names: [] };
+    // Two options may read the same, and "Bat" and "bat" are one answer.
+    const key = isTyped(question) ? normalise(text) || text : (question.type === "order" ? a.choices : a.choices.toSorted()).join();
+    const group = groups.get(key) ?? { text, correct: a.correct === true, names: [] };
     group.names.push(player.name);
-    groups.set(text, group);
+    groups.set(key, group);
   }
   const rows = [...groups].sort(([, a], [, b]) => Number(b.correct) - Number(a.correct) || b.names.length - a.names.length);
   const right = correctLabels(question);
   return (
     <div className="mt-2 mb-1 space-y-1.5 border-l-4 border-moss pl-3">
       {right.length > 0 && !rows.some(([, r]) => r.correct) && <p>Nobody had <strong>{right.join(question.type === "order" ? " > " : " / ")}</strong></p>}
-      {rows.map(([text, r]) => (
-        <p key={text} className="break-words">
-          <strong className={r.correct ? "text-good" : ""}>{text}{r.correct && " ✓"}</strong> <span className="text-mist">{r.names.join(", ")}</span>
+      {rows.map(([key, r]) => (
+        <p key={key} className="break-words">
+          <strong className={r.correct ? "text-good" : ""}>{r.text}{r.correct && " ✓"}</strong> <span className="text-mist">{r.names.join(", ")}</span>
         </p>
       ))}
     </div>
