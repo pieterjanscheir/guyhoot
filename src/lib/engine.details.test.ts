@@ -603,3 +603,28 @@ it("numbers questions and not slides", () => {
   expect(e.numbering(list, -1)).toBeNull();
   expect(e.numbering(list, 5)).toBeNull();
 });
+
+describe("an answer that is partly right", () => {
+  const five = ["a", "b", "c", "d", "e"].map((id) => ({ id, text: id }));
+  const three = (extra: Partial<Question> = {}) => ask("1", { options: five, correct: ["a", "b", "c"], ...extra });
+  const score = (q: Question, say: Say) => round(seat(quizOf(q), "Ann", "Bo"), { Ann: say }).players.Ann!;
+  it("earns a part, and a wrong pick takes a right one away", () => {
+    for (const [pick, points] of [["a", 33], ["ab", 67], ["abd", 33], ["ad", 0], ["abde", 0], ["abcd", 67], ["abcde", 33], ["de", 0]] as const)
+      expect(score(three(), { pick: [...pick] }), pick).toMatchObject({ score: points, streak: 0, correctCount: 0 });
+    expect(score(three({ double: true }), { pick: ["a", "b"] }).score).toBe(134);
+    // However fast or slow.
+    expect(score(three(), { pick: ["a", "b"], ms: 9000 }).score).toBe(67);
+  });
+  it("costs shells after a Big Splash, as any answer that is not right", () => {
+    const g = play(seat(quizOf(ask("0"), three()), "Ann", "Bo"), { Ann: { pick: "a" } }, { Ann: { pick: ["a", "b"], hoot: true } });
+    expect(g.players.Ann!.score).toBe(100);
+  });
+  it("earns nothing when there is one right answer", () => {
+    expect(score(ask("1"), { pick: "b" }).score).toBe(0);
+  });
+  it("goes when the question does not count", () => {
+    const g = round(seat(quizOf(three()), "Ann", "Bo"), { Ann: { pick: ["a", "b"] } });
+    expect(e.setCounts(g, "1", false).players.Ann!.score).toBe(0);
+    expect(e.setCounts(e.setCounts(g, "1", false), "1", true).players.Ann!.score).toBe(67);
+  });
+});

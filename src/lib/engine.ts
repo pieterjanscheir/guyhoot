@@ -572,15 +572,24 @@ function isCorrect(
   );
 }
 
+/** How much of an answer in pieces is right, from 0 to 1. A wrong pick undoes a right one, or picking all would pay. */
+function share(q: Question, { choices }: Pick<Answer, "choices">): number {
+  if (q.type === "order") return q.options.filter((o, i) => choices[i] === o.id).length / q.options.length;
+  if (!isMultiple(q)) return 0;
+  const right = choices.filter((c) => q.correct.includes(c)).length;
+  return Math.max(0, 2 * right - choices.length) / q.correct.length;
+}
+
 function pointsFor(
   q: Question,
-  a: Pick<Answer, "bigHoot">,
+  a: Pick<Answer, "bigHoot" | "choices">,
   correct: boolean | null,
   streak: number,
   base: number,
 ): number {
   if (correct === null) return 0;
-  if (!correct) return a.bigHoot ? -BIG_HOOT_PENALTY : 0;
+  // A part earns no speed, no streak and no splash: those are for getting it right.
+  if (!correct) return a.bigHoot ? -BIG_HOOT_PENALTY : Math.round(BASE_POINTS * share(q, a)) * (q.double ? 2 : 1);
   const bonus = Math.min(STREAK_CAP, Math.max(0, streak - 1) * STREAK_STEP);
   return (base + bonus) * (q.double ? 2 : 1) * (a.bigHoot ? 2 : 1);
 }

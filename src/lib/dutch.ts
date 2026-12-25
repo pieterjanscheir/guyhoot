@@ -109,6 +109,7 @@ export const dutch = {
   "Thanks for voting": "Bedankt voor je stem",
   "Close enough": "Dichtbij genoeg",
   "Spot on": "Helemaal juist",
+  "Partly right": "Deels juist",
   "Not this time": "Deze keer niet",
   "Time flew by": "De tijd vloog voorbij",
   "Right order": "Juiste volgorde",

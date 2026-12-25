@@ -261,7 +261,7 @@ describe("putting things in order", () => {
     let g = opened(["Ann", "Bo"]);
     g = sort(sort(g, "Ann", ["a", "b", "c", "d"]), "Bo", ["a", "b", "d", "c"]);
     expect(g.players.Ann!.score).toBe(150);
-    expect(g.players.Bo!.score).toBe(0);
+    expect(g.players.Bo!.score).toBe(50); // A and B are where they belong.
     expect(e.playerView(g, "Bo")!.result).toMatchObject({ correct: false, answers: ["A", "B", "C", "D"] });
   });
   it("refuses half an order", () => {

@@ -36,6 +36,8 @@ test("putting things in order, then a word cloud", async ({ room, browserName })
   for (const name of ["Whale", "Owl", "Ant"]) await bo.getByRole("button", { name }).click();
   await bo.getByRole("button", { name: "Send" }).click();
   await expect(ann.getByText("Spot on")).toBeVisible();
+  await expect(bo.getByText("Partly right")).toBeVisible();
+  await expect(bo.getByText("+33 shells")).toBeVisible();
   await expect(bo.getByText("Ant → Owl → Whale")).toBeVisible();
   await expect(bo.getByText(/shells behind Ann/)).toBeVisible();
   await expect(h.getByText("1 got it")).toBeVisible();
