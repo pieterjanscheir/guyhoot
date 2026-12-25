@@ -11,7 +11,7 @@ import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes, useSharedIds } from "@/lib/backend";
 import { download } from "@/lib/download";
-import { normalise, quizProblems } from "@/lib/engine";
+import { asking, normalise, quizProblems } from "@/lib/engine";
 import { readyMadeFor } from "@/lib/ready-made";
 import { duplicateQuiz, newQuiz, notYetIn, parseQuizFile } from "@/lib/quiz";
 
@@ -27,6 +27,8 @@ export default function Library() {
   const [added, setAdded] = useState<{ n: number; known: number } | null>(null);
   const importFile = (picked: File) => run(async () => {
     setAdded(null);
+    // What was just added has to be in sight.
+    setSearch("");
     const all = parseQuizFile(await picked.text());
     // One quiz on purpose may be a second copy; a backup only fills in what is gone.
     const fresh = all.length === 1 ? all : notYetIn(quizzes!, all);
@@ -89,7 +91,7 @@ export default function Library() {
                 <div className="min-w-0">
                   <h2 className="text-xl font-bold break-words">{quiz.title || t("Untitled quiz")}</h2>
                   <p className="text-mist">
-                    {t(quiz.questions.length === 1 ? "{n} question" : "{n} questions", { n: quiz.questions.length })}
+                    {t(asking(quiz.questions) === 1 ? "{n} question" : "{n} questions", { n: asking(quiz.questions) })}
                     {!ready && <span className="text-gold">{t(", not finished yet")}</span>}
                   </p>
                   {quiz.description && <p className="mt-1 break-words">{quiz.description}</p>}
@@ -121,7 +123,7 @@ export default function Library() {
             {missing.map((quiz) => (
               <li key={quiz.id} className="flex items-center gap-4 rounded-xl bg-pine px-4 py-3">
                 <span className="text-2xl" aria-hidden>{quiz.emoji}</span>
-                <span className="min-w-0 flex-1"><span className="block font-bold">{quiz.title}</span><span className="text-mist">{t("{n} questions", { n: quiz.questions.length })}. {quiz.description}</span></span>
+                <span className="min-w-0 flex-1"><span className="block font-bold">{quiz.title}</span><span className="text-mist">{t("{n} questions", { n: asking(quiz.questions) })}. {quiz.description}</span></span>
                 <button className="btn shrink-0" aria-label={t("Add {title}", { title: quiz.title })} disabled={busy} onClick={() => run(() => saveQuiz(quiz, quiz.updatedAt))}>{t("Add")}</button>
               </li>
             ))}

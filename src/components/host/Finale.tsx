@@ -58,11 +58,11 @@ export function Finale({ game }: { game: Game }) {
         rank, player.name, ...(game.teams ? [t(TOKENS[player.team ?? 0]!.name)] : []), player.score, player.correctCount, player.bestStreak,
         ...questions.map(({ question }) => {
           const a = game.answers[question.id]?.[player.id];
-          return a ? inWords(question, a, message) : "";
+          return !a ? "" : question.type === "estimate" ? Number(a.text) : inWords(question, a, message);
         }),
       ]),
     ];
-    download(`${game.quiz.title} ${t("results")}.csv`, `\ufeff${csv(rows)}`, "text/csv;charset=utf-8");
+    download(`${game.quiz.title} ${t("results")}.csv`, `\ufeff${csv(rows, language)}`, "text/csv;charset=utf-8");
   };
 
   return (
@@ -118,7 +118,7 @@ export function Finale({ game }: { game: Game }) {
                   <summary className="cursor-pointer rounded-lg">
                     <span className="font-semibold break-words">{question.prompt}</span>
                 <span className="block text-mist">
-                  {question.off ? t("This question does not count") : !isScored(question) ? t(question.type === "poll" ? "{n} votes" : "{n} words", { n: answered }) : t("{n} of {total} right", { n: correct, total: present })}
+                  {question.off ? t("This question does not count") : !isScored(question) ? t(question.type === "poll" ? (answered === 1 ? "{n} vote" : "{n} votes") : answered === 1 ? "{n} word" : "{n} words", { n: answered }) : t("{n} of {total} right", { n: correct, total: present })}
                   {average(question, given(question)) !== null && `, ${t("Average: {n}", { n: average(question, given(question))!.toLocaleString(language, { maximumFractionDigits: 1 }) })}`}
                   {averageMs !== null && `, ${t("{s} s on average", { s: (averageMs / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}`}
                 </span>

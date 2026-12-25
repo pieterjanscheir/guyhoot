@@ -6,7 +6,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
 import { libraryLink, removePlayer, setApart, setCalm, setLength, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
-import { LENGTHS, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
+import { asking, LENGTHS, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
 import { JoinCode } from "./Room";
 import type { Game, Player } from "@/lib/types";
 
@@ -14,7 +14,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
   const t = useT();
   const players = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
   const { run, queue, busy: adding, error } = useAction();
-  const asked = game.quiz.questions.filter((q) => q.type !== "slide").length;
+  const asked = asking(game.quiz.questions);
   const lengths = LENGTHS.filter((n) => n < asked);
   const remove = (id: string) => void queue(() => removePlayer(game.pin, id));
   return (

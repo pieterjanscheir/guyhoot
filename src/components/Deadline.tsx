@@ -26,7 +26,7 @@ export function ChooseDeadline({ quizId, share }: { quizId: string; share: strin
     <>
       <label className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold">{t("New scores count until the end of")}</span>
-        <select className="field w-auto min-w-0 flex-1" disabled={busy} value={closes ?? ""} onChange={(e) => run(() => setCloses(quizId, Number(e.target.value) || null))}>
+        <select className="field w-auto min-w-48 flex-1" disabled={busy} value={closes ?? ""} onChange={(e) => run(() => setCloses(quizId, Number(e.target.value) || null))}>
           <option value="">{t("No deadline")}</option>
           {all.map((at) => <option key={at} value={at}>{day(at)}</option>)}
         </select>

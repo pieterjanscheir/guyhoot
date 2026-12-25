@@ -10,6 +10,7 @@ import type {
   Game,
   GameSummary,
   Look,
+  Numbering,
   Phase,
   Player,
   PlayerView,
@@ -153,6 +154,14 @@ export const optionName = (q: Pick<Question, "options">, option: Option): string
 
 export function isMultiple(q: Question): boolean {
   return q.type === "choice" && q.correct.length > 1;
+}
+
+/** Slides ask nothing, so they do not count. */
+export const asking = (questions: Question[]): number => questions.filter((q) => q.type !== "slide").length;
+
+export function numbering(questions: Question[], index: number): Numbering | null {
+  const q = questions[index];
+  return !q || q.type === "slide" ? null : { n: asking(questions.slice(0, index + 1)), total: asking(questions) };
 }
 
 /* ---------- players ---------- */
@@ -814,6 +823,7 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
     phase: game.phase,
     index: game.index,
     total: game.quiz.questions.length,
+    number: numbering(game.quiz.questions, game.index),
     phaseStartedAt: game.phaseStartedAt,
     phaseEndsAt: game.phaseEndsAt,
     playerCount: ranked.length,
@@ -1001,6 +1011,7 @@ export function remoteView(game: Game): RemoteView {
     phase,
     index,
     total: quiz.questions.length,
+    number: numbering(quiz.questions, index),
     phaseEndsAt,
     players: Object.keys(game.players).length,
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,

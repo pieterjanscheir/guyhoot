@@ -1,12 +1,20 @@
 import { useState } from "react";
 
-/** What the host clicked away: not every joke is fit for a big screen. Stays gone after a refresh. */
+const KEY = "guyhoot:hidden";
+const DAY = 24 * 60 * 60 * 1000;
+type Hidden = Record<string, { at: number; words: string[] }>;
+
+const read = (): Hidden => JSON.parse(localStorage.getItem(KEY) ?? "{}");
+
+/** What the host clicked away: not every joke is fit for a big screen. Stays gone when that screen is opened again. */
 export function useHidden(pin: string, question: string): [Set<string>, (word: string) => void] {
-  const key = `guyhoot:hidden:${pin}:${question}`;
-  const [hidden, setHidden] = useState(() => new Set<string>(JSON.parse(sessionStorage.getItem(key) ?? "[]")));
+  const key = `${pin}:${question}`;
+  const [hidden, setHidden] = useState(() => new Set(read()[key]?.words));
   return [hidden, (word) => {
     const next = new Set(hidden).add(word);
-    sessionStorage.setItem(key, JSON.stringify([...next]));
+    // Games are gone after a day, and so is this.
+    const recent = Object.entries(read()).filter(([, one]) => Date.now() - one.at < DAY);
+    localStorage.setItem(KEY, JSON.stringify({ ...Object.fromEntries(recent), [key]: { at: Date.now(), words: [...next] } }));
     setHidden(next);
   }];
 }

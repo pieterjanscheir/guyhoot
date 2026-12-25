@@ -583,3 +583,11 @@ describe("voting on the words of the room", () => {
     expect(e.voteOn(other, "1", ["a", "b"], 9)).toBe(other);
   });
 });
+
+it("numbers questions and not slides", () => {
+  const slide = (id: string) => ask(id, { type: "slide", options: [], correct: [] });
+  const list = [slide("s"), ask("1"), slide("t"), ask("2")];
+  expect(list.map((_, i) => e.numbering(list, i))).toEqual([null, { n: 1, total: 2 }, null, { n: 2, total: 2 }]);
+  expect(e.numbering(list, -1)).toBeNull();
+  expect(e.numbering(list, 4)).toBeNull();
+});

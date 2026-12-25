@@ -242,6 +242,11 @@ export function useEvening(pin: string): Evening | undefined {
   return useMemo(() => (raw === undefined ? undefined : JSON.parse(raw)), [raw]);
 }
 
+const withoutMedia = (game: Game): Game => ({
+  ...game,
+  quiz: { ...game.quiz, questions: game.quiz.questions.map(({ image: _image, clip: _clip, ...q }) => ({ ...q, options: q.options.map(({ image: _picture, ...o }) => o) })) },
+});
+
 export async function createGame(quizId: string): Promise<string> {
   const quiz = loadQuizzes().find((q) => q.id === quizId);
   if (!quiz) throw new Error("That quiz no longer exists.");
@@ -255,7 +260,14 @@ export async function createGame(quizId: string): Promise<string> {
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
-  write(gameKey(pin), { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now) });
+  const game = { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now) };
+  try {
+    write(gameKey(pin), game);
+  } catch {
+    // Each game has its own copy of the pictures and sounds. One that is over can do without.
+    for (const old of storedGames()) if (old.phase === "finished") write(gameKey(old.pin), withoutMedia(old));
+    write(gameKey(pin), game);
+  }
   await bringAlong(pin);
   return pin;
 }

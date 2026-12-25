@@ -9,7 +9,7 @@ import { Scene } from "@/components/Scene";
 import { Scores } from "@/components/Scores";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { adoptQuiz, useSharedQuiz } from "@/lib/backend";
-import { quizProblems } from "@/lib/engine";
+import { asking, quizProblems } from "@/lib/engine";
 import { duplicateQuiz } from "@/lib/quiz";
 import type { Quiz } from "@/lib/types";
 
@@ -38,7 +38,7 @@ export default function SharedQuiz() {
         <p className="text-6xl" aria-hidden>{quiz.emoji}</p>
         <h1 className="mt-4 text-3xl font-extrabold break-words">{quiz.title || t("Untitled quiz")}</h1>
         {quiz.description && <p className="mt-2 text-lg break-words">{quiz.description}</p>}
-        <p className="mt-2 text-mist">{t("{questions}, shared with you", { questions: t(quiz.questions.length === 1 ? "{n} question" : "{n} questions", { n: quiz.questions.length }) })}</p>
+        <p className="mt-2 text-mist">{t("{questions}, shared with you", { questions: t(asking(quiz.questions) === 1 ? "{n} question" : "{n} questions", { n: asking(quiz.questions) }) })}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button className="btn btn-main" disabled={busy} onClick={add}>{t("Add to my quizzes")}</button>
           {quizProblems(quiz).length === 0 && <button className="btn" disabled={busy} onClick={() => setPractising(quiz)}>{t("Practise alone")}</button>}

@@ -1,3 +1,5 @@
+import type { Language } from "./i18n";
+
 export function download(name: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
@@ -7,17 +9,18 @@ export function download(name: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function csv(rows: (string | number)[][]): string {
+/** In Dutch as a spreadsheet there expects it: a comma in a number, so something else between the cells. */
+export function csv(rows: (string | number)[][], language: Language): string {
   return rows
     .map((row) =>
       row
         .map((cell) => {
           // Player names are untrusted; keep spreadsheets from running them.
           const safe =
-            typeof cell === "string" && /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : String(cell);
+            typeof cell === "string" ? (/^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell) : language === "nl" ? String(cell).replace(".", ",") : String(cell);
           return `"${safe.replaceAll('"', '""')}"`;
         })
-        .join(","),
+        .join(language === "nl" ? ";" : ","),
     )
     .join("\r\n");
 }

@@ -24,12 +24,19 @@ export default function RemotePage() {
   const view = useRemoteGame(pin);
 
   useEffect(() => {
-    const code = /^#([0-9a-f]{24})$/.exec(location.hash)?.[1];
-    if (!code) return setClaiming(false);
-    claimRemote(pin, code)
-      // Next keeps its own state there; without it the Back button breaks.
-      .then(() => history.replaceState(history.state, "", location.pathname), (e: Error) => setRefused(e.message))
-      .finally(() => setClaiming(false));
+    const claim = () => {
+      const code = /^#([0-9a-f]{24})$/.exec(location.hash)?.[1];
+      if (!code) return setClaiming(false);
+      setRefused(null);
+      claimRemote(pin, code)
+        // Next keeps its own state there; without it the Back button breaks.
+        .then(() => history.replaceState(history.state, "", location.pathname), (e: Error) => setRefused(e.message))
+        .finally(() => setClaiming(false));
+    };
+    claim();
+    // A new code, opened in the tab where the old one was refused.
+    window.addEventListener("hashchange", claim);
+    return () => window.removeEventListener("hashchange", claim);
   }, [pin]);
 
   if (view) return <Remote view={view} />;
@@ -61,7 +68,7 @@ function Remote({ view }: { view: RemoteView }) {
       <Connection />
       <header className="flex items-baseline justify-between gap-3 text-mist">
         <span className="min-w-0 truncate">{view.title}</span>
-        {question && <span className="shrink-0 tabular-nums">{index + 1} / {total}</span>}
+        {question && view.number && <span className="shrink-0 tabular-nums">{view.number.n} / {view.number.total}</span>}
       </header>
 
       {phase === "lobby" && (

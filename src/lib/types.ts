@@ -166,6 +166,8 @@ export type RemoteView = {
   phase: Phase;
   index: number;
   total: number;
+  /** What people call it, without slides. Null on a slide. */
+  number: Numbering | null;
   phaseEndsAt: number | null;
   players: number;
   answered: number;
@@ -182,6 +184,9 @@ export type RemoteView = {
 };
 
 /** `stars` go from 0 to 3. */
+/** Question n of total. */
+export type Numbering = { n: number; total: number };
+
 export type TogetherScore = { right: number; asked: number; stars: number };
 
 export type TeamStanding = { team: number; score: number; players: number; rank: number };
@@ -193,6 +198,7 @@ export type PlayerView = {
   phase: Phase;
   index: number;
   total: number;
+  number: Numbering | null;
   phaseStartedAt: number;
   phaseEndsAt: number | null;
   /** This and `rank` only count everyone from the reveal on; before that a phone may know just itself. */

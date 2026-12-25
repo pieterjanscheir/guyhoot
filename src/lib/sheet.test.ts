@@ -102,3 +102,9 @@ it("tells a column of row numbers from questions, by looking at all rows", () =>
   expect(questions).toHaveLength(1);
   expect(problems).toEqual(["Row 2 (): has no question."]);
 });
+
+it("says so when the right answer of the first row is a letter", () => {
+  const { questions, problems } = sheet(["Question", "A", "B", "Seconds (5, 10)", "Right"], ["One?", "a", "b", "20", "A"], ["Two?", "a", "b", "20", "2"]);
+  expect(questions).toHaveLength(1);
+  expect(problems).toEqual([expect.stringMatching(/^Row 2 \(One\?\): needs the number of a right answer/)]);
+});

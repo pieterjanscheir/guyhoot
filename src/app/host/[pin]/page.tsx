@@ -21,7 +21,7 @@ import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { advanceGame, endGame, extendQuestion, serverNow, setAuto, setCounts, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
-import { GRACE_MS, isScored } from "@/lib/engine";
+import { GRACE_MS, isScored, numbering } from "@/lib/engine";
 import { play, useMusic, useMuted, useWantsMusic, useWantsReader } from "@/lib/sound";
 import { announce, canSpeak } from "@/lib/speech";
 import { useWakeLock } from "@/lib/wake-lock";
@@ -141,6 +141,7 @@ function Host({ game }: { game: Game }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [next, phase]);
 
+  const number = numbering(game.quiz.questions, index);
   const label = phase === "lobby" ? null : nextStep({ phase, index, total: game.quiz.questions.length, slide });
 
   return (
@@ -152,7 +153,9 @@ function Host({ game }: { game: Game }) {
       <header className="flex flex-wrap items-center gap-2">
         <Logo />
         <span className="mx-auto truncate text-mist">
-          {phase !== "lobby" && phase !== "finished" && <><T text="Question {n} of {total}, PIN {pin}" n={index + 1} total={game.quiz.questions.length} pin={<Room game={game} />} /></>}
+          {phase !== "lobby" && phase !== "finished" && (number
+            ? <T text="Question {n} of {total}, PIN {pin}" n={number.n} total={number.total} pin={<Room game={game} />} />
+            : <T text="PIN {pin}" pin={<Room game={game} />} />)}
         </span>
         {/* First, so nothing slides under a finger when it goes. */}
         {phase === "question" && <MoreTime pin={pin} index={index} />}

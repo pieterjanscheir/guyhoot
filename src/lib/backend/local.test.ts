@@ -7,7 +7,7 @@ import * as local from "./local";
 class FakeStorage {
   [key: string]: unknown;
   constructor() {
-    const hide = (name: string, value: unknown) => Object.defineProperty(this, name, { value, enumerable: false });
+    const hide = (name: string, value: unknown) => Object.defineProperty(this, name, { value, enumerable: false, configurable: true });
     hide("getItem", (key: string) => (Object.hasOwn(this, key) ? this[key] : null));
     hide("setItem", (key: string, value: string) => { this[key] = String(value); });
     hide("removeItem", (key: string) => { delete this[key]; });
@@ -39,6 +39,30 @@ describe("a game in this browser", () => {
     await local.createGame("sample-belgium");
     expect(stored()).toBeNull();
     expect(localStorage.getItem(`guyhoot:game:${pin}`)).toBeNull();
+  });
+
+  it("makes room for a new game with the pictures of those that are over", async () => {
+    const image = `data:image/jpeg;base64,${"A".repeat(50_000)}`;
+    const quiz = (await import("../ready-made")).startQuizzes("en")[0]!;
+    const base = { ...quiz.questions.find((q) => q.type === "choice")!, image, clip: "data:audio/mpeg;base64,AAAA" };
+    localStorage.setItem("guyhoot:quizzes", JSON.stringify([{ ...quiz, id: "heavy", questions: [{ ...base, options: base.options.map((o) => ({ ...o, image: "data:image/png;base64,AAAA" })) }] }]));
+    const store = localStorage.setItem.bind(localStorage);
+    const size = () => Object.values(localStorage).join("").length;
+    Object.defineProperty(localStorage, "setItem", { value: (key: string, value: string) => {
+      if (size() - (localStorage.getItem(key)?.length ?? 0) + value.length > 125_000) throw new Error("full");
+      store(key, value);
+    } });
+    const first = await local.createGame("heavy");
+    // One that is still going on keeps everything.
+    await expect(local.createGame("heavy")).rejects.toThrow(/storage is full/);
+    expect(game(first).quiz.questions[0]).toMatchObject({ image });
+    await local.joinGame(first, { name: "Ann", look });
+    await step(first);
+    await local.endGame(first);
+    const second = await local.createGame("heavy");
+    expect(game(second).quiz.questions[0]).toMatchObject({ image, clip: base.clip });
+    expect(JSON.stringify(game(first))).not.toContain("data:");
+    expect(game(first)).toMatchObject({ phase: "finished", players: { [Object.keys(game(first).players)[0]!]: { name: "Ann" } } });
   });
 
   it("plays from the lobby to the end", async () => {

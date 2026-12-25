@@ -30,7 +30,7 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-6">
       <header className="flex items-center gap-3 py-3">
         <Logo href="/library" />
-        <span className="ml-auto text-mist">{game.phase === "finished" ? t("Practice") : t("Question {n} of {total}", { n: view.index + 1, total: view.total })}</span>
+        <span className="ml-auto text-mist">{game.phase === "finished" ? t("Practice") : view.number && t("Question {n} of {total}", view.number)}</span>
       </header>
       <main ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {game.phase === "question" && question && (

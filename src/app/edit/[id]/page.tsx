@@ -10,7 +10,7 @@ import { RunningGame } from "@/components/RecentGames";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
-import { MAX_QUESTIONS, duplicateQuestion, isBlank, newQuestion } from "@/lib/quiz";
+import { CHANGED_ELSEWHERE, MAX_QUESTIONS, duplicateQuestion, duplicateQuiz, isBlank, newQuestion } from "@/lib/quiz";
 import type { Question, Quiz, QuestionType } from "@/lib/types";
 
 export default function EditPage() {
@@ -94,8 +94,19 @@ function Editor({ initial }: { initial: Quiz }) {
 
   useEffect(() => {
     const save = () => void flush().catch(() => {});
+    // A reload is too fast for a save. While the browser asks, it gets done.
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!dirty.current) return;
+      save();
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    // The last sign of life on a phone.
+    document.addEventListener("visibilitychange", save);
     window.addEventListener("pagehide", save);
     return () => {
+      window.removeEventListener("beforeunload", ask);
+      document.removeEventListener("visibilitychange", save);
       window.removeEventListener("pagehide", save);
       save();
     };
@@ -130,6 +141,17 @@ function Editor({ initial }: { initial: Quiz }) {
     const from = quiz.questions.findIndex((q) => q.id === dragged);
     if (from >= 0 && from !== to) move(from, to);
   };
+  const editor = useRef<HTMLElement>(null);
+  const strip = useRef<HTMLOListElement>(null);
+  // Only the strip itself: the page stays where it is.
+  useEffect(() => {
+    const list = strip.current!;
+    const card = list.children[at]?.getBoundingClientRect();
+    if (!card) return;
+    const box = list.getBoundingClientRect();
+    list.scrollLeft += Math.max(0, card.right - box.right + 8) + Math.min(0, card.left - box.left - 8);
+    list.scrollTop += Math.max(0, card.bottom - box.bottom + 8) + Math.min(0, card.top - box.top - 8);
+  }, [activeId, at]);
   const [removed, setRemoved] = useState<{ question: Question; at: number } | null>(null);
   const remove = () => {
     setRemoved({ question: active!, at });
@@ -137,6 +159,14 @@ function Editor({ initial }: { initial: Quiz }) {
     setQuestions(rest);
     setActiveId(rest[Math.min(at, rest.length - 1)]?.id ?? null);
   };
+
+  /** Two versions are better than a lost one. */
+  const keepMine = () => run(async () => {
+    const copy = duplicateQuiz(latest.current, `${latest.current.title} ${t("(copy)")}`);
+    await saveQuiz(copy);
+    dirty.current = false;
+    router.push(`/edit/${copy.id}`);
+  });
 
   const undo = () => {
     insert(removed!.question, Math.min(removed!.at, quiz.questions.length));
@@ -154,7 +184,12 @@ function Editor({ initial }: { initial: Quiz }) {
           onClick={() => run(async () => { await picture.current; await flush(); router.push(`/host/${await createGame(quiz.id)}`); })}
         >{t("Host this quiz")}</button>
       </header>
-      <ErrorText>{error}</ErrorText>
+      {error && (
+        <div className="sticky top-2 z-20 mt-3 flex flex-wrap items-center gap-3 rounded-xl border-2 border-no bg-pine px-4 py-3">
+          <div className="min-w-0 flex-1 basis-60"><ErrorText>{error}</ErrorText></div>
+          {error === CHANGED_ELSEWHERE && <button className="btn btn-main" disabled={busy} onClick={keepMine}>{t("Keep mine as a copy")}</button>}
+        </div>
+      )}
       <RunningGame />
 
       <section className="mt-6 grid gap-3 sm:grid-cols-[5rem_1fr_1fr]" aria-label={t("Quiz details")}>
@@ -165,7 +200,7 @@ function Editor({ initial }: { initial: Quiz }) {
 
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[17rem_1fr]">
         <nav aria-label={t("Questions")} className="min-w-0">
-          <ol className="flex gap-2 overflow-x-auto p-1 lg:max-h-[65vh] lg:flex-col">
+          <ol ref={strip} className="flex gap-2 overflow-x-auto p-1 lg:max-h-[65vh] lg:flex-col">
             {quiz.questions.map((q, i) => (
               // Firefox cannot drag a button, so the row itself is dragged. Keyboard and touch have the arrow buttons.
               // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
@@ -195,7 +230,7 @@ function Editor({ initial }: { initial: Quiz }) {
           <BorrowQuestions quizId={quiz.id} room={MAX_QUESTIONS - written.length} onAdd={paste} />
         </nav>
 
-        <main className="min-w-0">
+        <main ref={editor} className="min-w-0 scroll-mt-4">
           {removed && (
             <div role="status" className="mb-4 flex items-center gap-3 rounded-xl bg-moss px-4 py-2">
               <span className="min-w-0 flex-1 truncate">{t("Deleted: {question}", { question: removed.question.prompt || t("Empty question") })}</span>
@@ -241,7 +276,7 @@ function Editor({ initial }: { initial: Quiz }) {
                 {problems.map((p, i) => (
                   <li key={i}>
                     {p.questionId
-                      ? <button className="py-0.5 text-left underline underline-offset-4" onClick={() => setActiveId(p.questionId)}>{message(p.message)}</button>
+                      ? <button className="py-0.5 text-left underline underline-offset-4" onClick={() => { setActiveId(p.questionId); editor.current!.scrollIntoView(); }}>{message(p.message)}</button>
                       : message(p.message)}
                   </li>
                 ))}

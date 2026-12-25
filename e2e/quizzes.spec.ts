@@ -344,3 +344,35 @@ test("dragging a question to another place, and playing only some of them", asyn
   await start(h);
   await expect(h.getByText("Question 1 of 5")).toBeVisible();
 });
+
+test("nothing typed gets lost: a quick reload, and two tabs with the same quiz", async ({ room, browserName }) => {
+  const h = await room.open({ width: 390, height: 700 });
+  await write(h, "Mine", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no");
+  if (browserName === "chromium") {
+    // Asked before it goes: by then it is stored.
+    h.once("dialog", (d) => void d.accept());
+    await h.getByLabel("Short description").or(h.getByLabel("Description")).fill("Typed just before");
+    await h.reload();
+    await expect(h.getByLabel("Description")).toHaveValue("Typed just before");
+  }
+  const other = await room.open();
+  await other.goto(h.url());
+  // Both type at the same moment; only one can be first.
+  const typed = (page: typeof h, text: string) => page.evaluate((to) => {
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Quiz title"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, to);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }, text);
+  await expect(other.getByLabel("Quiz title")).toHaveValue("Mine");
+  await Promise.all([typed(h, "From the phone"), typed(other, "From the laptop")]);
+  const refused = (page: typeof h) => page.getByRole("button", { name: "Keep mine as a copy" });
+  await expect.poll(async () => (await refused(h).count()) + (await refused(other).count())).toBe(1);
+  const loser = (await refused(h).count()) ? h : other;
+  await loser.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect(refused(loser)).toBeInViewport({ ratio: 1 });
+  await accessible(loser, "a save that was refused");
+  await refused(loser).click();
+  await expect(loser.getByLabel("Quiz title")).toHaveValue(/^From the (phone|laptop) \(copy\)$/);
+  await loser.goto("/library");
+  await expect(loser.getByRole("heading", { name: "From the" })).toHaveCount(2);
+});

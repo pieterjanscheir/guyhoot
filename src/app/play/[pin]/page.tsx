@@ -125,7 +125,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
         )}
         {phase === "ready" && question && (
           <Centre key={question.id}>
-            <p className="text-mist">{t("Question {n} of {total}", { n: view.index + 1, total: view.total })}</p>
+            {view.number && <p className="text-mist">{t("Question {n} of {total}", view.number)}</p>}
             <h1 className="mt-3 text-3xl font-bold break-words">{question.prompt}</h1>
             {question.double && <p className="mt-4 text-xl font-bold text-gold">{t("Double shells")}</p>}
             <p className="mt-6 text-mist">{t("Options coming up…")}</p>

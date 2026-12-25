@@ -5,6 +5,9 @@ import type { ParsedText } from "./quiz-text";
 /** Rows copied from a spreadsheet have a tab between the cells. */
 export const isSheet = (source: string) => source.split("\n").some((line) => line.split("\t").length >= 4);
 
+/** And no header: that may have numbers among its words, as in "Seconds (5, 10 or 20)". */
+const isQuestion = (seconds = "", right = "") => /\d/.test(right) || /^\d+$/.test(seconds);
+
 /**
  * One question per row, in the layout many quiz tools use for spreadsheets:
  * question, answers, seconds, and the numbers of the right answers ("1,3").
@@ -14,8 +17,8 @@ export function parseSheet(source: string): ParsedText {
   const out: ParsedText = { questions: [], problems: [], notes: [] };
   const trimmed = (row: string[]) => row.slice(0, row.findLastIndex(Boolean) + 1);
   const rows = cells(source).map(trimmed);
-  // The header ends in words, and so does any title above it. A question ends in the number of its answer.
-  const body = rows.slice(Math.max(0, rows.findIndex((row) => /\d/.test(row.at(-1) ?? ""))));
+  // The header ends in words, and so does any title above it. A question ends in its seconds and the number of its answer.
+  const body = rows.slice(Math.max(0, rows.findIndex((row) => isQuestion(row.at(-2), row.at(-1)))));
   const numbered = body.every((row) => /^(\d{1,3}\.?)?$/.test(row[0] ?? ""));
   rows.forEach((all, i) => {
     const row = numbered ? trimmed(all.slice(1)) : all;
@@ -24,7 +27,7 @@ export function parseSheet(source: string): ParsedText {
     const right = rest.pop() ?? "";
     const seconds = rest.pop() ?? "";
     // The header, and any title above it.
-    if (out.questions.length + out.problems.length === 0 && !/\d/.test(right)) return;
+    if (out.questions.length + out.problems.length === 0 && !isQuestion(seconds, right)) return;
     const problem = (text: string) => void out.problems.push(`Row ${i + 1} (${prompt.slice(0, 40)}): ${text}`);
 
     const options = rest.map((text) => ({ id: newId(), text }));

@@ -5,7 +5,7 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
 it("tries again for trouble that passes, and not for a refusal", async () => {
-  const run = vi.fn().mockRejectedValueOnce("busy").mockRejectedValueOnce("busy").mockResolvedValue("in");
+  const run = vi.fn<() => Promise<string>>().mockRejectedValueOnce("busy").mockRejectedValueOnce("busy").mockResolvedValue("in");
   const result = patiently(run, (e) => e === "busy");
   await vi.runAllTimersAsync();
   expect(await result).toBe("in");
@@ -14,7 +14,7 @@ it("tries again for trouble that passes, and not for a refusal", async () => {
 });
 
 it("gives up in the end", async () => {
-  const run = vi.fn().mockRejectedValue(new Error("busy"));
+  const run = vi.fn<() => Promise<string>>().mockRejectedValue(new Error("busy"));
   const result = expect(patiently(run, () => true, 3)).rejects.toThrow("busy");
   await vi.runAllTimersAsync();
   await result;
