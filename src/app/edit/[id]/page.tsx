@@ -117,11 +117,18 @@ function Editor({ initial }: { initial: Quiz }) {
     setQuestions([...written, ...added]);
     setActiveId(added[0]!.id);
   };
-  const move = (by: number) => {
+  const move = (from: number, to: number) => {
     const list = [...quiz.questions];
-    const [q] = list.splice(at, 1);
-    list.splice(at + by, 0, q!);
+    const [q] = list.splice(from, 1);
+    list.splice(to, 0, q!);
     setQuestions(list);
+  };
+  /** The question being dragged. With a finger or the keyboard there are the buttons. */
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const drop = (to: number) => {
+    const from = quiz.questions.findIndex((q) => q.id === dragged);
+    if (from >= 0 && from !== to) move(from, to);
   };
   const [removed, setRemoved] = useState<{ question: Question; at: number } | null>(null);
   const remove = () => {
@@ -160,7 +167,16 @@ function Editor({ initial }: { initial: Quiz }) {
         <nav aria-label={t("Questions")} className="min-w-0">
           <ol className="flex gap-2 overflow-x-auto p-1 lg:max-h-[65vh] lg:flex-col">
             {quiz.questions.map((q, i) => (
-              <li key={q.id} className="w-44 shrink-0 lg:w-auto">
+              // Firefox cannot drag a button, so the row itself is dragged. Keyboard and touch have the arrow buttons.
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+              <li
+                key={q.id} className={`w-44 shrink-0 rounded-xl lg:w-auto ${over === q.id && dragged !== q.id ? "outline-3 outline-gold" : ""} ${dragged === q.id ? "opacity-50" : ""}`}
+                draggable
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", q.prompt); setDragged(q.id); }}
+                onDragOver={(e) => { if (dragged) { e.preventDefault(); setOver(q.id); } }}
+                onDrop={(e) => { e.preventDefault(); drop(i); }}
+                onDragEnd={() => { setDragged(null); setOver(null); }}
+              >
                 <button
                   onClick={() => setActiveId(q.id)} aria-current={q.id === activeId}
                   className={`w-full rounded-xl p-3 text-left ${q.id === activeId ? "bg-amber text-bark" : "bg-pine hover:bg-moss"}`}
@@ -208,8 +224,8 @@ function Editor({ initial }: { initial: Quiz }) {
               }}
               toolbar={
                 <div className="flex flex-wrap gap-2">
-                  <button className="btn btn-quiet" disabled={at === 0} onClick={() => move(-1)}>{t("Move up")}</button>
-                  <button className="btn btn-quiet" disabled={at === quiz.questions.length - 1} onClick={() => move(1)}>{t("Move down")}</button>
+                  <button className="btn btn-quiet" disabled={at === 0} onClick={() => move(at, at - 1)}>{t("Move up")}</button>
+                  <button className="btn btn-quiet" disabled={at === quiz.questions.length - 1} onClick={() => move(at, at + 1)}>{t("Move down")}</button>
                   <button className="btn btn-quiet" disabled={full} onClick={() => insert(duplicateQuestion(active), at + 1)}>{t("Copy")}</button>
                   <button className="btn btn-quiet" onClick={remove}>{t("Delete")}</button>
                 </div>

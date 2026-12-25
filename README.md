@@ -16,6 +16,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Points:** 100 shells for a right answer, up to 50 more for speed and up to 50 for a streak. In an estimate the closest third scores, and the very closest gets 150.
 - **Big Splash:** once per game, before answering. Right doubles the shells, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
+- **Only a part:** of a long quiz, choose in the lobby how many questions to play. Each round picks others, in the order they had.
 - **A wrong question:** press "Does not count" at the answer. Shells, streaks and a used Big Splash go back to what they were; one more press undoes it.
 - **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
 - **Speed:** the lobby can switch the speed bonus off, so a right answer always earns the same.

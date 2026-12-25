@@ -316,3 +316,19 @@ test("a backup of all quizzes brings back only what is gone", async ({ room }) =
   await expect(h.getByRole("status")).toHaveText(/^Added: 0\./);
   await accessible(h, "library after a backup");
 });
+
+test("dragging a question to another place, and playing only some of them", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Seven", ["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map((q) => `${q}?\n* yes\n- no`).join("\n\n"));
+  const list = h.getByRole("navigation", { name: "Questions" }).getByRole("listitem");
+  await list.filter({ hasText: "Five?" }).dragTo(list.filter({ hasText: "Two?" }));
+  await expect(list).toHaveText([/One/, /Five/, /Two/, /Three/, /Four/, /Six/, /Seven/]);
+  await list.filter({ hasText: "One?" }).dragTo(list.filter({ hasText: "Three?" }));
+  await expect(list).toHaveText([/Five/, /Two/, /Three/, /One/, /Four/, /Six/, /Seven/]);
+  await expect(h.getByText("Saved", { exact: true })).toBeVisible();
+  const pin = await room.host(h, "Seven");
+  await room.join(pin, "Ann");
+  await h.getByLabel("How many questions").selectOption("5 of the 7 questions");
+  await start(h);
+  await expect(h.getByText("Question 1 of 5")).toBeVisible();
+});

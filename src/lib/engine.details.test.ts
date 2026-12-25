@@ -498,3 +498,36 @@ describe("what a phone shows after a question", () => {
     expect(e.playerView(on, "Eve")!.late).toBeUndefined();
   });
 });
+
+describe("only some questions of a long quiz", () => {
+  const slide = (id: string) => ask(id, { type: "slide", options: [], correct: [] });
+  const many = (from: number, n: number) => Array.from({ length: n }, (_, i) => ask(String(from + i)));
+  const quiz = quizOf(slide("s1"), ...many(1, 8), slide("s2"), ...many(9, 8), slide("s3"));
+  const ids = (g: Game) => g.quiz.questions.map((q) => q.id);
+  const begin = (length: number, pin = "123456") => e.advance(e.setLength({ ...seat(quiz, "Ann"), pin }, length), 0);
+  it("keeps their order and gives other ones another time", () => {
+    const five = ids(begin(5));
+    expect(five.filter((id) => !id.startsWith("s"))).toHaveLength(5);
+    expect(five).toEqual(ids(seat(quiz, "Ann")).filter((id) => five.includes(id)));
+    expect(ids(begin(5))).toEqual(five);
+    expect(new Set(["111111", "222222", "333333", "444444"].map((pin) => ids(begin(5, pin)).join())).size).toBe(4);
+    // Every question gets its turn.
+    const seen = new Set(Array.from({ length: 60 }, (_, i) => ids(begin(5, String(100_000 + i)))).flat());
+    expect(seen.size).toBe(19);
+  });
+  it("drops a slide that would introduce nothing", () => {
+    const parts = quizOf(slide("s1"), ask("1"), slide("s2"), ...many(2, 5), slide("s3"));
+    for (let i = 0; i < 40; i++) {
+      const now = ids(e.advance(e.setLength({ ...seat(parts, "Ann"), pin: String(200_000 + i) }, 5), 0));
+      expect(now.includes("s1")).toBe(now.includes("1"));
+      expect([now.includes("s2"), now.at(-1)]).toEqual([true, "s3"]);
+    }
+  });
+  it("leaves a quiz that is short enough, and takes only lengths there are", () => {
+    expect(ids(begin(20))).toEqual(ids(seat(quiz, "Ann")));
+    expect(ids(begin(0))).toEqual(ids(seat(quiz, "Ann")));
+    expect(e.setLength(e.setLength(seat(quiz, "Ann"), 5), 0).length).toBeUndefined();
+    expect(() => e.setLength(seat(quiz, "Ann"), 7)).toThrow("Pick one of the lengths.");
+    expect(() => e.setLength(begin(5), 10)).toThrow("The rules are fixed");
+  });
+});

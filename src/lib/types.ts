@@ -101,6 +101,8 @@ export type Game = {
   auto?: boolean;
   /** Someone practising alone: no clock, and an estimate is judged by itself. Never stored. */
   solo?: boolean;
+  /** Play only this many questions, picked when the game starts. */
+  length?: number;
   /** Questions and options were put in a random order. */
   shuffled?: boolean;
   /** Secret of the host's phone that may move the game on. */

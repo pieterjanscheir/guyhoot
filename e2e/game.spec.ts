@@ -144,7 +144,7 @@ test("teams and shuffle", async ({ room }) => {
   const h = await room.open();
   const pin = await room.host(h, BELGIUM);
   const ann = await room.join(pin, "Ann");
-  await h.getByRole("combobox").selectOption("3");
+  await h.getByLabel("Play in teams").selectOption("3");
   await ann.getByRole("button", { name: /Starfish/ }).click();
   await expect(ann.locator("[aria-pressed=true]", { hasText: "Starfish" })).toBeVisible();
   await h.getByRole("button", { name: "Shuffle" }).click();
@@ -157,7 +157,7 @@ test("teams and shuffle", async ({ room }) => {
   await h.getByRole("button", { name: "Play again" }).click();
   await h.waitForURL((url) => !url.pathname.endsWith(pin));
   await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
-  await expect(h.getByRole("combobox")).toHaveValue("3");
+  await expect(h.getByLabel("Play in teams")).toHaveValue("3");
 });
 
 test("a question that turns out to be wrong", async ({ room }) => {
@@ -192,7 +192,7 @@ test("everyone together against the quiz", async ({ room }) => {
   const pin = await room.host(h, "Us");
   const ann = await room.join(pin, "Ann");
   const bo = await room.join(pin, "Bo");
-  await h.getByRole("combobox").selectOption("All together");
+  await h.getByLabel("Play in teams").selectOption("All together");
   await start(h);
   await ann.getByRole("button", { name: "yes" }).click();
   await bo.getByRole("button", { name: "no" }).click();
@@ -213,7 +213,7 @@ test("everyone together against the quiz", async ({ room }) => {
   await accessible(ann, "the end on a phone, together");
   await h.getByRole("button", { name: "Play again" }).click();
   await h.waitForURL((url) => !url.pathname.endsWith(pin));
-  await expect(h.getByRole("combobox")).toHaveValue("1");
+  await expect(h.getByLabel("Play in teams")).toHaveValue("1");
 });
 
 test("joining from the front page, and a PIN that does not exist", async ({ room }) => {

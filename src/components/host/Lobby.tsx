@@ -4,9 +4,9 @@ import { Otter } from "@/components/Otter";
 import { RunningGame } from "@/components/RecentGames";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { libraryLink, removePlayer, setApart, setCalm, setLocked, setTeams, shuffleGame } from "@/lib/backend";
+import { libraryLink, removePlayer, setApart, setCalm, setLength, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
-import { TEAM_CHOICES, TOGETHER } from "@/lib/engine";
+import { LENGTHS, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
 import { JoinCode } from "./Room";
 import type { Game, Player } from "@/lib/types";
 
@@ -14,6 +14,8 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
   const t = useT();
   const players = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
   const { run, busy: adding, error } = useAction();
+  const asked = game.quiz.questions.filter((q) => q.type !== "slide").length;
+  const lengths = LENGTHS.filter((n) => n < asked);
   const remove = (id: string) => void run(() => removePlayer(game.pin, id));
   return (
     <main className="flex flex-1 flex-col gap-8 py-6">
@@ -36,6 +38,15 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
         <button className="btn" title={t("When it does not, a right answer earns the same however long it took")} onClick={() => run(() => setCalm(game.pin, !game.calm))}>{game.calm ? t("Speed does not count") : t("Speed counts")}</button>
         {game.quiz.questions.some((q) => (q.image && q.type !== "pin") || q.clip) && (
           <button className="btn" title={t("For people who do not see the big screen")} onClick={() => run(() => setApart(game.pin, !game.apart))}>{game.apart ? t("Pictures and sound on phones too") : t("Pictures and sound only here")}</button>
+        )}
+        {lengths.length > 0 && (
+          <label>
+            <span className="sr-only">{t("How many questions")}</span>
+            <select className="btn" value={game.length ?? 0} onChange={(e) => { const length = Number(e.target.value); e.target.blur(); run(() => setLength(game.pin, length)); }}>
+              <option value={0}>{t("All {n} questions", { n: asked })}</option>
+              {lengths.map((n) => <option key={n} value={n}>{t("{n} of the {total} questions", { n, total: asked })}</option>)}
+            </select>
+          </label>
         )}
         <label className="flex items-center gap-2">
           <span className="sr-only">{t("Play in teams")}</span>

@@ -42,6 +42,7 @@ describe("a stranger", () => {
       extend: () => t.mutation(api.games.extend, { ...as, index: -1 }),
       accept: () => t.mutation(api.games.accept, { ...as, questionId: "x", text: "x" }),
       setCounts: () => t.mutation(api.games.setCounts, { ...as, questionId: "x", counts: false }),
+      setLength: () => t.mutation(api.games.setLength, { ...as, length: 5 }),
       setCalm: () => t.mutation(api.games.setCalm, { ...as, calm: true }),
       inviteRemote: () => t.mutation(api.games.inviteRemote, { ...as, code: "a".repeat(24) }),
       withdrawRemote: () => t.mutation(api.games.withdrawRemote, as),

@@ -238,6 +238,36 @@ export function shuffle(game: Game, random: () => number): Game {
   };
 }
 
+/** How many questions a host can choose to play. */
+export const LENGTHS = [5, 10, 15, 20, 30, 50];
+
+/** Of a long quiz only some questions. 0 is all of them. */
+export function setLength(game: Game, length: number): Game {
+  if (game.phase !== "lobby") throw new GameError("The rules are fixed once the game has started.");
+  if (length !== 0 && !LENGTHS.includes(length)) throw new GameError("Pick one of the lengths.");
+  return { ...game, length: length || undefined };
+}
+
+/**
+ * Leaves the number of questions the host asked for, in the order they had. The
+ * PIN decides which, so another round has others. A slide stays when something
+ * of what it introduces does, and so does one that ends the quiz.
+ */
+function shorten(game: Game): Game {
+  const { questions } = game.quiz;
+  const asked = questions.filter((q) => q.type !== "slide");
+  if (!game.length || asked.length <= game.length) return game;
+  const chance = (q: Question) => hash(`${game.pin}:${q.id}`);
+  const picked = new Set(asked.toSorted((a, b) => chance(a) - chance(b)).slice(0, game.length));
+  const stays = (q: Question, i: number) => {
+    if (q.type !== "slide") return picked.has(q);
+    const next = questions.slice(i + 1).findIndex((other) => other.type === "slide");
+    const part = questions.slice(i + 1, next < 0 ? undefined : i + 1 + next);
+    return i === questions.length - 1 || part.some((other) => picked.has(other));
+  };
+  return { ...game, quiz: { ...game.quiz, questions: questions.filter(stays) } };
+}
+
 /* ---------- teams ---------- */
 
 function smallestTeam(teams: number, players: Player[]): number {
@@ -365,7 +395,7 @@ export function advance(game: Game, now: number): Game {
       if (Object.keys(game.players).length === 0)
         throw new GameError("Wait for at least one player.");
       // Started after all, so the players stay here.
-      return show({ ...game, nextPin: undefined }, 0, now);
+      return show({ ...shorten(game), nextPin: undefined }, 0, now);
     case "ready":
       return openQuestion(game, now);
     case "question":

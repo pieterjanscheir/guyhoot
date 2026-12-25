@@ -78,6 +78,7 @@ export default defineSchema({
     teams: v.optional(v.number()),
     together: v.optional(v.boolean()),
     auto: v.optional(v.boolean()),
+    length: v.optional(v.number()),
     shuffled: v.optional(v.boolean()),
     calm: v.optional(v.boolean()),
     apart: v.optional(v.boolean()),
