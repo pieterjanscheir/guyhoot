@@ -114,7 +114,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
         {phase === "lobby" && (
           <Centre>
             <Otter look={me.look} className="mx-auto size-44 animate-bob" />
-            <h1 className="mt-5 text-3xl font-bold">{t("You’re in, {name}", { name: me.name })}</h1>
+            <h1 className="mt-5 text-3xl font-bold break-words">{t("You’re in, {name}", { name: me.name })}</h1>
             <p className="mt-2 text-lg text-mist">{t("Look for your otter on the big screen. {title} starts soon.", { title: view.title })}</p>
             {view.teamCount > 0 && <TeamPicker view={view} playerId={playerId} />}
             {view.nextPin && <><p className="mt-8 text-lg">{t("The host has opened another game.")}</p><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></>}

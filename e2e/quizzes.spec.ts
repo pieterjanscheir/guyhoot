@@ -267,3 +267,30 @@ test("a quiz on paper keeps the answers on another page", async ({ room, browser
   const pdf = (await h.pdf({ format: "A4" })).toString("latin1");
   expect(pdf.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(2);
 });
+
+test("the longest words fit on the smallest phone", async ({ room }) => {
+  const small = { width: 320, height: 568 };
+  const word = "Arbeidsongeschiktheidsverzekeringsmaatschappij";
+  const h = await room.open();
+  await write(h, word, `Wat is een ${word}?\n* ${word} één\n- ${word} twee`);
+  const pin = await room.host(h, word);
+  const p = await room.open(small);
+  const fits = (what: string) => expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - innerWidth), what).toBe(0);
+  await p.goto(`/play/${pin}`);
+  await p.getByLabel("Your name").fill("WWWWWWWWWWWWWWWW");
+  await p.getByRole("button", { name: "Take a seat" }).click();
+  await expect(p.getByText("You’re in")).toBeVisible();
+  await fits("lobby");
+  await start(h);
+  await fits("get ready");
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  const timer = p.getByRole("timer");
+  await expect(timer).toBeInViewport({ ratio: 1 });
+  await fits("question");
+  await p.locator("form button").first().click();
+  await expect(p.getByText("Spot on")).toBeVisible();
+  await fits("result");
+  await p.goto("/library");
+  await expect(p.getByRole("heading", { name: word })).toBeVisible();
+  await fits("library");
+});

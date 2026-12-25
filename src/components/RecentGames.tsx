@@ -16,7 +16,7 @@ export function RunningGame() {
   if (!game) return null;
   return (
     <section className="card mt-8 flex flex-wrap items-center gap-4 border-2 border-gold" aria-label={t("Running game")}>
-      <p className="mr-auto text-lg">
+      <p className="mr-auto text-lg break-words">
         <T text="{title} is still going, with {otters}." title={<strong>{game.title}</strong>} otters={otters(game, t)} />
       </p>
       <Link className="btn btn-main" href={`/host/${game.pin}`}>{t("Back to the game")}</Link>
@@ -38,7 +38,7 @@ export function RecentGames() {
           <li key={game.pin}>
             <Link href={`/host/${game.pin}`} className="flex flex-wrap items-baseline gap-x-4 rounded-xl bg-pine px-4 py-3 hover:bg-moss">
               <span className="font-bold break-words">{game.emoji} {game.title}</span>
-              <span className="text-mist">{t("{otters}, won by {winners}", { otters: otters(game, t), winners: winners(game, t) })}</span>
+              <span className="text-mist break-words">{t("{otters}, won by {winners}", { otters: otters(game, t), winners: winners(game, t) })}</span>
               <time className="text-mist sm:ml-auto" dateTime={new Date(game.createdAt).toISOString()}>
                 {new Date(game.createdAt).toLocaleString(language === "nl" ? "nl-BE" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
               </time>
