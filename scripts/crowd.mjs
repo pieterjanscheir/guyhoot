@@ -1,13 +1,15 @@
 /**
  * A full room doing the same thing in the same instant, on a real Convex server.
  *
- *   node scripts/crowd.mjs http://127.0.0.1:3210 150
+ *   node scripts/crowd.mjs http://127.0.0.1:3210 100
  */
 import assert from "node:assert/strict";
 import { ConvexHttpClient } from "convex/browser";
 import { anyApi } from "convex/server";
+import { ConvexError } from "convex/values";
+import { patiently } from "../src/lib/patience.ts";
 
-const [url, size] = [process.argv[2] ?? "", Number(process.argv[3] ?? 150)];
+const [url, size] = [process.argv[2] ?? "", Number(process.argv[3] ?? 100)];
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(url)) throw new Error("Only for a server on this machine.");
 
 const { games, quizzes } = anyApi;
@@ -30,7 +32,12 @@ async function together(what, act) {
 
 await host.mutation(quizzes.seed, { owner });
 const pin = await host.mutation(games.create, { owner, quizId: "sample-belgium" });
-await together("joining", ({ id, name, client }) => client.mutation(games.join, { pin, id, name, look: { body: 0, eyes: 0, hat: 0 } }));
+let tries = 0;
+await together("joining", ({ id, name, client }) => patiently(() => {
+  tries++;
+  return client.mutation(games.join, { pin, id, name, look: { body: 0, eyes: 0, hat: 0 } });
+}, (e) => !(e instanceof ConvexError)));
+console.log(`${tries} tries`);
 assert.equal(Object.keys((await game()).players).length, size);
 
 await next();

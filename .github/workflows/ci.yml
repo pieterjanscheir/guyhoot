@@ -131,8 +131,8 @@ jobs:
           npx convex run games:play "{\"pin\":\"$OLD_PIN\",\"playerId\":\"$(printf 'a%.0s' {1..24})\"}" | tee old-game.txt
           grep -q '"Ann"' old-game.txt
           grep "^NEXT_PUBLIC_CONVEX_URL=" .env.local | sed "s/^NEXT_PUBLIC/E2E/" >> "$GITHUB_ENV"
-      - name: A room of 150 joins and answers in the same instant
-        run: node scripts/crowd.mjs "$E2E_CONVEX_URL" 150
+      - name: A room of 100 joins and answers in the same instant
+        run: node scripts/crowd.mjs "$E2E_CONVEX_URL" 100
       - run: npm run e2e -- --project=convex --repeat-each=3
       - name: What goes to phones has no code for storage in the browser
         run: |

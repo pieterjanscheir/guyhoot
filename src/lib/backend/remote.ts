@@ -1,6 +1,7 @@
 "use client";
 /** Backend on Convex. Same exports as ./local. */
 import { useQuery } from "convex/react";
+import { patiently } from "@/lib/patience";
 import type { Cheer } from "../cheers";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -328,17 +329,9 @@ export async function joinGame(
   input: { name: string; look: Look; bot?: boolean },
 ): Promise<string> {
   const id = newId();
-  // A roomful joining in the same second can collide, above all when the next game
-  // appears on every phone at once. The id makes a retry safe.
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await mutate(api.games.join, { pin, id, ...input });
-      return id;
-    } catch (e) {
-      if (!(e instanceof ServerTrouble) || attempt === 8) throw e;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(attempt, 4) * 600 * Math.random()));
-    }
-  }
+  // Above all when the next game appears on every phone at once. The id makes a retry safe.
+  await patiently(() => mutate(api.games.join, { pin, id, ...input }), (e) => e instanceof ServerTrouble);
+  return id;
 }
 
 export async function answerQuestion(
