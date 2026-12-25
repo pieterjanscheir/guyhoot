@@ -320,3 +320,32 @@ test("someone at home sees the picture and hears the sound on the phone", async 
   await h.getByRole("button", { name: "Next question" }).click();
   await expect(ann.getByText("Bye")).toBeVisible();
 });
+
+test("a score from 1 to 5, with one time for every question", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Scores", "First?\n* yes\n- no\n! 60\n\nSecond?\n* yes\n- no\n! 10");
+  await h.getByRole("button", { name: /Second/ }).click();
+  await h.getByRole("button", { name: "Same time for every question" }).click();
+  await h.getByRole("button", { name: "Change all of them?" }).click();
+  await expect(h.getByRole("button", { name: "Same time for every question" })).toHaveCount(0);
+  await h.getByRole("button", { name: /First/ }).click();
+  await expect(h.getByRole("combobox", { name: "Time" })).toHaveValue("10");
+  await h.getByRole("button", { name: "Add question" }).click();
+  await h.getByRole("button", { name: "Poll", exact: true }).click();
+  await h.getByLabel("Question", { exact: true }).fill("How was tonight?");
+  await h.getByRole("button", { name: "A score from 1 to 5" }).click();
+  await expect(h.getByRole("textbox", { name: "Option 5" })).toHaveValue("5");
+  await h.getByRole("button", { name: /Second/ }).click();
+  await h.getByRole("button", { name: "Delete", exact: true }).click();
+  await h.getByRole("button", { name: /First/ }).click();
+  await h.getByRole("button", { name: "Delete", exact: true }).click();
+  await h.getByRole("button", { name: "Host this quiz" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  const pin = h.url().split("/").pop()!;
+  const phones = [await room.join(pin, "Ann"), await room.join(pin, "Bo")];
+  await start(h);
+  await phones[0]!.getByRole("button", { name: "5" }).click();
+  await phones[1]!.getByRole("button", { name: "4" }).click();
+  await expect(h.getByText("Average: 4.5")).toBeVisible();
+  await accessible(h, "a score with its average");
+});

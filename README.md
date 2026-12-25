@@ -27,7 +27,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Autopilot:** the game moves on by itself, so the host can play along on their own phone.
 - **Who said what:** the final screen shows per question who gave which answer.
 - **What you missed:** at the end every phone lists its own mistakes with the right answers.
-- **Right after all:** the ✓ next to a typed answer on the big screen counts it as right, for everyone who gave it, streaks included. The remote control can do it too. The final screen can add it to the quiz for next time.
+- **Right after all:** the ✓ next to a typed answer on the big screen counts it as right, for everyone who gave it, streaks included. The remote control can do it too, and ↶ takes it back. The final screen can add it to the quiz for next time.
 - **Rude words:** click a word in a cloud, or a typed answer, and it leaves the big screen.
 - **Reactions:** between questions phones can send 👏 😂 😮 🔥 ❤️, which float over the big screen.
 - **Music:** quiet and made up on the spot, off until the host turns it on.
@@ -38,6 +38,8 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Dutch or English:** follows the browser; the front page has a switch. Every text lives in `src/lib/dutch.ts`, and the type checker refuses one without a translation. Quizzes stay as they were written.
 - **Light or dark:** follows the device, or pick one on the front page or in the lobby, for example light colours for a pale projector.
 - **Read aloud:** 🗣️ on the host screen reads each question, its options and the answer, in the language of the quiz, with the voices of the device. After a refresh the browser wants one tap first.
+- **Scores:** a poll with only numbers as options, such as 1 to 5, also shows the average.
+- **Backup:** *Download all quizzes* in the library makes one file. Importing it brings back what is gone.
 - **On paper:** *Print*, under *More* in the library, makes a sheet to fill in, with the answers on a page of their own.
 - **Question bank:** *From another quiz* in the editor copies questions out of your other quizzes.
 - **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link, if you want until a day you choose.

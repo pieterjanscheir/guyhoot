@@ -102,6 +102,17 @@ export function currentQuestion(game: Game): Question | null {
 }
 
 /** Polls and word clouds have no right answer. */
+/** A poll with only numbers to choose from, such as 1 to 5. */
+const isScale = (q: Pick<Question, "type" | "options">): boolean =>
+  q.type === "poll" && q.options.length > 0 && q.options.every((o) => !o.image && /^-?\d+([.,]\d+)?$/.test(o.text.trim()));
+
+/** What people chose on a scale. Null when nobody did, or when it is no scale. */
+export function average(q: Question, answers: Pick<Answer, "choices">[]): number | null {
+  if (!isScale(q)) return null;
+  const chosen = answers.flatMap((a) => q.options.filter((o) => a.choices.includes(o.id)).map((o) => Number(o.text.trim().replace(",", "."))));
+  return chosen.length ? chosen.reduce((sum, n) => sum + n, 0) / chosen.length : null;
+}
+
 export const isScored = (q: Pick<Question, "type">): boolean => q.type !== "poll" && q.type !== "cloud" && q.type !== "slide";
 
 /** Answers that are typed instead of tapped. */
@@ -210,7 +221,7 @@ export function shuffle(game: Game, random: () => number): Game {
     quiz: {
       ...game.quiz,
       questions: [...questions.slice(0, opening), ...questions.slice(opening).map((q) => (q.type === "slide" ? q : rest.pop()!))].map((q) =>
-        q.type === "boolean" || q.type === "order" ? q : { ...q, options: mixed(q.options, random) },
+        q.type === "boolean" || q.type === "order" || isScale(q) ? q : { ...q, options: mixed(q.options, random) },
       ),
     },
   };

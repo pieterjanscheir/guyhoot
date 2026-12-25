@@ -9,7 +9,7 @@ import type { Question, QuestionType } from "@/lib/types";
 import { ClipInput } from "./ClipInput";
 import { PictureBoard } from "./PictureBoard";
 import { Token } from "./Token";
-import { ErrorText, useAction } from "./ui";
+import { ConfirmButton, ErrorText, useAction } from "./ui";
 
 const TYPES: { value: QuestionType; label: Text; hint: Text }[] = [
   { value: "choice", label: "Choice", hint: "Mark one or more right answers." },
@@ -23,11 +23,13 @@ const TYPES: { value: QuestionType; label: Text; hint: Text }[] = [
   { value: "slide", label: "Slide", hint: "Asks nothing. For a new round, some explanation or just a picture." },
 ];
 
-export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
+export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, toolbar }: {
   question: Question;
   onChange: (edit: (q: Question) => Question) => void;
   /** Told about every picture being shrunk, so hosting can wait for it. Rejects when that fails. */
   onPicture: (done: Promise<void>) => void;
+  /** Gives every question the time of this one. Absent when they already have it. */
+  onSameTime?: () => void;
   toolbar: React.ReactNode;
 }) {
   const t = useT();
@@ -159,6 +161,9 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
         {(q.type === "choice" || q.type === "poll" || q.type === "order") && q.options.length < MAX_OPTIONS && (
           <button className="btn mt-3" onClick={() => set({ options: [...q.options, { id: newId(), text: "" }] })}>{t("Add option")}</button>
         )}
+        {q.type === "poll" && q.options.every((o) => !o.text.trim() && !o.image) && (
+          <button className="btn btn-quiet mt-3" onClick={() => set({ options: [1, 2, 3, 4, 5].map((n) => ({ id: newId(), text: String(n) })) })}>{t("A score from 1 to 5")}</button>
+        )}
       </fieldset>}
 
       {!slide && <div className="flex flex-wrap items-end gap-5">
@@ -168,6 +173,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
             {TIME_CHOICES.map((s) => <option key={s} value={s}>{t("{n} seconds", { n: s })}</option>)}
           </select>
         </label>
+        {onSameTime && <ConfirmButton className="btn-quiet" confirm={t("Change all of them?")} onConfirm={onSameTime}>{t("Same time for every question")}</ConfirmButton>}
         {isScored(q) && (
           <label className="flex min-h-11 items-center gap-2 font-semibold">
             <input type="checkbox" className="size-5 accent-amber" checked={q.double} onChange={(e) => set({ double: e.target.checked })} />

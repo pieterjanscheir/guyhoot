@@ -1,5 +1,5 @@
 "use client";
-import { useMessage, useT, type Text } from "@/lib/i18n";
+import { useLanguage, useMessage, useT, type Text } from "@/lib/i18n";
 import { Accepted } from "@/components/Accepted";
 import { BubbleTimer } from "@/components/BubbleTimer";
 import { ClipPlayer } from "@/components/ClipPlayer";
@@ -10,7 +10,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer } from "@/lib/backend";
-import { amount, currentQuestion, grouped, isMultiple, shownOptions, stragglers } from "@/lib/engine";
+import { amount, average, currentQuestion, grouped, isMultiple, shownOptions, stragglers } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
@@ -98,8 +98,11 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
   const message = useMessage();
   // Five or six options still have to fit on a 720p projector without scrolling.
   const tight = q.options.length > 4;
+  const language = useLanguage();
+  const mean = reveal ? average(q, answers) : null;
   if (q.options.some((o) => o.image)) return <PictureOptions q={q} answers={answers} reveal={reveal} />;
   return (
+    <div>
     <ul className={tight ? "space-y-2" : "space-y-3"}>
       {q.options.map((option, i) => {
         const votes = answers.filter((a) => a.choices.includes(option.id)).length;
@@ -120,6 +123,8 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
         );
       })}
     </ul>
+    {mean !== null && <p className="mt-4 animate-rise text-center text-3xl font-bold">{t("Average: {n}", { n: mean.toLocaleString(language, { maximumFractionDigits: 1 }) })}</p>}
+    </div>
   );
 }
 

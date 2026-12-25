@@ -191,6 +191,9 @@ function Editor({ initial }: { initial: Quiz }) {
               onChange={(edit) =>
                 update((now) => ({ ...now, questions: now.questions.map((q) => (q.id === active.id ? edit(q) : q)) }))
               }
+              onSameTime={quiz.questions.some((q) => q.type !== "slide" && q.seconds !== active.seconds)
+                ? () => setQuestions(quiz.questions.map((q) => (q.type === "slide" ? q : { ...q, seconds: active.seconds })))
+                : undefined}
               onPicture={(done) => {
                 // Several can be on their way at once.
                 const all = Promise.allSettled([picture.current, done]).then((results) => {

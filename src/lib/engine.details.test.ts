@@ -351,3 +351,25 @@ it("lets a clip on a slide play to its end on autopilot", () => {
   const g = e.advance(e.setAuto(seat(quizOf(slide, ask("2")), "Ann"), true, 0), 0);
   expect(g.phaseEndsAt).toBe(32_000);
 });
+
+describe("a score from 1 to 5", () => {
+  const scale = (...texts: string[]) => ask("1", { type: "poll", correct: [], options: texts.map((text) => ({ id: text, text })) });
+  const said = (...picks: string[]) => picks.map((pick) => ({ choices: [pick] }));
+  it("has an average", () => {
+    expect(e.average(scale("1", "2", "3", "4", "5"), said("5", "4", "4"))).toBeCloseTo(13 / 3);
+    expect(e.average(scale("-1", "0", "2,5"), said("2,5", "-1"))).toBe(0.75);
+    expect(e.average(scale("1", "2"), said("2", "gone"))).toBe(2);
+    expect(e.average(scale("1", "2"), [])).toBeNull();
+  });
+  it("is only that when all options are numbers in a poll", () => {
+    for (const texts of [["1", "2", "many"], ["1", ""], ["1a", "2"], []]) expect(e.average(scale(...texts), said("1")), texts.join()).toBeNull();
+    expect(e.average({ ...scale("1", "2"), type: "choice" }, said("1"))).toBeNull();
+    expect(e.average({ ...scale("1"), options: [{ id: "1", text: "1", image: "x" }] }, said("1"))).toBeNull();
+  });
+  it("stays in order when the rest is shuffled", () => {
+    const quiz = quizOf(ask("0"), scale("1", "2", "3", "4"));
+    const mixed = e.shuffle(e.createGame(quiz, "123456", 0), () => 0).quiz.questions;
+    expect(mixed.find((q) => q.id === "1")!.options.map((o) => o.text)).toEqual(["1", "2", "3", "4"]);
+    expect(mixed.find((q) => q.id === "0")!.options.map((o) => o.id)).not.toEqual(["a", "b", "c"]);
+  });
+});
