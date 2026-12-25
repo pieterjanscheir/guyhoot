@@ -29,7 +29,7 @@ export function Together({ score, over = false }: { score: ReturnType<typeof tog
         <span className="absolute inset-y-0 left-0 rounded-full bg-wave transition-[width] duration-1000" style={{ width: `${level * 100}%` }} />
         {STARS.map((from) => <span key={from} className="absolute inset-y-0 w-1 bg-paper" style={{ left: `${from * 100}%` }} />)}
       </div>
-      <div className="relative h-8 text-xl" aria-hidden>
+      <div className="relative h-8 text-xs sm:text-xl" aria-hidden>
         {STARS.map((from, i) => <span key={from} className="absolute mt-1 -translate-x-1/2" style={{ left: `${from * 100}%` }}>{"⭐".repeat(i + 1)}</span>)}
       </div>
       <p className="mt-5 text-3xl font-bold">{t("{right} of {asked} right", score)}</p>

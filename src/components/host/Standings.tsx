@@ -12,7 +12,8 @@ import type { Game } from "@/lib/types";
 const SHOWN = 7;
 /** Leaves room for the teams above it on a 720p screen. */
 const SHOWN_WITH_TEAMS = 4;
-const ROW = 68;
+/** In rem, like the rest. */
+const ROW = 4.25;
 
 export function Standings({ game }: { game: Game }) {
   return game.together
@@ -33,17 +34,17 @@ function Ladder({ game }: { game: Game }) {
   }, []);
   const top = Math.max(1, now[0]?.player.score ?? 1);
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 py-8">
+    <main className="mx-auto w-full max-w-4xl flex-1 py-8 low:py-2">
       <h1 className="mb-6 text-5xl font-extrabold">{t("Who floats on top")}</h1>
       <Teams game={game} />
-      <ol className="relative" style={{ height: now.length * ROW }}>
+      <ol className="relative" style={{ height: `${now.length * ROW}rem` }}>
         {now.map((row, i) => {
           const { player, rank } = row;
           const gain = q.off ? 0 : game.answers[q.id]?.[player.id]?.points ?? 0;
           const place = settled ? i : before.indexOf(row);
           const climbed = player.previousRank === null ? 0 : player.previousRank - rank;
           return (
-            <li key={player.id} className="absolute inset-x-0 flex items-center gap-4 transition-transform duration-700 ease-in-out" style={{ height: ROW, transform: `translateY(${place * ROW}px)` }}>
+            <li key={player.id} className="absolute inset-x-0 flex items-center gap-4 transition-transform duration-700 ease-in-out" style={{ height: `${ROW}rem`, transform: `translateY(${place * ROW}rem)` }}>
               <span className="w-8 text-right text-2xl font-extrabold text-gold tabular-nums">{rank}</span>
               <Otter look={player.look} className="size-14 shrink-0" />
               <div className="min-w-0 flex-1">

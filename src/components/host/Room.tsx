@@ -13,7 +13,7 @@ export function JoinCode({ pin, size, seat }: { pin: string; size: number; seat?
   const url = `${location.origin}/play/${pin}${seat ? `#${seat}` : ""}`;
   return (
     <a href={url} target="_blank" rel="noreferrer" aria-label={t("Open the join page in a new tab")}>
-      <QRCodeSVG aria-label={t("QR code to join")} value={url} size={size} bgColor="#fff3e0" fgColor="#4a2f26" />
+      <QRCodeSVG className="low:size-28" aria-label={t("QR code to join")} value={url} size={size} bgColor="#fff3e0" fgColor="#4a2f26" />
     </a>
   );
 }

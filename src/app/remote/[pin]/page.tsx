@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Connection } from "@/components/Connection";
 import { useSecondsLeft } from "@/components/BubbleTimer";
-import { nextStep } from "@/components/next-step";
+import { nextStep, useNext } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
 import { Accepted } from "@/components/Accepted";
 import { PictureBoard } from "@/components/PictureBoard";
@@ -63,7 +63,7 @@ function Remote({ view }: { view: RemoteView }) {
   }, [nextPin, phase, router]);
 
   const label = nextStep({ phase, index, total, slide: question?.type === "slide" });
-  const next = () => run(() => advanceGame(pin, { phase, index }, remoteKey()));
+  const { next, held } = useNext(`${phase}:${index}`, () => run(() => advanceGame(pin, { phase, index }, remoteKey())));
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-5">
       <Connection />
@@ -116,7 +116,7 @@ function Remote({ view }: { view: RemoteView }) {
             {phase !== "lobby" && <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => run(() => endGame(pin, remoteKey()))}>{t("End game")}</ConfirmButton>}
           </div>
         )}
-        {label && <button data-next className="btn btn-main min-h-24 w-full text-2xl" disabled={busy || (phase === "lobby" && view.players === 0)} onClick={next}>{t(label)}</button>}
+        {label && <button data-next aria-disabled={held || undefined} className="btn btn-main min-h-24 w-full text-2xl" disabled={busy || (phase === "lobby" && view.players === 0)} onClick={next}>{t(label)}</button>}
       </div>
     </main>
   );

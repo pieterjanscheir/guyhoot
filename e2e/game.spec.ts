@@ -74,7 +74,8 @@ test("a host who refreshes carries on, and can use a clicker", async ({ room }) 
   await expect(h.getByRole("button", { name: "Skip ahead" })).toBeVisible();
   await h.keyboard.press("PageDown");
   await ann.getByRole("button", { name: "Three" }).click();
-  await expect(h.getByRole("button", { name: "Standings" })).toBeVisible();
+  // Enabled only a moment after the answer came by itself.
+  await expect(h.getByRole("button", { name: "Standings" })).toBeEnabled();
   await h.keyboard.press("ArrowRight");
   await expect(h.getByRole("button", { name: "Standings" })).toHaveCount(0);
 });
@@ -560,6 +561,7 @@ test("a whole round with only the keyboard, and everything read out on the phone
   await code.click();
   await list.getByRole("button", { name: "Done" }).click();
   await expect(list).toBeHidden();
+  await expect(h.getByRole("button", { name: "Standings" })).toBeEnabled();
   await h.keyboard.press(" ");
   await expect(h.getByRole("button", { name: "Next question" })).toBeVisible();
   await expect(list).toBeHidden();
@@ -591,4 +593,75 @@ test("a key held down moves on once, and a clicker starts the game after choosin
   await h.keyboard.up("Enter");
   await expect(main).toHaveText("Close question");
   await expect(main).toBeFocused();
+});
+
+test("a tap that was meant for the previous step does not skip the answer", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Finger", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no");
+  const pin = await room.host(h, "Finger");
+  const ann = await room.join(pin, "Ann");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await expect(h.getByRole("button", { name: "Close question" })).toBeVisible();
+  // As if the finger comes down the very moment the last answer closes the question.
+  await h.evaluate(() => {
+    const button = document.querySelector<HTMLElement>("[data-next]")!;
+    new MutationObserver((_, me) => {
+      if (!button.textContent!.includes("Standings")) return;
+      me.disconnect();
+      button.click();
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await ann.getByRole("button", { name: "yes" }).click();
+  await expect(h.getByText("✓ Right")).toBeVisible();
+  await h.waitForTimeout(1000);
+  await expect(h.getByText("✓ Right")).toBeVisible();
+  // A moment later it works, and the host's own steps never wait.
+  await h.getByRole("button", { name: "Standings" }).click();
+  await expect(h.getByRole("button", { name: "Next question" })).toBeEnabled();
+  await h.evaluate(() => {
+    const button = document.querySelector<HTMLElement>("[data-next]")!;
+    new MutationObserver((_, me) => { me.disconnect(); setTimeout(() => button.click(), 50); }).observe(button, { subtree: true, childList: true, characterData: true });
+    button.click();
+  });
+  await expect(h.getByRole("button", { name: "Close question" })).toBeVisible({ timeout: 2000 });
+});
+
+test("on a small phone nothing comes up under the second tap", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Taps", "Which of these swim very well, also when it is cold outside?\n* otters\n* seals\n* ducks\n- cats\n- hens\n- goats");
+  const pin = await room.host(h, "Taps");
+  const p = await room.join(pin, "Ann");
+  await p.setViewportSize({ width: 320, height: 568 });
+  await start(h);
+  await expect(p.getByRole("button", { name: "Send" })).toBeVisible();
+  await p.waitForTimeout(600);
+  const under = () => p.evaluate(() => Array.from({ length: 56 }, (_, i) => document.elementFromPoint(160, i * 10)?.closest("button")?.textContent?.replace(/✓|Send/, "") ?? ""));
+  const before = await under();
+  await p.getByRole("button", { name: "otters" }).click();
+  expect(await under()).toEqual(before);
+});
+
+test("the big screen also fits a tablet on its side, an upright one, and a phone lying down", async ({ room }) => {
+  const h = await room.open();
+  await h.goto("/library");
+  await expect(h.getByRole("button", { name: "Import" })).toBeEnabled();
+  const image = await h.evaluate(() => Object.assign(document.createElement("canvas"), { width: 800, height: 600 }).toDataURL("image/jpeg"));
+  const options = ["Bruges", "Ghent", "Antwerp", "Leuven"].map((text, i) => ({ id: `${i}`, text }));
+  const quiz = { title: "Fits", description: "", emoji: "x", questions: [{ type: "choice", prompt: "In which town is this tower with 366 steps?", seconds: 60, double: false, options, correct: ["0"], accepted: [], image }] };
+  await h.getByLabel("Import a quiz file").setInputFiles({ name: "q.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(quiz)) });
+  await expect(h.getByRole("heading", { name: "Fits" })).toBeVisible();
+  const pin = await room.host(h, "Fits");
+  await room.join(pin, "Ann");
+  for (const [width, height] of [[1024, 768], [768, 1024], [844, 390]] as const) {
+    await h.setViewportSize({ width, height });
+    await expect(h.getByRole("button", { name: "Start" })).toBeInViewport({ ratio: 1 });
+  }
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  for (const [width, height] of [[844, 390], [768, 1024], [1024, 768]] as const) {
+    await h.setViewportSize({ width, height });
+    await expect(h.getByText("Leuven"), `${width}x${height}`).toBeInViewport({ ratio: 1 });
+    await expect(h.getByRole("button", { name: "Close question" })).toBeInViewport({ ratio: 1 });
+  }
 });

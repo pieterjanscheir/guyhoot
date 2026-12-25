@@ -31,13 +31,15 @@ export function Round({ game }: { game: Game }) {
   const { phase } = game;
   /** Then the fact has to fit below the rest. */
   const full = phase === "reveal" && !!q.note;
+  /** On an upright tablet the picture stands above the options, so it has to leave them room. */
+  const height = `${full ? "max-h-[42vh]" : "max-h-[52vh]"} ${q.options.length > 0 ? "max-lg:max-h-[26vh] low:max-h-[52vh]" : ""}`;
   const waiting = stragglers(game);
   const first = fastest(game);
   const language = useLanguage();
 
   if (q.type === "slide")
     return (
-      <main className={`grid flex-1 items-center gap-8 py-8 text-center ${q.image ? "lg:grid-cols-2" : ""}`}>
+      <main className={`grid flex-1 items-center gap-8 py-8 text-center ${q.image ? "lg:grid-cols-2 low:grid-cols-2" : ""}`}>
         {q.image && <img src={q.image} alt="" className="mx-auto max-h-[70vh] rounded-3xl object-contain" />}
         <div className="animate-rise">
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
@@ -61,7 +63,7 @@ export function Round({ game }: { game: Game }) {
     );
 
   return (
-    <main className={`flex flex-1 flex-col ${full ? "gap-4 pt-4 pb-1" : "gap-6 py-6"}`}>
+    <main className={`flex flex-1 flex-col ${full ? "gap-4 pt-4 pb-1" : "gap-6 py-6"} low:gap-3 low:py-1`}>
       <div className="relative flex items-center gap-6">
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
         {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
@@ -77,10 +79,10 @@ export function Round({ game }: { game: Game }) {
           </div>
         )}
       </div>
-      <div className={`grid flex-1 items-center gap-6 ${q.image && q.type !== "pin" ? "lg:grid-cols-2" : ""}`}>
+      <div className={`grid flex-1 items-center gap-6 ${q.image && q.type !== "pin" ? "lg:grid-cols-2 low:grid-cols-2" : ""}`}>
         {q.image && q.type !== "pin" && (q.slow
-          ? <SlowPicture src={q.image} startedAt={game.phaseStartedAt} seconds={secondsFor(game, q)} clear={phase === "reveal"} className={full ? "max-h-[42vh]" : "max-h-[52vh]"} />
-          : <img src={q.image} alt="" className={`mx-auto rounded-3xl object-contain ${full ? "max-h-[42vh]" : "max-h-[52vh]"}`} />)}
+          ? <SlowPicture src={q.image} startedAt={game.phaseStartedAt} seconds={secondsFor(game, q)} clear={phase === "reveal"} className={height} />
+          : <img src={q.image} alt="" className={`mx-auto rounded-3xl object-contain ${height}`} />)}
         {q.type === "estimate"
           ? <Estimates q={q} game={game} reveal={phase === "reveal"} />
           : q.type === "pin"
@@ -272,11 +274,11 @@ function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boole
   return (
     <div>
       <p className="mx-auto w-fit max-w-full animate-pop rounded-3xl bg-good px-6 py-4 text-center text-4xl break-words sm:px-10 font-extrabold text-bark sm:text-5xl">{say(amount(target, q.unit))}</p>
-      <div className="relative mt-3 h-56" aria-hidden>
+      <div className="relative mx-12 mt-3 h-56" aria-hidden>
         <span className="absolute left-1/2 h-44 w-1 -translate-x-1/2 bg-yes" />
         <span className="absolute inset-x-0 top-44 h-3 rounded-full bg-wave" />
         {shown.toReversed().map(({ player, answer, value }, i) => (
-          <div key={player!.id} className="absolute w-24 -translate-x-1/2 text-center" style={{ left: `${place(value)}%`, top: 176 - 68 - ((shown.length - 1 - i) % 2) * 52 }}>
+          <div key={player!.id} className="absolute w-24 -translate-x-1/2 text-center" style={{ left: `${place(value)}%`, top: `${6.75 - ((shown.length - 1 - i) % 2) * 3.25}rem` }}>
             <Otter look={player!.look} className={`mx-auto size-16 animate-pop ${answer.correct ? "" : "opacity-55"}`} />
           </div>
         ))}

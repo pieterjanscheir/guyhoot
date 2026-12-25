@@ -7,7 +7,7 @@ import { Otter } from "@/components/Otter";
 import { SharePicture } from "@/components/SharePicture";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { createGame, saveQuiz, setApart, setCalm, setLength, setRoomy, setTeams, useEvening, useOpinions, useQuiz } from "@/lib/backend";
+import { createGame, saveQuiz, setApart, setAuto, setCalm, setLength, setRoomy, setTeams, shuffleGame, useEvening, useOpinions, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
 import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, TOGETHER, together } from "@/lib/engine";
 import { OPINIONS } from "@/lib/cheers";
@@ -53,6 +53,8 @@ export function Finale({ game }: { game: Game }) {
     if (game.calm) await setCalm(pin, true);
     if (game.roomy) await setRoomy(pin, true);
     if (game.apart) await setApart(pin, true);
+    if (game.shuffled) await shuffleGame(pin);
+    if (game.auto) await setAuto(pin, true);
     router.push(`/host/${pin}`);
   });
 
@@ -224,8 +226,8 @@ function Rocks({ ranked }: { ranked: ReturnType<typeof ranking> }) {
   const t = useT();
   const spots = [
     { side: "left-1/2 -translate-x-1/2", top: 0, size: "size-28 sm:size-32", delay: 1.4 },
-    { side: "right-[62%]", top: 130, size: "size-22 sm:size-26", delay: 0.8 },
-    { side: "left-[62%]", top: 190, size: "size-20 sm:size-22", delay: 0.2 },
+    { side: "right-[62%]", top: 8.125, size: "size-22 sm:size-26", delay: 0.8 },
+    { side: "left-[62%]", top: 11.875, size: "size-20 sm:size-22", delay: 0.2 },
   ];
   return (
     <div className="relative mx-auto mt-6 h-[23rem] max-w-2xl">
@@ -240,7 +242,7 @@ function Rocks({ ranked }: { ranked: ReturnType<typeof ranking> }) {
       {ranked.map(({ player, rank }, i) => {
         const spot = spots[i]!;
         return (
-          <div key={player.id} className={`absolute w-36 text-center sm:w-40 ${spot.side}`} style={{ top: spot.top }}>
+          <div key={player.id} className={`absolute w-36 text-center sm:w-40 ${spot.side}`} style={{ top: `${spot.top}rem` }}>
             <div className="animate-pop" style={{ animationDelay: `${spot.delay}s` }}>
               <Otter look={player.look} mood={rank === 1 ? "winner" : undefined} className={`mx-auto ${spot.size}`} />
               <div className="mt-3 rounded-2xl bg-paper px-1.5 py-1 text-bark">

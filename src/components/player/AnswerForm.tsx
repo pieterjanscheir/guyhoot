@@ -93,7 +93,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
               <button
                 key={option.id} type="button" disabled={busy} aria-pressed={collect ? on : undefined}
                 onClick={() => tap(option.id)}
-                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap items-end gap-2" : `flex-1 items-center text-left ${option.text.length > 60 ? "" : "min-[18rem]:max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
+                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap items-end gap-2" : `flex-1 items-center text-left ${option.text.length > (narrow ? 20 : 50) ? "" : "min-[18rem]:max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
               >
                 {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${question.options.length > 4 ? "h-[8dvh]" : "h-[15dvh]"}`} />}
                 <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />
@@ -107,7 +107,10 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
         </div>
       )}
       {(collect || typed) && (
-        <button className="btn btn-main bottom-2 z-10 min-h-14 text-xl shadow-md enabled:sticky" disabled={busy || (typed ? !text.trim() : order ? picked.length < question.options.length : picked.length === 0)}>{t("Send")}</button>
+        // In its place from the start: one that comes up after the first tap gets the second one.
+        <div className="sticky bottom-0 z-10 -mx-4 bg-night px-4 py-2">
+          <button className="btn btn-main min-h-14 w-full text-xl shadow-md" disabled={busy || (typed ? !text.trim() : order ? picked.length < question.options.length : picked.length === 0)}>{t("Send")}</button>
+        </div>
       )}
       <ErrorText>{error}</ErrorText>
       {!solo && isScored(question) && view.me.bigHootAvailable && (

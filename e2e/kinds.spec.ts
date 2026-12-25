@@ -89,6 +89,7 @@ test("extra time, a name from the dice, and answering with the keyboard", async 
   await expect(h.getByRole("button", { name: "+10 seconds" })).toHaveCount(0);
   // Space moves on, also right after a click on another button.
   await h.getByRole("button", { name: "Sound on" }).click();
+  await expect(h.getByRole("button", { name: "Final results" })).toBeEnabled();
   await h.keyboard.press("Space");
   await expect(h.getByText("takes the crown")).toBeVisible();
   await expect(h.getByRole("button", { name: "Sound off" })).toBeVisible();

@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/baloo-2";
 
+/* A phone lying down as the big screen. */
+@custom-variant low (@media (max-height: 500px) and (orientation: landscape));
 @custom-variant dark (&:where([data-theme="dark"] *));
 
 @theme {
@@ -75,6 +77,11 @@
 
 /* Unlike the usual one, this also lets a long word give way inside a row or a grid. */
 @utility break-words { overflow-wrap: anywhere; }
+
+/* There everything gets smaller at once, as if it were a small projector. */
+@media (max-height: 500px) and (orientation: landscape) {
+  html:has([data-host]) { font-size: 10px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }

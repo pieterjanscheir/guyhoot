@@ -12,7 +12,7 @@ import { Room } from "@/components/host/Room";
 import { Round } from "@/components/host/Round";
 import { useReader } from "@/components/host/use-reader";
 import { Standings } from "@/components/host/Standings";
-import { nextStep } from "@/components/next-step";
+import { nextStep, useNext } from "@/components/next-step";
 import { NewVersion } from "@/components/NewVersion";
 import { useSecondsLeft } from "@/components/BubbleTimer";
 import { ThemeButton } from "@/components/ThemeButton";
@@ -90,7 +90,8 @@ function Host({ game }: { game: Game }) {
   useBots(game);
   useWakeLock(phase !== "finished");
 
-  const next = useCallback(() => (phase === "lobby" ? queue : run)(() => advanceGame(pin, { phase, index })), [run, queue, pin, phase, index]);
+  const advance = useCallback(() => (phase === "lobby" ? queue : run)(() => advanceGame(pin, { phase, index })), [run, queue, pin, phase, index]);
+  const { next, held } = useNext(`${phase}:${index}`, advance);
 
   // The host screen keeps time locally. On Convex the server does, and tickGame does nothing.
   useEffect(() => {
@@ -146,7 +147,7 @@ function Host({ game }: { game: Game }) {
   const label = phase === "lobby" ? null : nextStep({ phase, index, total: game.quiz.questions.length, slide });
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4">
+    <div data-host className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4 low:py-1">
       <Scene />
       <Cheers game={game} />
       <Connection />
@@ -173,7 +174,7 @@ function Host({ game }: { game: Game }) {
         {phase !== "finished" && phase !== "lobby" && (
           <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => queue(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}
-        {label && <button data-next className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
+        {label && <button data-next aria-disabled={held || undefined} className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>
       {voiceWaits && canSpeak() && <button className="btn btn-main mx-auto mt-3">{t("Tap to hear the voice")}</button>}
       <ErrorText>{error}</ErrorText>
