@@ -114,6 +114,7 @@ test("starting another game while one still runs", async ({ room }) => {
   await room.host(h, BELGIUM);
   const ann = await room.join(h.url().split("/").pop()!, "Ann");
   await start(h);
+  await expect(ann.getByText("Question 1 of")).toBeVisible();
   const second = await room.host(h, "Winter night quiz");
   await expect(h.getByText("is still going, with 1 otter")).toBeVisible();
   await accessible(h, "a lobby while another game runs");
