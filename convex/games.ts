@@ -220,9 +220,14 @@ export const advance = mutation({
 });
 
 export const end = mutation({
-  args: { owner: v.string(), pin: v.string() },
-  handler: async (ctx, { owner, pin }) =>
-    change(ctx, await needDriven(ctx, pin, owner), (g) => engine.endGame(g, Date.now())),
+  /** `next` is the lobby its players should go to. */
+  args: { owner: v.string(), pin: v.string(), next: v.optional(v.string()) },
+  handler: async (ctx, { owner, pin, next }) => {
+    const game = await needDriven(ctx, pin, owner);
+    await change(ctx, game, (g) => engine.endGame(g, Date.now()));
+    const lobby = next && (await findGame(ctx, next));
+    if (lobby && lobby.owner === game.owner && engine.canJoin(lobby)) await ctx.db.patch(game._id, { nextPin: next });
+  },
 });
 
 export const setLocked = mutation({

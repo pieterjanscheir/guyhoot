@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { amount } from "./engine";
 import { answerText } from "./i18n";
-import { parseAmount } from "./number";
+import { parseAmount, readNumber } from "./number";
 
 const read = (text: string) => parseAmount(text)?.target;
 
@@ -21,4 +21,13 @@ it("writes answers in the language of the reader", () => {
   expect(answerText("en", "estimate", "1.5")).toBe("1.5");
   expect(answerText("nl", "choice", "1.5")).toBe("1.5");
   expect(answerText("nl", "boolean", "True")).toBe("Waar");
+});
+
+it("takes no number with a word it does not know, and says what else it could be", () => {
+  for (const text of ["11,7 miljoen", "2k", "3 km", "", "-"]) expect(readNumber(text), text).toBeUndefined();
+  expect(readNumber(" 3 KM ", "km")).toEqual({ value: 3 });
+  expect(readNumber("3 m", "km")).toBeUndefined();
+  expect(readNumber("1.609 km", "km ")).toEqual({ value: 1609, other: 1.609 });
+  expect(readNumber(" -1,609")).toEqual({ value: -1609, other: -1.609 });
+  expect(readNumber("1609")).toEqual({ value: 1609 });
 });

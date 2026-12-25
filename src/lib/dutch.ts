@@ -336,6 +336,7 @@ export const dutch = {
   "Whoever opens this link can practise the quiz and take a copy. They see the answers, and cannot change yours. Whoever plays it alone can put their score on a list here.": "Wie deze link opent, kan de quiz oefenen en een kopie nemen. Ze zien de antwoorden, en kunnen jouw quiz niet veranderen. Wie alleen speelt, kan zijn score hier op een lijst zetten.",
   "Without a server only this browser can join.": "Zonder server kan alleen deze browser meedoen.",
   "Below zero": "Onder nul",
+  "No, {n}": "Nee, {n}",
   "Read as {n}": "Gelezen als {n}",
   "That is not a number": "Dat is geen getal",
   "{n} to do": "{n} te doen",

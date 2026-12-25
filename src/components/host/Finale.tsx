@@ -165,7 +165,7 @@ function WhoSaidWhat({ game, question }: { game: Game; question: Question }) {
     if (!player) continue;
     const text = inWords(question, a, message);
     // Two options may read the same, and "Bat" and "bat" are one answer.
-    const key = isTyped(question) ? normalise(text) || text : (question.type === "order" ? a.choices : a.choices.toSorted()).join();
+    const key = question.type === "estimate" ? a.text : isTyped(question) ? normalise(text) || text : (question.type === "order" ? a.choices : a.choices.toSorted()).join();
     if (isTyped(question) && !a.correct && hidden.has(key)) continue;
     const group = groups.get(key) ?? { text, correct: a.correct === true, names: [] };
     group.names.push(player.name);

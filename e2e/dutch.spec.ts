@@ -114,10 +114,16 @@ test("numbers the Belgian way, on the big screen and on a phone", async ({ room 
   await expect(h.getByText("Gelezen als")).toHaveCount(0);
   await h.getByLabel("Juiste waarde").fill("1.500");
   await expect(h.getByText("Gelezen als 1500")).toBeVisible();
+  await h.getByRole("button", { name: "Nee, 1,5" }).click();
+  await expect(h.getByText("Gelezen als")).toHaveCount(0);
+  await h.getByLabel("Juiste waarde").fill("1,5 miljoen");
+  await expect(h.getByText("Dat is geen getal")).toBeVisible();
+  await h.getByLabel("Juiste waarde").fill("1 500");
   // Only having a look at another type loses nothing.
   await h.getByRole("button", { name: "Peiling" }).click();
   await h.getByRole("button", { name: "Schatting" }).click();
   await expect(h.getByLabel("Juiste waarde")).toHaveValue("1500");
+  await expect(h.getByText("Bewaard", { exact: true })).toBeVisible();
   await h.getByRole("button", { name: "Speel deze quiz" }).click();
   await h.waitForURL(/\/host\/\d{6}/);
   const p = await room.phone();

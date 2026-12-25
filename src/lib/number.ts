@@ -20,3 +20,13 @@ export function parseAmount(text: string): { target: number; unit?: string; unsu
     unsure: !decimals && (mark === "." || mark === ",") && whole.length <= 6,
   };
 }
+
+/**
+ * A number on its own, or with the unit that was asked for. `other` is what it
+ * could mean as well: 1.609 is more than a thousand, or a mile in kilometres.
+ */
+export function readNumber(text: string, unit = ""): { value: number; other?: number } | undefined {
+  const read = parseAmount(text.trim());
+  if (!read || (read.unit && read.unit.toLowerCase() !== unit.trim().toLowerCase())) return;
+  return { value: read.target, other: read.unsure ? Number.parseFloat(text.trim().replace(",", ".")) : undefined };
+}

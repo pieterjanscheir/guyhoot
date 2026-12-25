@@ -265,8 +265,8 @@ export async function advanceGame(pin: string, from: { phase: string; index: num
 }
 /** The server schedules its own ticks. */
 export async function tickGame(_pin: string): Promise<void> {}
-export async function endGame(pin: string, key?: string): Promise<void> {
-  await mutate(api.games.end, { owner: key ?? ownerKey(), pin });
+export async function endGame(pin: string, key?: string, next?: string): Promise<void> {
+  await mutate(api.games.end, { owner: key ?? ownerKey(), pin, next });
 }
 export async function setLocked(pin: string, locked: boolean): Promise<void> {
   await mutate(api.games.setLocked, { owner: ownerKey(), pin, locked });

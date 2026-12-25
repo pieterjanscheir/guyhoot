@@ -241,6 +241,26 @@ it("takes the room along to the next game", async () => {
   expect((await view())!.nextPin).toBe(later);
 });
 
+it("ends a game for the lobby the host has open", async () => {
+  const { t, next } = await setup();
+  const create = (who = owner) => t.mutation(api.games.create, { owner: who, quizId: "sample-web" });
+  const first = await create();
+  const running = await create();
+  await t.mutation(api.games.join, { pin: running, id: ann, name: "Ann", look });
+  await next();
+  const nextOf = async () => (await t.query(api.games.play, { pin: running, playerId: ann }))!.nextPin;
+  const stranger = "s".repeat(32);
+  await t.mutation(api.quizzes.seed, { owner: stranger });
+  // Nobody can send players to the game of someone else, or to one that does not exist.
+  for (const to of [await create(stranger), "000000"]) {
+    await t.mutation(api.games.end, { owner, pin: running, next: to });
+    expect(await nextOf()).toBeUndefined();
+  }
+  // Also when that lobby is older, or not the first one after it.
+  await t.mutation(api.games.end, { owner, pin: running, next: first });
+  expect(await nextOf()).toBe(first);
+});
+
 it("reports a question nobody answered", async () => {
   const { t, pin, game, next, wait } = await setup();
   await next();

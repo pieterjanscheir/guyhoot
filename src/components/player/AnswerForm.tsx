@@ -81,7 +81,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
         <PictureBoard src={question.image!} className="max-h-[58dvh]" picked={readPlace(text)} onPick={busy ? undefined : (at) => setText(placeText(at))} />
       ) : question.type === "estimate" ? (
         <div className="flex items-start gap-3 text-2xl font-bold">
-          <NumberInput big label={t("Your estimate")} placeholder={t("Your guess")} onChange={(value) => setText(value === undefined ? "" : String(value))} />
+          <NumberInput big unit={question.unit} label={t("Your estimate")} placeholder={t("Your guess")} onChange={(value) => setText(value === undefined ? "" : String(value))} />
           {question.unit && <span className="max-w-[40%] py-3.5 break-words">{question.unit}</span>}
         </div>
       ) : typed ? (

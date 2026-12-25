@@ -26,7 +26,7 @@ export function RunningGame({ lobby }: { lobby?: string }) {
         <T text="{title} is still going, with {otters}." title={<strong>{game.title}</strong>} otters={otters(game, t)} />
       </p>
       <Link className={`btn ${lobby ? "" : "btn-main"}`} href={`/host/${game.pin}`}>{t("Back to the game")}</Link>
-      {lobby && <button className="btn" disabled={busy} onClick={() => run(() => endGame(game.pin))}>{t("Stop it and bring everyone here")}</button>}
+      {lobby && <button className="btn" disabled={busy} onClick={() => run(() => endGame(game.pin, undefined, lobby))}>{t("Stop it and bring everyone here")}</button>}
       <ErrorText>{error}</ErrorText>
     </section>
   );

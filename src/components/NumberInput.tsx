@@ -2,15 +2,17 @@
 import { useAnswerText, useT } from "@/lib/i18n";
 import { useState } from "react";
 import { amount } from "@/lib/engine";
-import { parseAmount } from "@/lib/number";
+import { readNumber } from "@/lib/number";
 
 /**
  * A number the way people here write one: 42,5 and 1.500 too. A number field of
  * the browser reads those as 425 and 1.5, or drops them without a word.
  */
-export function NumberInput({ label, placeholder, initial, onChange, big = false }: {
+export function NumberInput({ label, placeholder, unit, initial, onChange, big = false }: {
   label: string;
   placeholder: string;
+  /** May be typed too. Any other word, like "million", makes it no number. */
+  unit?: string;
   initial?: number;
   /** Gets undefined while it is no number. */
   onChange: (value: number | undefined) => void;
@@ -20,10 +22,13 @@ export function NumberInput({ label, placeholder, initial, onChange, big = false
   const t = useT();
   const say = useAnswerText("estimate");
   const [text, setText] = useState(initial === undefined ? "" : say(String(initial)));
-  const read = parseAmount(text.trim());
+  /** 1.609 means what it says, and not 1609. */
+  const [exact, setExact] = useState(true);
+  const read = readNumber(text, unit);
   const type = (next: string) => {
     setText(next);
-    onChange(parseAmount(next.trim())?.target);
+    setExact(false);
+    onChange(readNumber(next, unit)?.value);
   };
   return (
     <div className="min-w-0 flex-1">
@@ -35,8 +40,11 @@ export function NumberInput({ label, placeholder, initial, onChange, big = false
         {/* The number keys of a phone have no minus. */}
         <button type="button" className="btn btn-quiet px-3" aria-label={t("Below zero")} aria-pressed={text.startsWith("-")} onClick={() => type(text.startsWith("-") ? text.slice(1) : `-${text}`)}>±</button>
       </div>
-      {text.trim() !== "" && text !== "-" && (!read || read.unsure) && (
-        <p className="mt-1 text-base font-semibold text-gold" role="status">{read ? t("Read as {n}", { n: say(amount(read.target)) }) : t("That is not a number")}</p>
+      {!exact && text.trim() !== "" && text !== "-" && (!read || read.other !== undefined) && (
+        <p className="mt-1 text-base font-semibold text-gold" role="status">
+          {read ? t("Read as {n}", { n: say(amount(read.value)) }) : t("That is not a number")}
+          {read?.other !== undefined && <button type="button" className="ml-3 min-h-11 underline underline-offset-4" onClick={() => { setExact(true); onChange(read.other); }}>{t("No, {n}", { n: say(String(read.other)) })}</button>}
+        </p>
       )}
     </div>
   );

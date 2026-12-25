@@ -107,7 +107,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, t
         <p className="mb-3 text-mist">{t(type.hint)}</p>
         {q.type === "estimate" && (
           <div className="flex gap-2">
-            <NumberInput label={t("True value")} placeholder="366" initial={q.target} onChange={(target) => set({ target })} />
+            <NumberInput label={t("True value")} unit={q.unit} placeholder="366" initial={q.target} onChange={(target) => set({ target })} />
             <input className="field min-w-0 flex-1 self-start" aria-label={t("Unit")} placeholder={t("Unit, like km (optional)")} maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
           </div>
         )}

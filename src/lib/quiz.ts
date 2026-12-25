@@ -44,8 +44,10 @@ export const isBlank = (q: Question): boolean =>
 export function switchType(q: Question, type: QuestionType, before?: Question): Question {
   const next = changeType(q, type);
   if (next === q || !before) return next;
-  // Options that came along from another type may have changed since.
-  const options = LISTS.has(q.type) && LISTS.has(type) ? next.options : before.options;
+  // Options that came along from another type may have changed since. Blank ones are of no use.
+  const brought = LISTS.has(q.type) && LISTS.has(type) && next.options.some((o) => o.text.trim() || o.image);
+  const options = brought ? next.options : before.options;
+  const samePicture = before.image === q.image;
   return {
     ...next,
     options,
@@ -53,7 +55,10 @@ export function switchType(q: Question, type: QuestionType, before?: Question): 
     accepted: before.accepted,
     target: before.target,
     unit: before.unit,
-    spot: before.image === q.image ? before.spot : undefined,
+    spot: samePicture ? before.spot : undefined,
+    // The type in between may not have had these.
+    double: isScored(q) ? next.double : before.double,
+    slow: q.type === "pin" && samePicture ? before.slow : next.slow,
   };
 }
 
@@ -178,9 +183,9 @@ function content(quiz: Quiz): string {
   return JSON.stringify([quiz.title, quiz.description, quiz.emoji, questions]);
 }
 
-/** Those of a backup that are not in the library yet. */
+/** Those of a backup, as read by `parseQuizFile`, that are not in the library yet. */
 export function notYetIn(library: Quiz[], backup: Quiz[]): Quiz[] {
-  const known = new Set(library.map(content));
+  const known = new Set(library.map((quiz) => content(parseQuiz(quiz))));
   return backup.filter((quiz) => !known.has(content(quiz)));
 }
 

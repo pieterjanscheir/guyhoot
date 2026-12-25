@@ -211,3 +211,35 @@ it("starts a new library in the language of the reader", () => {
   expect(startQuizzes("en")).toHaveLength(3);
   for (const quiz of [...startQuizzes("nl"), ...startQuizzes("en")]) expect(quizProblems(quiz), quiz.title).toEqual([]);
 });
+
+it("loses nothing on a walk along several types", () => {
+  const start: Question = { ...newQuestion("order"), prompt: "p", image: "i", slow: true, double: true, options: ["a", "b"].map((id) => ({ id, text: id })) };
+  for (const way of [["boolean", "choice"], ["text", "poll"], ["poll"], ["pin"], ["slide", "poll", "boolean", "choice"]] as const) {
+    const seen: Partial<Record<QuestionType, Question>> = {};
+    let q = start;
+    for (const type of [...way, "order"] as const) {
+      seen[q.type] = q;
+      q = switchType(q, type, seen[type]);
+    }
+    expect(q.options, way.join()).toEqual(start.options);
+    if (way.length === 1) expect(q).toEqual(start);
+  }
+  // What was changed on the way counts.
+  const plain = { ...switchType(start, "choice"), double: false };
+  expect(switchType(plain, "order", start).double).toBe(false);
+  expect(switchType({ ...switchType(start, "pin"), image: "other" }, "order", start).slow).toBeUndefined();
+});
+
+it("knows every quiz of its own backup again", () => {
+  const spot = { x: 5, y: 6, ratio: 1.5, r: 10 };
+  const mine = [{ ...newQuiz(), title: "x".repeat(90), emoji: "", questions: [{ ...newQuestion("pin"), image: "data:image/png;base64,AAAA", spot }] }];
+  expect(notYetIn(mine, parseQuizFile(JSON.stringify(mine)))).toEqual([]);
+});
+
+it("remembers that it was false, and that it counts double", () => {
+  const statement = newQuestion("boolean");
+  const untrue = { ...statement, correct: [statement.options[1]!.id] };
+  expect(switchType(switchType(untrue, "poll"), "boolean", untrue)).toMatchObject({ options: untrue.options, correct: untrue.correct });
+  expect(file({ double: true }).questions[0]!.double).toBe(true);
+  expect(file({ type: "poll", double: true }).questions[0]!.double).toBe(false);
+});

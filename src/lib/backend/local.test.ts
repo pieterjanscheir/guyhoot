@@ -87,6 +87,16 @@ describe("a game in this browser", () => {
     expect(game(first).nextPin).toBe(second);
   });
 
+  it("sends players to the lobby the host has open, also an older one", async () => {
+    const lobby = await local.createGame("sample-belgium");
+    const running = await local.createGame("sample-winter");
+    await local.joinGame(running, { name: "Ann", look });
+    await local.endGame(running, undefined, "000000");
+    expect(game(running).nextPin).toBeUndefined();
+    await local.endGame(running, undefined, lobby);
+    expect(game(running).nextPin).toBe(lobby);
+  });
+
   it("clears games older than a day and explains a wrong PIN", async () => {
     vi.useFakeTimers();
     try {

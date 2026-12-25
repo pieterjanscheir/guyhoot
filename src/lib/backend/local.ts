@@ -1,7 +1,7 @@
 "use client";
 /** Backend for trying things out: localStorage, shared between tabs of one browser. */
 import { client } from "./client";
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import * as engine from "../engine";
 import { newId, newPin } from "../ids";
 import { CHANGED_ELSEWHERE } from "../quiz";
@@ -99,6 +99,10 @@ const loadQuizzes = () => read<Quiz[]>(QUIZZES) ?? startQuizzes(currentLanguage(
 export function useQuizzes(): Quiz[] | undefined {
   const stored = useStored<Quiz[]>(QUIZZES);
   const language = useLanguage();
+  // From here on they stay what they are, also in another language.
+  useEffect(() => {
+    if (stored === null) void exclusive(QUIZZES, () => { if (!read(QUIZZES)) write(QUIZZES, startQuizzes(language)); }).catch(() => {});
+  }, [stored, language]);
   return useMemo(
     () =>
       stored === undefined
@@ -275,8 +279,10 @@ export async function advanceGame(pin: string, from: { phase: string; index: num
 }
 export const tickGame = (pin: string) =>
   mutateGame(pin, (g) => engine.tick(g, Date.now()));
-export const endGame = (pin: string, _key?: string) =>
-  mutateGame(pin, (g) => engine.endGame(g, Date.now()));
+export async function endGame(pin: string, _key?: string, next?: string) {
+  await mutateGame(pin, (g) => engine.endGame(g, Date.now()));
+  if (next && engine.canJoin(read<Game>(gameKey(next)))) await mutateGame(pin, (g) => ({ ...g, nextPin: next }));
+}
 export const setLocked = (pin: string, locked: boolean) =>
   mutateGame(pin, (g) => ({ ...g, locked }));
 export const shuffleGame = (pin: string) =>
