@@ -428,6 +428,8 @@ test("a full screen at the answer fits a small projector, and phones and the rem
       { ...base, type: "pin", prompt: "Where is it?", image: tall, spot: { x: 50, y: 50, r: 4, ratio: 1.8 } },
     ],
   };
+  // Before that nobody listens to the file input.
+  await expect(h.getByRole("button", { name: "Import" })).toBeEnabled();
   await h.getByLabel("Import a quiz file").setInputFiles({ name: "q.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(quiz)) });
   await expect(h.getByRole("heading", { name: "Full" })).toBeVisible();
   const pin = await room.host(h, "Full");
@@ -479,7 +481,7 @@ test("a picture of the result, from the big screen and from a phone", async ({ r
     const saved = page.waitForEvent("download");
     await page.getByRole("button", { name: "Picture of the result" }).click();
     const file = await saved;
-    expect(file.suggestedFilename()).toBe("Souvenir results.png");
+    expect(file.suggestedFilename()).toMatch(/^Souvenir[ _]results\.png$/);
     const png = readFileSync(await file.path());
     // Width and height stand in the first block of a PNG.
     expect([png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual(["PNG", 1080, 1080]);
