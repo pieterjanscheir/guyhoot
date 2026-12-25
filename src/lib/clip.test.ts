@@ -20,7 +20,11 @@ describe("a sound clip", () => {
     expect(clip[0]).toBe(0);
     expect(clip.at(-1)).toBe(0);
     expect(clip[100]).toBe(Math.round(32_767 / 2));
-    expect(clip[1]).toBeLessThan(clip[4]!);
+    // A twentieth of a second, the same at both ends.
+    expect(Array.from(clip.slice(0, 6))).toEqual([0, 1, 2, 3, 4, 5].map((i) => Math.round((32_767 / 2) * (i / 5))));
+    expect(clip.slice(-6).reverse()).toEqual(clip.slice(0, 6));
+    // A very short sound still goes up and down.
+    expect([...cut([new Float32Array(4).fill(1)], 0, 100)]).toEqual([0, 16_384, 16_384, 0]);
     expect(cut([loud(1, 3)], 0, 100)[50]).toBe(32_767);
     expect(cut([loud(1, -3)], 0, 100)[50]).toBe(-32_767);
   });

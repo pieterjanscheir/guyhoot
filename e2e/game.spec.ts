@@ -136,6 +136,13 @@ test("teams and shuffle", async ({ room }) => {
   await expect(h.getByText("Shuffled")).toBeVisible();
   await h.getByRole("button", { name: "Speed counts" }).click();
   await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
+  // Another round goes by the same rules.
+  await start(h);
+  await end(h);
+  await h.getByRole("button", { name: "Play again" }).click();
+  await h.waitForURL((url) => !url.pathname.endsWith(pin));
+  await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
+  await expect(h.getByRole("combobox")).toHaveValue("3");
 });
 
 test("joining from the front page, and a PIN that does not exist", async ({ room }) => {

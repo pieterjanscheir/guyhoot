@@ -4,11 +4,15 @@
     "configFile": "vitest.config.mts"
   },
   "mutate": [
+    "src/lib/clip.ts",
     "src/lib/engine.ts",
     "src/lib/haze.ts",
     "src/lib/quiz-text.ts",
+    "src/lib/quiz.ts",
     "src/lib/scores.ts",
+    "src/lib/seat.ts",
     "src/lib/sheet.ts",
+    "src/lib/speech.ts",
     "src/lib/spot.ts"
   ],
   "reporters": [

@@ -133,3 +133,55 @@ describe("a backup of all quizzes", () => {
     for (const bad of ["[]", "[{}]", JSON.stringify([...readyMadeQuizzes, { title: "x" }])]) expect(() => parseQuizFile(bad)).toThrow("not a quiz from this app");
   });
 });
+
+describe("a new question", () => {
+  it("has what its type needs", () => {
+    const shape = (type: QuestionType) => {
+      const q = newQuestion(type);
+      return [q.options.map((o) => o.text), q.correct.map((id) => q.options.findIndex((o) => o.id === id)), q.accepted];
+    };
+    expect(shape("choice")).toEqual([["", "", "", ""], [], []]);
+    expect(shape("boolean")).toEqual([["True", "False"], [0], []]);
+    expect(shape("text")).toEqual([[], [], [""]]);
+    for (const type of ["estimate", "cloud", "pin", "slide"] as const) expect(shape(type), type).toEqual([[], [], []]);
+    expect(newQuiz()).toMatchObject({ title: "", description: "", emoji: "🐚", questions: [{ type: "choice" }] });
+  });
+
+  it("is still blank with only spaces in it", () => {
+    expect(isBlank({ ...newQuestion(), prompt: "  " })).toBe(true);
+  });
+
+  it("keeps its options between types that have them, and what else still fits", () => {
+    const q: Question = { ...newQuestion("choice"), options: ["a", "b", "c"].map((id) => ({ id, text: id })), image: "i", clip: "c", slow: true, double: true };
+    expect(changeType(q, "choice")).toBe(q);
+    for (const type of ["poll", "order"] as const) {
+      expect(changeType(q, type).options).toBe(q.options);
+      expect(changeType(changeType(q, type), "choice").options).toBe(q.options);
+    }
+    expect(changeType(q, "boolean").options.map((o) => o.text)).toEqual(["True", "False"]);
+    expect(changeType(q, "order")).toMatchObject({ image: "i", clip: "c", slow: true, double: true });
+    expect(changeType(q, "pin")).toMatchObject({ image: "i", slow: undefined });
+  });
+});
+
+it("reads only what belongs to a type of question, and leaves out what is missing", () => {
+  const stray = { target: 3, unit: "km", spot: { x: 5, y: 5, r: 10, ratio: 1 } };
+  const q = (extra: object) => file(extra).questions[0]!;
+  expect(Object.keys(q({ type: "poll", ...stray }))).not.toEqual(expect.arrayContaining(["target"]));
+  expect(Object.keys(q({ type: "poll", ...stray }))).not.toEqual(expect.arrayContaining(["spot"]));
+  expect(q({ type: "estimate", ...stray })).toMatchObject({ target: 3, unit: "km" });
+  expect(q({ type: "pin", ...stray })).toMatchObject({ spot: stray.spot });
+  expect(q({ options: "x", correct: "x", accepted: "x" })).toMatchObject({ options: [], correct: [], accepted: [] });
+  expect(q({ type: "text", accepted: Array.from({ length: 20 }, () => "x") }).accepted).toHaveLength(10);
+  expect(q({ type: "slide", options: [{ id: "a", text: "x" }] }).options).toEqual([]);
+  expect(file({}).emoji).toBe("🐚");
+  expect(q({ clip: "x data:audio/wav;base64,AAAA" }).clip).toBeUndefined();
+});
+
+it("sees the same quiz when only the order of its right answers or fields differs", () => {
+  const q: Question = { ...newQuestion(), prompt: "p", options: ["a", "b", "c"].map((id) => ({ id, text: id })), correct: ["c", "a"] };
+  const quiz = { ...newQuiz(), questions: [q] };
+  const turned = Object.fromEntries(Object.entries({ ...q, correct: ["a", "c"] }).reverse()) as Question;
+  expect(notYetIn([quiz], [{ ...quiz, questions: [turned] }])).toEqual([]);
+  expect(notYetIn([quiz], [{ ...quiz, questions: [{ ...q, correct: ["a", "b"] }] }])).toHaveLength(1);
+});

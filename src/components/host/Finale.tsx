@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { Otter } from "@/components/Otter";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { createGame, saveQuiz, useEvening, useQuiz } from "@/lib/backend";
+import { createGame, saveQuiz, setApart, setCalm, setTeams, useEvening, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
+import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
 import { revengeQuiz, withAccepted } from "@/lib/quiz";
 import { useHidden } from "./hidden";
 import { Teams } from "./Teams";
@@ -28,6 +28,7 @@ export function Finale({ game }: { game: Game }) {
     ? teams.filter((other) => other.rank === 1).map((winner) => t("Team {name}", { name: t(TOKENS[winner.team]!.name) }))
     : ranked.filter((r) => r.rank === 1).map((r) => r.player.name);
 
+  const given = (q: Question) => Object.values(game.answers[q.id] ?? {});
   const mine = useQuiz(game.quiz.id);
   const learned = mine ? withAccepted(mine, game.quiz) : null;
 
@@ -35,6 +36,15 @@ export function Finale({ game }: { game: Game }) {
     const quiz = revengeQuiz(game.quiz, hard, { suffix: t("(revenge)"), description: t("The questions most of the room got wrong.") });
     await saveQuiz(quiz);
     router.push(`/edit/${quiz.id}`);
+  });
+
+  // By the same rules.
+  const again = () => run(async () => {
+    const pin = await createGame(game.quiz.id);
+    if (game.teams) await setTeams(pin, game.teams);
+    if (game.calm) await setCalm(pin, true);
+    if (game.apart) await setApart(pin, true);
+    router.push(`/host/${pin}`);
   });
 
   const save = () => {
@@ -79,7 +89,7 @@ export function Finale({ game }: { game: Game }) {
       )}
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <button className="btn btn-main" disabled={busy} onClick={() => run(async () => router.push(`/host/${await createGame(game.quiz.id)}`))}>{t("Play again")}</button>
+        <button className="btn btn-main" disabled={busy} onClick={again}>{t("Play again")}</button>
         {hard.length > 0 && <button className="btn" disabled={busy} onClick={revenge}>{hard.length === 1 ? t("Make a quiz of the hardest question") : t("Make a quiz of the {n} hardest", { n: hard.length })}</button>}
         {learned && <button className="btn" disabled={busy} onClick={() => run(() => saveQuiz(learned.quiz, learned.quiz.updatedAt))}>{t("Keep “{answers}” in the quiz", { answers: learned.added.join(", ") })}</button>}
         <button className="btn" onClick={save}>{t("Download results")}</button>
@@ -106,6 +116,7 @@ export function Finale({ game }: { game: Game }) {
                     <span className="font-semibold break-words">{question.prompt}</span>
                 <span className="block text-mist">
                   {!isScored(question) ? t(question.type === "poll" ? "{n} votes" : "{n} words", { n: answered }) : t("{n} of {total} right", { n: correct, total: present })}
+                  {average(question, given(question)) !== null && `, ${t("Average: {n}", { n: average(question, given(question))!.toLocaleString(language, { maximumFractionDigits: 1 }) })}`}
                   {averageMs !== null && `, ${t("{s} s on average", { s: (averageMs / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}`}
                 </span>
                 </summary>

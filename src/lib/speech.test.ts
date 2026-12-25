@@ -18,11 +18,17 @@ it("hears the language of every ready-made quiz, whatever the buttons say", () =
   expect(languageOf(short("Koffie of thee?", "Kat of hond?"), "nl")).toBe("nl");
   expect(languageOf(short("Was Rubens Belg of Nederlander?", "Hoofdstad van Australië?"), "en")).toBe("nl");
   expect(languageOf({ title: "2 + 2", questions: [] }, "nl")).toBe("nl");
+  // As many small words of each: no way to tell.
+  expect([languageOf(short("the de"), "en"), languageOf(short("the de"), "nl")]).toEqual(["en", "nl"]);
+  expect(languageOf(short("Koffie en", "de thee"), "en")).toBe("nl");
 });
 
 it("reads the question, then the options, then the answer", () => {
   const q = question({ note: "It hoots." });
   expect(spoken(at("lobby", q), "en")).toEqual([]);
+  expect(spoken({ ...at("lobby", q), index: -1 }, "en")).toEqual([]);
+  expect(spoken(at("reveal", question({ type: "slide", prompt: "Round two" })), "en")).toEqual(["Round two"]);
+  expect(spoken(at("question", question({ options: [{ id: "a", text: "x 🖼️ 1" }, { id: "b", text: "🖼️ 2 x" }] })), "en")).toEqual(["x 🖼️ 1", "🖼️ 2 x"]);
   expect(spoken(at("ready", q), "en")).toEqual(["Which bird?"]);
   expect(spoken(at("question", q), "en")).toEqual(["Owl", "Ant"]);
   expect(spoken(at("reveal", q), "en")).toEqual(["Right answer: Owl", "It hoots."]);
