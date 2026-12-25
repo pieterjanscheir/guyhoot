@@ -2,7 +2,9 @@
  * What one game costs in database traffic, which is what a free Convex plan runs
  * out of first: real phones that watch, on a real server that keeps count.
  *
- *   node scripts/evening.mjs http://127.0.0.1:3210 10
+ *   node scripts/evening.mjs http://127.0.0.1:3210 10 5
+ *
+ * The last number is how many megabytes it may take.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -10,7 +12,7 @@ import { createInterface } from "node:readline";
 import { ConvexClient } from "convex/browser";
 import { anyApi } from "convex/server";
 
-const [url, size] = [process.argv[2] ?? "", Number(process.argv[3] ?? 10)];
+const [url = "", size = 10, limit = 5] = process.argv.slice(2).map((given, i) => (i ? Number(given) : given));
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(url)) throw new Error("Only for a server on this machine.");
 
 const read = new Map();
@@ -19,7 +21,6 @@ const logs = spawn("npx", ["convex", "logs", "--jsonl", "--success", "--history"
 createInterface({ input: logs.stdout }).on("line", (line) => {
   if (!line.startsWith("{")) return;
   const event = JSON.parse(line);
-  if (calls === 0) console.log(line);
   calls++;
   const { databaseReadBytes = 0, databaseWriteBytes = 0 } = event.usageStats ?? event.usage_stats ?? {};
   read.set(event.identifier, (read.get(event.identifier) ?? 0) + databaseReadBytes + databaseWriteBytes);
@@ -64,6 +65,9 @@ await wait(3000);
 process.kill(-logs.pid);
 const total = [...read.values()].reduce((a, b) => a + b, 0);
 for (const [name, bytes] of [...read].sort((a, b) => b[1] - a[1])) console.log(`${name}: ${Math.round(bytes / 1024)} kB`);
-console.log(`${size} phones, ${asked} questions, ${calls} calls: ${(total / 1024 / 1024).toFixed(2)} MB`);
+const used = total / 1024 / 1024;
+console.log(`${size} phones, ${asked} questions, ${calls} calls: ${used.toFixed(2)} MB`);
+assert.ok(used > 0.5, "The server no longer says what it reads.");
+assert.ok(used < limit, `More than ${limit} MB.`);
 await Promise.all([host, ...phones.map((p) => p.client)].map((client) => client.close()));
 process.exit(0);
