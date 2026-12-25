@@ -428,6 +428,7 @@ test("a full screen at the answer fits a small projector, and phones and the rem
     ],
   };
   await h.getByLabel("Import a quiz file").setInputFiles({ name: "q.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(quiz)) });
+  await expect(h.getByRole("heading", { name: "Full" })).toBeVisible();
   const pin = await room.host(h, "Full");
   await h.getByRole("button", { name: "Pictures and sound only here" }).click();
   const p = await room.join(pin, "Ann");
