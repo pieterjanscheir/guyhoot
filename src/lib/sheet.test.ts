@@ -73,7 +73,7 @@ it("never makes a question that cannot be played", () => {
 
 it("accepts everything up to the limit, and at most two loose ends", () => {
   const long = sheet(["x".repeat(240), "a".repeat(120), "b", "c", "d", "e", "f", "200", "1 & 6"]);
-  expect(long).toMatchObject({ problems: [], notes: [], questions: [{ seconds: 90 }] });
+  expect(long).toMatchObject({ problems: [], notes: [], questions: [{ seconds: 180 }] });
   expect(long.questions[0]!.correct).toHaveLength(2);
   // Ten or more rows: the number in front has two digits.
   expect(sheet(["12", "Q?", "a", "b", "20", "1"]).questions[0]!.prompt).toBe("Q?");

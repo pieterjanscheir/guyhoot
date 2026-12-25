@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { Owl } from "@/components/Owl";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { createGame, saveQuiz, useEvening } from "@/lib/backend";
+import { createGame, saveQuiz, useEvening, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
 import { awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking } from "@/lib/engine";
-import { revengeQuiz } from "@/lib/quiz";
+import { revengeQuiz, withAccepted } from "@/lib/quiz";
 import { useHidden } from "./hidden";
 import { Teams } from "./Teams";
 import type { Game, Question } from "@/lib/types";
@@ -27,6 +27,9 @@ export function Finale({ game }: { game: Game }) {
   const winners = teams.length > 0
     ? teams.filter((other) => other.rank === 1).map((winner) => t("Team {name}", { name: t(TOKENS[winner.team]!.name) }))
     : ranked.filter((r) => r.rank === 1).map((r) => r.player.name);
+
+  const mine = useQuiz(game.quiz.id);
+  const learned = mine ? withAccepted(mine, game.quiz) : null;
 
   const revenge = () => run(async () => {
     const quiz = revengeQuiz(game.quiz, hard, { suffix: t("(revenge)"), description: t("The questions most of the room got wrong.") });
@@ -78,6 +81,7 @@ export function Finale({ game }: { game: Game }) {
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <button className="btn btn-main" disabled={busy} onClick={() => run(async () => router.push(`/host/${await createGame(game.quiz.id)}`))}>{t("Play again")}</button>
         {hard.length > 0 && <button className="btn" disabled={busy} onClick={revenge}>{hard.length === 1 ? t("Make a quiz of the hardest question") : t("Make a quiz of the {n} hardest", { n: hard.length })}</button>}
+        {learned && <button className="btn" disabled={busy} onClick={() => run(() => saveQuiz(learned.quiz, learned.quiz.updatedAt))}>{t("Keep “{answers}” in the quiz", { answers: learned.added.join(", ") })}</button>}
         <button className="btn" onClick={save}>{t("Download results")}</button>
         <Link className="btn" href="/library">{t("Your quizzes")}</Link>
       </div>

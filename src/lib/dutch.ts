@@ -192,6 +192,7 @@ export const dutch = {
   "Picture for option {n}": "Foto bij optie {n}",
   "Remove the picture of option {n}": "Foto bij optie {n} weghalen",
   "Leave the text next to a picture empty if it gives the answer away.": "Laat de tekst naast een foto leeg als die het antwoord verklapt.",
+  "Keep “{answers}” in the quiz": "Bewaar “{answers}” in de quiz",
   "Hide this": "Verberg dit",
   "The one you missed": "Die ene die je miste",
   "The {n} you missed": "De {n} die je miste",

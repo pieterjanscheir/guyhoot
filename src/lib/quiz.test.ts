@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { quizProblems } from "./engine";
-import { changeType, duplicateQuestion, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, parseQuizFile, revengeQuiz } from "./quiz";
+import { changeType, duplicateQuestion, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, parseQuizFile, revengeQuiz, withAccepted } from "./quiz";
 import { readyMadeQuizzes } from "./samples";
 import type { Question, QuestionType } from "./types";
 
@@ -85,4 +85,25 @@ describe("a quiz file from someone else", () => {
 it("drops right answers together with the options they point to", () => {
   const cloud = { type: "cloud", prompt: "p", options: [{ id: "a", text: "x" }], correct: ["a"] };
   expect(parseQuizFile(JSON.stringify({ title: "T", questions: [cloud] })).questions[0]).toMatchObject({ options: [], correct: [] });
+});
+
+describe("keeping what was counted as right", () => {
+  const typed = (accepted: string[], extra: Partial<Question> = {}): Question => ({ ...newQuestion("text"), id: "t", prompt: "Where?", accepted, ...extra });
+  const quiz = (...questions: Question[]) => ({ ...newQuiz(), id: "q", questions });
+  it("adds only what is new", () => {
+    const other = { ...newQuestion("choice"), id: "c" };
+    const mine = quiz(other, typed(["Oostende", "+"]));
+    const found = withAccepted(mine, quiz(typed(["Oostende", "+", "OOSTENDE!", "Ostend", "-"])))!;
+    expect(found.added).toEqual(["Ostend", "-"]);
+    expect(found.quiz).toEqual({ ...mine, questions: [other, typed(["Oostende", "+", "Ostend", "-"])] });
+    expect(withAccepted(found.quiz, quiz(typed(["Ostend"])))).toBeNull();
+  });
+  it("leaves a question alone that changed since, or that is full", () => {
+    const played = quiz(typed(["A", "B"]));
+    expect(withAccepted(quiz(typed(["A"], { prompt: "Who?" })), played)).toBeNull();
+    expect(withAccepted(quiz({ ...newQuestion("cloud"), id: "t", prompt: "Where?" }), played)).toBeNull();
+    expect(withAccepted(quiz(typed(["A"], { id: "gone" })), played)).toBeNull();
+    expect(withAccepted(quiz(typed(["A", ..."cdefghijk"])), played)).toBeNull();
+    expect(withAccepted(quiz(typed(["A", ..."cdefghij"])), played)!.added).toEqual(["B"]);
+  });
 });

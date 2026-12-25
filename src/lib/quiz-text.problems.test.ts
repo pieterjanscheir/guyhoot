@@ -59,7 +59,7 @@ it("reads seconds and double points, in English and Dutch", () => {
   expect(extra("dubbel")).toEqual([20, true]);
   expect(extra("DOUBLE 1")).toEqual([10, true]);
   expect(extra("31")).toEqual([45, false]);
-  expect(extra("500 seconds")).toEqual([90, false]);
+  expect(extra("500 seconds")).toEqual([180, false]);
   expect(extra("doubled")).toEqual([20, false]);
   // Nothing to win in a poll.
   expect(parseQuizText("Q?\n- a\n- b\n! double").questions[0]).toMatchObject({ type: "poll", double: false });

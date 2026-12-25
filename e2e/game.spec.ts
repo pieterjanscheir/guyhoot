@@ -327,4 +327,11 @@ test("a typed answer that was right after all", async ({ room }) => {
   await expect(bo.getByText("Not this time")).toBeVisible();
   await expect(h.getByText("1 got it")).toBeVisible();
   await expect(h.getByRole("list", { name: "Other answers" }).getByRole("listitem")).toHaveCount(1);
+  await h.getByRole("button", { name: "Final results" }).click();
+  const keep = h.getByRole("button", { name: "Keep “Adinkerke” in the quiz" });
+  await keep.click();
+  await expect(keep).toHaveCount(0);
+  await h.goto("/library");
+  await h.getByRole("listitem").filter({ hasText: "Coast" }).first().getByRole("link", { name: "Edit" }).click();
+  await expect(h.getByLabel("Accepted answer 2")).toHaveValue("Adinkerke");
 });

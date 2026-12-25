@@ -3,7 +3,7 @@ import { useMessage, useT, type Text } from "@/lib/i18n";
 import { compressImage } from "@/lib/download";
 import { isScored } from "@/lib/engine";
 import { newId } from "@/lib/ids";
-import { changeType, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
+import { changeType, MAX_ACCEPTED, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
 import { MAX_SPOT, MIN_SPOT } from "@/lib/spot";
 import type { Question, QuestionType } from "@/lib/types";
 import { PictureBoard } from "./PictureBoard";
@@ -150,7 +150,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, toolbar }: {
               })}
         </div>
         {q.options.some((o) => o.image) && <p className="mt-2 text-mist">{t("Leave the text next to a picture empty if it gives the answer away.")}</p>}
-        {q.type === "text" && q.accepted.length < 10 && (
+        {q.type === "text" && q.accepted.length < MAX_ACCEPTED && (
           <button className="btn mt-3" onClick={() => set({ accepted: [...q.accepted, ""] })}>{t("Add another spelling")}</button>
         )}
         {(q.type === "choice" || q.type === "poll" || q.type === "order") && q.options.length < MAX_OPTIONS && (

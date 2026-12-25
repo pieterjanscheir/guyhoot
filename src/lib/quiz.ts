@@ -1,13 +1,14 @@
-import { isScored, isTyped } from "./engine";
+import { isScored, isTyped, normalise } from "./engine";
 import { newId } from "./ids";
 import { MAX_SPOT, MIN_SPOT, place, type Spot } from "./spot";
 import type { Question, QuestionType, Quiz } from "./types";
 
 export const MAX_OPTIONS = 6;
+export const MAX_ACCEPTED = 10;
 export const MAX_QUESTIONS = 100;
 export const CHANGED_ELSEWHERE =
   "This quiz was changed on another device, so your last edit is not saved. Reload to see the newest version.";
-export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90];
+export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90, 120, 180];
 
 export function newQuestion(type: QuestionType = "choice"): Question {
   const options =
@@ -102,6 +103,21 @@ export function revengeQuiz(played: Quiz, questions: Question[], words: { suffix
   };
 }
 
+/** The quiz with the answers that were counted as right during a game added to it. Null when it knows them all. */
+export function withAccepted(mine: Quiz, played: Quiz): { quiz: Quiz; added: string[] } | null {
+  const added: string[] = [];
+  const questions = mine.questions.map((q) => {
+    const then = played.questions.find((p) => p.id === q.id);
+    // Rewritten since: its answers are about something else.
+    if (q.type !== "text" || then?.type !== "text" || then.prompt !== q.prompt) return q;
+    const known = new Set(q.accepted.map((a) => normalise(a) || a.trim()));
+    const fresh = then.accepted.filter((a) => !known.has(normalise(a) || a.trim())).slice(0, Math.max(0, MAX_ACCEPTED - q.accepted.length));
+    added.push(...fresh);
+    return fresh.length ? { ...q, accepted: [...q.accepted, ...fresh] } : q;
+  });
+  return added.length ? { quiz: { ...mine, questions }, added } : null;
+}
+
 const IMAGE_SOURCE =
   /^(data:image\/(jpeg|png|webp);base64,|https:\/\/[a-z0-9.-]+\.convex\.cloud\/api\/storage\/)/;
 
@@ -151,7 +167,7 @@ export function parseQuizFile(json: string): Quiz {
       options: bare ? [] : options,
       correct: bare ? [] : [...new Set<string>((Array.isArray(q.correct) ? q.correct : []).map((c: unknown) => ids.get(String(c))).filter(Boolean))],
       accepted: (Array.isArray(q.accepted) ? q.accepted : [])
-        .slice(0, 10)
+        .slice(0, MAX_ACCEPTED)
         .map((a: unknown) => str(a, 80)),
       ...(q.type === "estimate" && {
         target: Number.isFinite(q.target) ? q.target : undefined,

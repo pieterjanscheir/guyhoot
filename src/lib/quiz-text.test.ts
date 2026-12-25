@@ -76,7 +76,7 @@ test("never drops or shortens anything silently", () => {
 test("time and double points", () => {
   expect(one("Q?\n* a\n- b\n! 30 double")).toMatchObject({ seconds: 30, double: true });
   expect(one("Q?\n- a\n- b\n! 25 double")).toMatchObject({ type: "poll", seconds: 30, double: false });
-  expect(one("Q?\ntrue\n! 500").seconds).toBe(90);
+  expect(one("Q?\ntrue\n! 500").seconds).toBe(180);
 });
 
 test("names what it cannot read and keeps the rest", () => {

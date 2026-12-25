@@ -128,3 +128,23 @@ test("a quiz shared with someone else", async ({ room, browser, baseURL }) => {
   await friend.goto(link);
   await expect(friend.getByText("This quiz is not shared any more")).toBeVisible();
 });
+
+test("a picture as an answer reaches every phone", async ({ room, browser, baseURL }) => {
+  const h = await room.open();
+  await write(h, "Dots", "Which one?\n* Dot\n- Nothing");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await h.getByLabel("Picture for option 1").setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await h.getByRole("textbox", { name: "Option 1" }).fill("");
+  await h.getByRole("button", { name: "Host" }).click();
+  await h.waitForURL(/\/host\/\d{6}/);
+  const ann = await device(browser, baseURL!);
+  await sit(ann, h.url().split("/").pop()!, "Ann");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  const picture = ann.getByRole("img", { name: "Picture 1" });
+  await expect(picture).toHaveAttribute("src", /^http.*\/api\/storage\//);
+  // Loaded, and not only asked for.
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await ann.getByRole("button", { name: /Picture 1/ }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+});
