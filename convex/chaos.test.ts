@@ -29,7 +29,7 @@ const step = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: fc.constant("join" as const), who }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("leave" as const), who }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("lock" as const, "auto" as const, "calm" as const), on: fc.boolean() }) },
-  { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("claim" as const, "drop" as const, "more" as const, "steal" as const) }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("claim" as const, "drop" as const, "more" as const, "accept" as const, "steal" as const) }) },
 );
 
 it("keeps answers secret, scores sane and strangers out, in any order of events", { timeout: 60_000 }, async () => {
@@ -58,6 +58,7 @@ it("keeps answers secret, scores sane and strangers out, in any order of events"
           case "auto": return t.mutation(api.games.setAuto, { owner, pin, auto: s.on });
           case "calm": return t.mutation(api.games.setCalm, { owner, pin, calm: s.on });
           case "more": return t.mutation(api.games.extend, { owner, pin, index: g.index });
+          case "accept": return t.mutation(api.games.accept, { owner, pin, questionId: q?.id ?? "none", text: "x" });
           case "drop": return t.mutation(api.games.dropRemote, { owner, pin });
           case "claim":
             await t.mutation(api.games.inviteRemote, { owner, pin, code });

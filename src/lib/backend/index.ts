@@ -34,6 +34,7 @@ export const {
   setLocked,
   shuffleGame,
   setAuto,
+  acceptAnswer,
   extendQuestion,
   setTeams,
   setCalm,

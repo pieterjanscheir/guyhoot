@@ -99,6 +99,7 @@ export default defineSchema({
     score: v.number(),
     streak: v.number(),
     bestStreak: v.number(),
+    streakBefore: v.optional(v.number()),
     correctCount: v.number(),
     correctMs: v.number(),
     bigHootOn: v.union(v.string(), v.null()),

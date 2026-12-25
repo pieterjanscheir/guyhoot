@@ -39,6 +39,7 @@ describe("a stranger", () => {
       setTeams: () => t.mutation(api.games.setTeams, { ...as, teams: 2 }),
       shuffle: () => t.mutation(api.games.shuffle, as),
       extend: () => t.mutation(api.games.extend, { ...as, index: -1 }),
+      accept: () => t.mutation(api.games.accept, { ...as, questionId: "x", text: "x" }),
       setAuto: () => t.mutation(api.games.setAuto, { ...as, auto: true }),
     };
     const before = await t.query(api.games.host, { owner, pin });

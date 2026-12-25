@@ -24,6 +24,7 @@ const action = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constant("team" as const), id, n: fc.integer({ min: -1, max: 5 }) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("shuffle" as const) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("extend" as const) }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant("accept" as const), text: fc.constantFrom("12", "") }) },
 );
 type Action = typeof action extends fc.Arbitrary<infer A> ? A : never;
 
@@ -38,6 +39,7 @@ function apply(g: Game, a: Action, now: number): Game {
     case "auto": return e.setAuto(g, a.on, now);
     case "teams": return e.setTeams(g, a.n);
     case "team": return e.pickTeam(g, a.id, a.n);
+    case "accept": return e.accept(g, q?.id ?? "none", a.text);
     case "extend": return e.extend(g, g.index, now);
     case "shuffle": return e.shuffle(g, () => 0.3);
   }

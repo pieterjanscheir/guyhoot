@@ -6,6 +6,8 @@ import { SlowPicture } from "@/components/SlowPicture";
 import { useHidden } from "./hidden";
 import { Token, TOKENS } from "@/components/Token";
 import { Owl } from "@/components/Owl";
+import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
+import { acceptAnswer } from "@/lib/backend";
 import { amount, currentQuestion, isMultiple, normalise, shownOptions } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
@@ -164,6 +166,7 @@ function grouped(answers: Answer[]): { key: string; text: string; count: number 
 function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; answers: Answer[]; reveal: boolean }) {
   const t = useT();
   const [hidden, hide] = useHidden(pin, q.id);
+  const { run, error, busy } = useAction();
   if (!reveal) return <p className="text-center text-3xl text-mist">{t("Type your answer on your phone")}</p>;
   const others = grouped(answers.filter((a) => !a.correct)).filter((o) => !hidden.has(o.key)).slice(0, 8);
   return (
@@ -172,9 +175,15 @@ function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; a
       <p className="mt-4 text-2xl">{t("{n} got it", { n: answers.filter((a) => a.correct).length })}</p>
       {others.length > 0 && (
         <ul className="mt-6 flex flex-wrap justify-center gap-2 text-xl" aria-label={t("Other answers")}>
-          {others.map((o) => <li key={o.text} className="max-w-full"><button className="max-w-full rounded-full bg-moss px-4 py-1.5 break-words hover:line-through" title={t("Hide this")} onClick={() => hide(o.key)}>{o.text}{o.count > 1 && ` ×${o.count}`}</button></li>)}
+          {others.map((o) => (
+            <li key={o.text} className="flex max-w-full items-center rounded-full bg-moss">
+              <button className="min-w-0 py-1.5 pl-4 break-words hover:line-through" title={t("Hide this")} onClick={() => hide(o.key)}>{o.text}{o.count > 1 && ` ×${o.count}`}</button>
+              <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, q.id, o.text))}>✓</ConfirmButton>
+            </li>
+          ))}
         </ul>
       )}
+      <ErrorText>{error}</ErrorText>
     </div>
   );
 }

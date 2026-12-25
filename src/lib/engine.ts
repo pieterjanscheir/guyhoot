@@ -490,6 +490,8 @@ function speedBonus(q: Question, ms: number): number {
   return Math.round(SPEED_POINTS * (1 - Math.min(1, ms / (q.seconds * 1000))));
 }
 
+const basePoints = (game: Game, q: Question, a: Answer) => BASE_POINTS + (game.calm ? 0 : speedBonus(q, a.ms));
+
 type Verdict = { correct: boolean | null; base?: number };
 
 /**
@@ -536,6 +538,7 @@ function closeQuestion(game: Game, now: number): Game {
     const next = { ...player, previousRank: ranks.get(player.id) ?? null };
     if (isScored(q)) {
       const correct = verdicts[player.id]?.correct ?? false;
+      next.streakBefore = player.streak;
       next.streak = correct ? player.streak + 1 : 0;
       next.bestStreak = Math.max(player.bestStreak, next.streak);
       if (a && correct) {
@@ -544,7 +547,7 @@ function closeQuestion(game: Game, now: number): Game {
       }
     }
     if (a) {
-      const { correct, base = BASE_POINTS + (game.calm ? 0 : speedBonus(q, a.ms)) } = verdicts[player.id]!;
+      const { correct, base = basePoints(game, q, a) } = verdicts[player.id]!;
       const wanted = pointsFor(q, a, correct, next.streak, base);
       next.score = Math.max(0, player.score + wanted);
       scored[player.id] = { ...a, correct, points: next.score - player.score };
@@ -556,6 +559,41 @@ function closeQuestion(game: Game, now: number): Game {
     "reveal",
     now,
   );
+}
+
+/**
+ * The host counts a typed answer as right after all, for everyone who gave it.
+ * They end up where they would have been if it had been in the quiz from the start.
+ */
+export function accept(game: Game, questionId: string, text: string): Game {
+  const old = currentQuestion(game);
+  if (game.phase !== "reveal" || old?.id !== questionId || old.type !== "text") return game;
+  const q = { ...old, accepted: [...old.accepted, text] };
+  const given = { ...game.answers[q.id] };
+  const players = { ...game.players };
+  for (const [id, a] of Object.entries(given)) {
+    const player = players[id];
+    if (!player || a.correct || !isCorrect(q, a)) continue;
+    const streak = (player.streakBefore ?? 0) + 1;
+    const points = pointsFor(q, a, true, streak, basePoints(game, q, a));
+    given[id] = { ...a, correct: true, points };
+    players[id] = {
+      ...player,
+      streak,
+      bestStreak: Math.max(player.bestStreak, streak),
+      correctCount: player.correctCount + 1,
+      correctMs: player.correctMs + a.ms,
+      score: player.score - (a.points ?? 0) + points,
+    };
+  }
+  // Only what someone really answered.
+  if (Object.keys(given).every((id) => given[id] === game.answers[q.id]![id])) return game;
+  return {
+    ...game,
+    players,
+    answers: { ...game.answers, [q.id]: given },
+    quiz: { ...game.quiz, questions: game.quiz.questions.map((other) => (other === old ? q : other)) },
+  };
 }
 
 /* ---------- reading ---------- */

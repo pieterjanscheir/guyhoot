@@ -58,6 +58,8 @@ export type Player = {
   score: number;
   streak: number;
   bestStreak: number;
+  /** The streak before the latest question, for when an answer turns out to be right after all. */
+  streakBefore?: number;
   correctCount: number;
   /** Total response time over correct answers, for the "quickest" award. */
   correctMs: number;

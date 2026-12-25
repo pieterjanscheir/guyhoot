@@ -25,6 +25,41 @@ function round(g: Game, says: Record<string, Say>): Game {
 const next = (g: Game) => (g.phase === "reveal" ? e.advance(g, 0) : g);
 const play = (g: Game, ...rounds: Record<string, Say>[]) => rounds.reduce((now, says) => round(next(now), says), g);
 
+describe("an answer that was right after all", () => {
+  const typed = (id: string, extra: Partial<Question> = {}) => ask(id, { type: "text", options: [], correct: [], accepted: ["Oostende"], ...extra });
+  const quiz = (accepted: string[]) => quizOf(typed("1"), typed("2", { accepted, double: true }), typed("3"));
+  const seats = (accepted: string[]) => seat(quiz(accepted), "Ann", "Bo", "Cas", "Dee");
+  const rounds: Record<string, Say>[] = [
+    { Ann: { text: "oostende" }, Bo: { text: "Oostende", ms: 4000 }, Cas: { text: "?" } },
+    { Ann: { text: "Ostend", ms: 2000 }, Bo: { text: "OSTEND!", ms: 3000, hoot: true }, Cas: { text: "Gent", hoot: true }, Dee: { text: "Oostende" } },
+  ];
+  const late = play(seats(["Oostende"]), ...rounds);
+  it("puts everyone where they would have been", () => {
+    const fixed = e.accept(late, "2", "Ostend");
+    expect(fixed).toEqual(play(seats(["Oostende", "Ostend"]), ...rounds));
+    expect(fixed.players.Bo).toMatchObject({ streak: 2, bestStreak: 2, correctCount: 2 });
+    expect(fixed.players.Cas).toBe(late.players.Cas);
+    expect(e.report(fixed)[1]!.correct).toBe(3);
+    expect(e.playerView(fixed, "Bo")!.result).toMatchObject({ correct: true });
+    // And the game goes on from there.
+    const last = { Ann: { text: "Oostende" }, Bo: { text: "no" } };
+    expect(play(fixed, last)).toEqual(play(play(seats(["Oostende", "Ostend"]), ...rounds), last));
+  });
+  it("only counts what was given, for a typed question that is on the screen", () => {
+    for (const [id, text] of [["2", "Oostende"], ["2", "Brugge"], ["1", "Ostend"], ["2", ""]] as const) expect(e.accept(late, id, text), text).toBe(late);
+    expect(e.accept(e.advance(late, 0), "2", "Ostend").phase).toBe("standings");
+    expect(e.accept(e.advance(late, 0), "2", "Ostend").players).toBe(late.players);
+    const choice = play(seat(quizOf(ask("1")), "Ann"), { Ann: { pick: "b" } });
+    expect(e.accept(choice, "1", "")).toBe(choice);
+    const lobby = seats(["Oostende"]);
+    expect(e.accept(lobby, "1", "")).toBe(lobby);
+  });
+  it("works for a game that started before this existed", () => {
+    const old = { ...late, players: { ...late.players, Ann: { ...late.players.Ann!, streakBefore: undefined } } };
+    expect(e.accept(old, "2", "Ostend").players.Ann!.streak).toBe(1);
+  });
+});
+
 describe("awards", () => {
   const five = quizOf(ask("1"), ask("2"), ask("3"), ask("4"));
   it("go to the best, wherever they sit", () => {

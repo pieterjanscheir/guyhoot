@@ -186,6 +186,8 @@ export const dutch = {
   "{n} of {total} answered": "{n} van {total} hebben geantwoord",
   "{n} s": "{n} s",
   "After this: {question}": "Hierna: {question}",
+  "Count “{answer}” as right": "Reken “{answer}” goed",
+  "Count as right?": "Goed rekenen?",
   "Hide this": "Verberg dit",
   "The one you missed": "Die ene die je miste",
   "The {n} you missed": "De {n} die je miste",

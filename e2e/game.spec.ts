@@ -1,4 +1,4 @@
-import { accessible, end, expect, start, test } from "./room";
+import { accessible, end, expect, start, test, write } from "./room";
 
 const BELGIUM = "Belgium, more or less";
 
@@ -306,4 +306,25 @@ test("the big screen reads aloud", async ({ room }) => {
   await tap.click();
   await expect.poll(said).toMatch(/Right answer: Three\|Dutch, French and German\.$/);
   await expect(tap).toHaveCount(0);
+});
+
+test("a typed answer that was right after all", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Coast", "Where does the tram start?\n= De Panne");
+  const pin = await room.host(h, "Coast");
+  const ann = await room.join(pin, "Ann");
+  const bo = await room.join(pin, "Bo");
+  await start(h);
+  for (const [phone, text] of [[ann, "Adinkerke"], [bo, "Paris"]] as const) {
+    await phone.getByLabel("Your answer").fill(text);
+    await phone.getByRole("button", { name: "Send" }).click();
+  }
+  await expect(ann.getByText("Not this time")).toBeVisible();
+  await accessible(h, "typed answers");
+  await h.getByRole("button", { name: "Count “Adinkerke” as right" }).click();
+  await h.getByRole("button", { name: "Count as right?" }).click();
+  await expect(ann.getByText("Spot on")).toBeVisible();
+  await expect(bo.getByText("Not this time")).toBeVisible();
+  await expect(h.getByText("1 got it")).toBeVisible();
+  await expect(h.getByRole("list", { name: "Other answers" }).getByRole("listitem")).toHaveCount(1);
 });

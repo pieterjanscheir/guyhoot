@@ -85,7 +85,7 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
   const after = rule(() => step(before));
   if (after === before) return;
 
-  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, calm, auto, closedAt } = after;
+  const { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, calm, auto, closedAt, quiz } = after;
   let { nextPin } = after;
   if (phase === "finished" && doc.phase !== "finished") {
     const later = await ctx.db
@@ -94,7 +94,7 @@ async function change(ctx: MutationCtx, doc: Doc<"games">, step: (game: Game) =>
       .take(NEARBY_GAMES);
     nextPin = engine.preparedNext(doc, later, Date.now());
   }
-  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, calm, auto, nextPin, closedAt });
+  await ctx.db.patch(doc._id, { phase, index, phaseStartedAt, phaseEndsAt, locked, teams, calm, auto, nextPin, closedAt, ...(quiz !== before.quiz && { quiz }) });
   for (const row of players) {
     const next = after.players[row.id];
     if (next && next !== before.players[row.id]) await ctx.db.patch(row._id, next);
@@ -269,6 +269,12 @@ export const setAuto = mutation({
   args: { owner: v.string(), pin: v.string(), auto: v.boolean() },
   handler: async (ctx, { owner, pin, auto }) =>
     change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setAuto(g, auto, Date.now())),
+});
+
+export const accept = mutation({
+  args: { owner: v.string(), pin: v.string(), questionId: v.string(), text: v.string() },
+  handler: async (ctx, { owner, pin, questionId, text }) =>
+    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.accept(g, questionId, text)),
 });
 
 /* ---------- the host's phone ---------- */

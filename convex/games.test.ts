@@ -319,6 +319,24 @@ it("extra time holds back the clock that was already running", async () => {
   expect(await game()).toEqual(closed);
 });
 
+it("stores an answer that was right after all, and only for this game", async () => {
+  const { t } = await setup();
+  const quiz = readyMadeQuizzes.find((q) => q.id === "ready-christmas")!;
+  const only = { ...quiz, id: "typed", questions: [{ ...quiz.questions[0]!, id: "t", type: "text" as const, options: [], correct: [], accepted: ["Oostende"], image: undefined }] };
+  await t.mutation(api.quizzes.save, { owner, quiz: only });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "typed" });
+  await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look: { body: 0, eyes: 0, hat: 0 } });
+  for (const phase of ["lobby", "ready"]) await t.mutation(api.games.advance, { owner, pin, from: { phase, index: phase === "lobby" ? -1 : 0 } });
+  await t.mutation(api.games.answer, { pin, playerId: ann, questionId: "t", choices: [], text: "Ostend", bigHoot: true });
+  await t.mutation(api.games.advance, { owner, pin, from: { phase: "question", index: 0 } });
+  await t.mutation(api.games.accept, { owner, pin, questionId: "t", text: "Ostend" });
+  const game = (await t.query(api.games.host, { owner, pin }))!;
+  expect(game.quiz.questions[0]!.accepted).toEqual(["Oostende", "Ostend"]);
+  expect(game.players[ann]).toMatchObject({ score: 300, streak: 1, correctCount: 1 });
+  expect(game.answers.t![ann]).toMatchObject({ correct: true, points: 300 });
+  expect((await t.query(api.quizzes.get, { owner, id: "typed" }))!.questions[0]!.accepted).toEqual(["Oostende"]);
+});
+
 it("stores and plays an order question and a word cloud", async () => {
   const { t } = await setup();
   const quiz = readyMadeQuizzes.find((q) => q.id === "ready-christmas")!;

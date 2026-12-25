@@ -270,6 +270,9 @@ export async function shuffleGame(pin: string): Promise<void> {
 export async function setAuto(pin: string, auto: boolean): Promise<void> {
   await mutate(api.games.setAuto, { owner: ownerKey(), pin, auto });
 }
+export async function acceptAnswer(pin: string, questionId: string, text: string): Promise<void> {
+  await mutate(api.games.accept, { owner: ownerKey(), pin, questionId, text });
+}
 export async function extendQuestion(pin: string, index: number, key?: string): Promise<void> {
   await mutate(api.games.extend, { owner: key ?? ownerKey(), pin, index });
 }

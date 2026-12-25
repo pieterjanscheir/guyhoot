@@ -61,10 +61,12 @@ export function showModal(dialog: HTMLDialogElement | null) {
   if (dialog && !dialog.open) dialog.showModal();
 }
 
-export function ConfirmButton({ onConfirm, children, confirm, disabled, className = "" }: {
+export function ConfirmButton({ onConfirm, children, confirm, label, disabled, className = "" }: {
   onConfirm: () => void;
   children: React.ReactNode;
   confirm: string;
+  /** For when the button shows only a sign. */
+  label?: string;
   disabled?: boolean;
   className?: string;
 }) {
@@ -78,6 +80,7 @@ export function ConfirmButton({ onConfirm, children, confirm, disabled, classNam
     <button
       type="button"
       disabled={disabled}
+      aria-label={asking ? undefined : label}
       className={`btn ${className} ${asking ? "!bg-bad !text-bark" : ""}`}
       onClick={() => {
         if (asking) onConfirm();
