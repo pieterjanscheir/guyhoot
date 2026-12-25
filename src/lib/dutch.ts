@@ -14,6 +14,7 @@ export const dutch = {
   "host one yourself": "geef er zelf een",
   "Light colours": "Lichte kleuren",
   "Dark colours": "Donkere kleuren",
+  "Waiting for {names}": "Wachten op {names}",
   "Language": "Taal",
 
   // Everywhere

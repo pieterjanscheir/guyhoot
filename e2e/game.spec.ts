@@ -342,3 +342,20 @@ test("a typed answer that was right after all", async ({ room }) => {
   await h.getByRole("listitem").filter({ hasText: "Coast" }).first().getByRole("link", { name: "Edit" }).click();
   await expect(h.getByLabel("Accepted answer 2")).toHaveValue("Adinkerke");
 });
+
+test("the big screen says who the room is waiting for", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const [ann, bo, cas] = [await room.join(pin, "Ann"), await room.join(pin, "Bo"), await room.join(pin, "Cas")];
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  const answer = (p: typeof ann) => p.locator("form button").first().click();
+  await answer(ann);
+  await expect(h.getByText("1 of 3 in")).toBeVisible();
+  await expect(h.getByText("Waiting for")).toHaveCount(0);
+  await answer(bo);
+  await expect(h.getByText("Waiting for Cas")).toBeVisible();
+  await accessible(h, "waiting for someone");
+  await answer(cas);
+  await expect(h.getByText("Waiting for")).toHaveCount(0);
+});

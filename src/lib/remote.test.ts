@@ -35,6 +35,20 @@ it("lists what else was typed, once the answer is out", () => {
   expect(e.remoteView(e.accept(open, "2", "Bat")).others.map((o) => o.text)).toEqual(["Wren"]);
 });
 
+it("names the last ones who still have to answer", () => {
+  let g: Game = ["Bo", "Cas", "Dee", "Eva"].reduce((all, id) => e.join(all, { id, name: id, look: { body: 0, eyes: 0, hat: 0 } }, 0), { ...game, phase: "question", index: 1, phaseEndsAt: 10_000 } as Game);
+  const seen = [e.stragglers(g)];
+  for (const id of ["Ann", "Bo", "Cas", "Dee"]) {
+    g = e.submitAnswer(g, id, { questionId: "2", choices: [], text: "x", bigHoot: false }, 5000);
+    seen.push(e.stragglers(g));
+  }
+  expect(seen).toEqual([[], [], [], ["Dee", "Eva"], ["Eva"]]);
+  expect(e.remoteView(g).waitingFor).toEqual(["Eva"]);
+  expect(e.stragglers(e.advance(g, 6000))).toEqual([]);
+  expect(e.stragglers({ ...g, index: 0 })).toEqual([]);
+  expect(JSON.stringify(e.playerView(g, "Ann"))).not.toContain("Eva");
+});
+
 it("never tells a player about it", () => {
   const view = JSON.stringify(e.playerView({ ...game, remote: "the-key", remoteCode: "the-code" }, "Ann"));
   expect(view).not.toMatch(/the-key|the-code/);

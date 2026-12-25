@@ -31,6 +31,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Rude words:** click a word in a cloud, or a typed answer, and it leaves the big screen.
 - **Reactions:** between questions phones can send 👏 😂 😮 🔥 ❤️, which float over the big screen.
 - **Music:** quiet and made up on the spot, off until the host turns it on.
+- **Waiting for:** when one or two people still have to answer, the big screen says who.
 - **More time:** *+10 seconds* keeps a question open longer.
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. Runs entirely in the browser.

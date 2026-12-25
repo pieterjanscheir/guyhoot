@@ -79,6 +79,7 @@ function Remote({ view }: { view: RemoteView }) {
       {phase === "question" && question?.type !== "slide" && (
         <p className="flex justify-between text-lg"><span>{t("{n} of {total} answered", { n: view.answered, total: view.players })}</span><span className="font-bold tabular-nums">{t("{n} s", { n: seconds })}</span></p>
       )}
+      {view.waitingFor.length > 0 && <p className="text-mist break-words">{t("Waiting for {names}", { names: view.waitingFor.join(" & ") })}</p>}
       {question && view.others.length > 0 && (
         <section>
           <h2 className="font-bold">{t("Other answers")}</h2>

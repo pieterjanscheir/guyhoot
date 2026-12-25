@@ -8,7 +8,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer } from "@/lib/backend";
-import { amount, currentQuestion, grouped, isMultiple, shownOptions } from "@/lib/engine";
+import { amount, currentQuestion, grouped, isMultiple, shownOptions, stragglers } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
@@ -27,6 +27,7 @@ export function Round({ game }: { game: Game }) {
   const answers = Object.values(game.answers[q.id] ?? {});
   const total = Object.keys(game.players).length;
   const { phase } = game;
+  const waiting = stragglers(game);
 
   if (q.type === "slide")
     return (
@@ -52,6 +53,8 @@ export function Round({ game }: { game: Game }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 py-6">
+      {/* In a corner, so the answers stay where they are. */}
+      {waiting.length > 0 && <p className="pointer-events-none fixed right-5 bottom-5 z-10 max-w-[80vw] animate-rise truncate rounded-full bg-amber px-5 py-2 text-xl font-bold text-bark">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
       <div className="flex items-center gap-6">
         <h1 className="flex-1 text-3xl font-extrabold break-words sm:text-5xl">{q.prompt}</h1>
         {phase === "question" && game.phaseEndsAt !== null && (

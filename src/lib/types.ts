@@ -153,6 +153,8 @@ export type RemoteView = {
   players: number;
   answered: number;
   question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string } | null;
+  /** The last one or two who have not answered. */
+  waitingFor: string[];
   /** Typed answers that were wrong, so the host can still count one as right. */
   others: { key: string; text: string; count: number }[];
   /** The question after this one. */

@@ -806,6 +806,17 @@ export function grouped(answers: Pick<Answer, "text" | "ms">[]): { key: string; 
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
+const FEW = 2;
+
+/** The last one or two the room is waiting for. Empty as long as that is most of the room. */
+export function stragglers(game: Game): string[] {
+  const q = currentQuestion(game);
+  if (game.phase !== "question" || !q || q.type === "slide") return [];
+  const given = game.answers[q.id] ?? {};
+  const left = Object.values(game.players).filter((p) => !given[p.id]).map((p) => p.name);
+  return left.length <= FEW && Object.keys(given).length > left.length ? left : [];
+}
+
 /** Needs only the answers to the current question. */
 export function remoteView(game: Game): RemoteView {
   const q = currentQuestion(game);
@@ -820,6 +831,7 @@ export function remoteView(game: Game): RemoteView {
     players: Object.keys(game.players).length,
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
     question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note },
+    waitingFor: stragglers(game),
     others: phase === "reveal" && q?.type === "text" ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
     upNext: phase === "finished" ? undefined : quiz.questions[index + 1]?.prompt,
   };
