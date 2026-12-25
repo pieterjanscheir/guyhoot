@@ -37,16 +37,20 @@ export function leaveSeat(pin: string) {
   if (id && lastSeat(pin) === id) localStorage.removeItem(LAST);
 }
 
-const PLAYER = "guyhoot:player";
-
-/** Who this browser is on the lists of shared quizzes. */
-export function thisBrowser(): string {
-  const known = localStorage.getItem(PLAYER);
+/** A secret that is made once and then stays in this browser. */
+function lasting(name: string): string {
+  const known = localStorage.getItem(name);
   if (known) return known;
   const id = newId();
-  remember(localStorage, PLAYER, id);
+  remember(localStorage, name, id);
   return id;
 }
+
+/** Who this browser is on the lists of shared quizzes. */
+export const thisBrowser = (): string => lasting("guyhoot:player");
+
+/** What this phone moves games on with, once a host has let it. */
+export const remoteKey = (): string => lasting("guyhoot:remote");
 
 const ME = "guyhoot:me";
 type Me = { name: string; look: Look };

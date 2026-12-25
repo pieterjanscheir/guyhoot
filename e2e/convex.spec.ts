@@ -49,6 +49,25 @@ test("separate devices play one game, and a stranger cannot host it", async ({ r
   await expect(bo.getByText("2nd")).toBeVisible();
 });
 
+test("the first phone to scan the code is the remote control, and no other", async ({ room, browser, baseURL }) => {
+  const h = await room.open();
+  await write(h, "Remote", "First?\n* yes\n- no");
+  const pin = await room.host(h, "Remote");
+  await sit(await device(browser, baseURL!), pin, "Ann");
+  await h.getByRole("button", { name: "Remote control" }).click();
+  const link = (await h.getByRole("link", { name: "Open the remote control" }).getAttribute("href"))!;
+  const [mine, late] = [await device(browser, baseURL!), await device(browser, baseURL!)];
+  await mine.goto(link);
+  await expect(h.getByText("Your phone is connected")).toBeVisible();
+  await late.goto(link);
+  await expect(late.getByText("That code does not work any more")).toBeVisible();
+  await mine.getByRole("button", { name: "Start" }).click();
+  await expect(mine.getByText("yes")).toBeVisible();
+  await expect(h.getByRole("button", { name: "Skip ahead" })).toBeAttached();
+  await h.getByRole("button", { name: "Disconnect the phone" }).click();
+  await expect(mine.getByText("This phone is not the remote control")).toBeVisible();
+});
+
 test("a full room joins and answers at the same moment", async () => {
   test.setTimeout(90_000);
   const url = process.env.E2E_CONVEX_URL!;

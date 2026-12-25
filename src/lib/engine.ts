@@ -13,6 +13,7 @@ import type {
   PlayerView,
   Question,
   Quiz,
+  RemoteView,
   TeamStanding,
 } from "./types";
 
@@ -652,6 +653,42 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
         : [],
     teamCount: game.teams ?? 0,
     nextPin: game.phase === "finished" || game.phase === "lobby" ? game.nextPin : undefined,
+  };
+}
+
+/* ---------- the host's phone ---------- */
+
+/** One phone serves the whole evening, so also the rounds that are prepared or come later. */
+export const sameEvening = (game: Pick<Game, "phase" | "createdAt">, now: number): boolean =>
+  game.phase !== "finished" && now - game.createdAt < SAME_EVENING_MS;
+
+/** The phone of the host's previous game, if that was this evening. */
+export const inheritedRemote = (previous: Pick<Game, "remote" | "createdAt"> | null | undefined, now: number): string | undefined =>
+  previous && now - previous.createdAt < SAME_EVENING_MS ? previous.remote : undefined;
+
+/** The code works once. The phone that used it may ask again, after a lost reply. */
+export function checkClaim(game: Pick<Game, "remote" | "remoteCode">, code: string, key: string): void {
+  if (game.remote === key) return;
+  if (!game.remoteCode || game.remoteCode !== code || !/^[0-9a-f]{24}$/.test(key))
+    throw new GameError("That code does not work any more. Press 📱 on the big screen for a new one.");
+}
+
+/** Needs only the answers to the current question. */
+export function remoteView(game: Game): RemoteView {
+  const q = currentQuestion(game);
+  const { pin, phase, index, phaseEndsAt, quiz, nextPin } = game;
+  return {
+    pin,
+    title: quiz.title,
+    phase,
+    index,
+    total: quiz.questions.length,
+    phaseEndsAt,
+    players: Object.keys(game.players).length,
+    answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
+    question: q && { type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note },
+    upNext: phase === "finished" ? undefined : quiz.questions[index + 1]?.prompt,
+    nextPin,
   };
 }
 

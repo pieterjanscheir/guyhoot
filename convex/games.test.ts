@@ -382,3 +382,42 @@ it("keeps the choice that speed does not count, and only for the host", async ()
   await wait(0);
   expect(Object.values((await game()).players).map((p) => p.score)).toEqual([100, 100]);
 });
+
+it("lets one phone of the host move the game on, for the whole evening", async () => {
+  const { t, pin, game } = await setup();
+  const prepared = await t.mutation(api.games.create, { owner, quizId: "sample-winter" });
+  const phone = "f".repeat(24);
+  const thief = "e".repeat(24);
+  const code = "c".repeat(24);
+  const see = (key: string, which = pin) => t.query(api.games.remote, { pin: which, key });
+  const from = { phase: "lobby", index: -1 };
+  await expect(t.mutation(api.games.inviteRemote, { owner: thief, pin, code })).rejects.toThrow(/Only the host/);
+  await expect(t.mutation(api.games.inviteRemote, { owner, pin, code: "1" })).rejects.toThrow(/Try again/);
+  await expect(t.mutation(api.games.claimRemote, { pin, code, key: phone })).rejects.toThrow(/does not work/);
+  await t.mutation(api.games.inviteRemote, { owner, pin, code });
+  await t.mutation(api.games.claimRemote, { pin, code, key: phone });
+  await t.mutation(api.games.claimRemote, { pin, code, key: phone });
+  await expect(t.mutation(api.games.claimRemote, { pin, code, key: thief })).rejects.toThrow(/does not work/);
+
+  expect(await see(thief)).toBeNull();
+  expect(await see(phone)).toMatchObject({ phase: "lobby", players: 2, question: null });
+  expect(await see(phone, prepared)).toMatchObject({ phase: "lobby", players: 0 });
+  await expect(t.mutation(api.games.advance, { owner: thief, pin, from })).rejects.toThrow(/Only the host/);
+  await t.mutation(api.games.advance, { owner: phone, pin, from });
+  expect((await game()).phase).toBe("ready");
+  expect((await see(phone))!.question!.answers).toHaveLength(1);
+  // It moves the game on and nothing else.
+  expect(await t.query(api.games.host, { owner: phone, pin })).toBeNull();
+  await expect(t.mutation(api.games.setLocked, { owner: phone, pin, locked: true })).rejects.toThrow(/Only the host/);
+  expect(JSON.stringify(await t.query(api.games.play, { pin, playerId: ann }))).not.toContain(phone);
+
+  await t.mutation(api.games.end, { owner: phone, pin });
+  const later = await t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  expect(await see(phone, later)).toMatchObject({ phase: "lobby" });
+  expect((await see(phone))!.nextPin).toBe(later);
+  await t.mutation(api.games.dropRemote, { owner, pin: later });
+  expect(await see(phone, later)).toBeNull();
+  expect(await see(phone, prepared)).toBeNull();
+  // Still linked to the finished game, which no longer points anywhere.
+  expect((await see(phone))!.nextPin).toBeUndefined();
+});

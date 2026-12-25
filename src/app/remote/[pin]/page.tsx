@@ -1,0 +1,95 @@
+"use client";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Connection } from "@/components/Connection";
+import { useSecondsLeft } from "@/components/MoonTimer";
+import { nextStep } from "@/components/next-step";
+import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
+import { advanceGame, claimRemote, endGame, extendQuestion, useRemoteGame } from "@/lib/backend";
+import { useMessage, useT } from "@/lib/i18n";
+import { remoteKey } from "@/lib/seat";
+import type { RemoteView } from "@/lib/types";
+import { useWakeLock } from "@/lib/wake-lock";
+
+/** The host's own phone: what comes, what is right, and the button that moves the game on. */
+export default function RemotePage() {
+  const t = useT();
+  const message = useMessage();
+  const { pin } = useParams<{ pin: string }>();
+  const [claiming, setClaiming] = useState(true);
+  const [refused, setRefused] = useState<string | null>(null);
+  const view = useRemoteGame(pin);
+
+  useEffect(() => {
+    const code = /^#([0-9a-f]{24})$/.exec(location.hash)?.[1];
+    if (!code) return setClaiming(false);
+    claimRemote(pin, code)
+      // Next keeps its own state there; without it the Back button breaks.
+      .then(() => history.replaceState(history.state, "", location.pathname), (e: Error) => setRefused(e.message))
+      .finally(() => setClaiming(false));
+  }, [pin]);
+
+  if (view) return <Remote view={view} />;
+  if (view === undefined || claiming) return null;
+  return (
+    <Notice title={t("This phone is not the remote control")}>
+      <p className="mb-5">{refused ? message(refused) : t("Press 📱 on the big screen and scan the code there.")}</p>
+      <Link className="btn btn-main" href="/">{t("Home")}</Link>
+    </Notice>
+  );
+}
+
+function Remote({ view }: { view: RemoteView }) {
+  const t = useT();
+  const message = useMessage();
+  const router = useRouter();
+  const { run, error, busy } = useAction();
+  const { pin, phase, index, total, question, nextPin } = view;
+  const seconds = useSecondsLeft(phase === "question" ? view.phaseEndsAt : null);
+  useWakeLock(phase !== "finished");
+  useEffect(() => {
+    if (nextPin) router.replace(`/remote/${nextPin}`);
+  }, [nextPin, router]);
+
+  const label = nextStep({ phase, index, total, slide: question?.type === "slide" });
+  const next = () => run(() => advanceGame(pin, { phase, index }, remoteKey()));
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-5">
+      <Connection />
+      <header className="flex items-baseline justify-between gap-3 text-mist">
+        <span className="min-w-0 truncate">{view.title}</span>
+        {question && <span className="shrink-0 tabular-nums">{index + 1} / {total}</span>}
+      </header>
+
+      {phase === "lobby" && (
+        <p className="card text-xl">{t(view.players === 1 ? "{n} owl" : "{n} owls", { n: view.players })}. {view.players === 0 ? t("Start as soon as someone is in.") : t("Start when everyone is in.")}</p>
+      )}
+      {phase === "finished" && <h1 className="card text-2xl font-bold">{t("That was it. The results are on the big screen.")}</h1>}
+      {question && (
+        <section className="card">
+          <h1 className="text-2xl font-bold break-words">{question.prompt || t("Empty question")}</h1>
+          {question.answers.length > 0 && (
+            <p className="mt-3 text-xl font-bold break-words text-amber">{(question.type === "boolean" ? question.answers.map(message) : question.answers).join(question.type === "order" ? " → " : ", ")}</p>
+          )}
+          {question.note && <p className="mt-3 break-words">{question.note}</p>}
+        </section>
+      )}
+      {phase === "question" && question?.type !== "slide" && (
+        <p className="flex justify-between text-lg"><span>{t("{n} of {total} answered", { n: view.answered, total: view.players })}</span><span className="font-bold tabular-nums">{t("{n} s", { n: seconds })}</span></p>
+      )}
+      {view.upNext && <p className="break-words text-mist">{t("After this: {question}", { question: view.upNext })}</p>}
+
+      <div className="sticky bottom-0 mt-auto space-y-3 bg-night pt-3 pb-2">
+        <ErrorText>{error}</ErrorText>
+        {phase !== "finished" && (
+          <div className="flex justify-between gap-2">
+            {phase === "question" ? <button className="btn" disabled={busy} onClick={() => run(() => extendQuestion(pin, index, remoteKey()))}>{t("+10 seconds")}</button> : <span />}
+            {phase !== "lobby" && <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => run(() => endGame(pin, remoteKey()))}>{t("End game")}</ConfirmButton>}
+          </div>
+        )}
+        {label && <button className="btn btn-main min-h-24 w-full text-2xl" disabled={busy || view.players === 0} onClick={next}>{t(label)}</button>}
+      </div>
+    </main>
+  );
+}

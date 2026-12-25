@@ -217,3 +217,39 @@ test("someone who comes late, and someone who has to go", async ({ room }) => {
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+test("the host's phone as a remote control", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  await room.join(pin, "Ann");
+  await h.getByRole("button", { name: "Remote control" }).click();
+  const dialog = h.getByRole("dialog", { name: "Remote control" });
+  const link = (await dialog.getByRole("link", { name: "Open the remote control" }).getAttribute("href"))!;
+  await accessible(h, "remote control code");
+  const stray = await room.phone();
+  await stray.goto(`/remote/${pin}`);
+  await expect(stray.getByText("This phone is not the remote control")).toBeVisible();
+  const p = await room.phone();
+  await p.goto(link);
+  await expect(dialog.getByRole("status")).toContainText("Your phone is connected");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  // The code is gone from the address bar, and a refresh keeps working.
+  await expect(p).toHaveURL(new RegExp(`/remote/${pin}$`));
+  await p.reload();
+  await p.getByRole("button", { name: "Start" }).click();
+  await expect(h.getByText("Question 1 of")).toBeVisible();
+  await p.getByRole("button", { name: "Skip ahead" }).click();
+  await expect(p.getByText("0 of 1 answered")).toBeVisible();
+  await p.getByRole("button", { name: "+10 seconds" }).click();
+  await accessible(p, "remote control");
+  await p.getByRole("button", { name: "Close question" }).click();
+  await p.getByRole("button", { name: "Standings" }).click();
+  await p.getByRole("button", { name: "Next question" }).click();
+  await expect(h.getByText("Question 2 of")).toBeVisible();
+  await end(p);
+  await expect(p.getByText("The results are on the big screen")).toBeVisible();
+  // It follows the host to the next game.
+  await h.getByRole("button", { name: "Play again" }).click();
+  await p.waitForURL((url) => !url.pathname.endsWith(pin));
+  await expect(p.getByRole("button", { name: "Start" })).toBeDisabled();
+});

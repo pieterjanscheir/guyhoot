@@ -121,6 +121,13 @@ async function needHosted(ctx: QueryCtx, pin: string, owner: string) {
   return game;
 }
 
+/** The host, or the phone the host uses as a remote control. */
+async function needDriven(ctx: QueryCtx, pin: string, key: string) {
+  const game = await need(ctx, pin);
+  if (game.owner !== key && game.remote !== key) throw new ConvexError("Only the host can do that.");
+  return game;
+}
+
 /** Points everyone who is waiting elsewhere with this host to this game. */
 async function bringAlong(ctx: MutationCtx, owner: string, pin: string) {
   const latest = await ctx.db
@@ -173,7 +180,8 @@ export const create = mutation({
     while (await findGame(ctx, pin));
     const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
     await bringAlong(ctx, owner, pin);
-    await ctx.db.insert("games", { owner, ...game });
+    const previous = await ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc").first();
+    await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(previous, Date.now()) });
     return pin;
   },
 });
@@ -185,18 +193,18 @@ export const advance = mutation({
     from: v.object({ phase: v.string(), index: v.number() }),
   },
   handler: async (ctx, { owner, pin, from }) => {
-    const game = await needHosted(ctx, pin, owner);
+    const game = await needDriven(ctx, pin, owner);
     // A double click, or a click that raced the timer, must not skip a phase.
     if (game.phase !== from.phase || game.index !== from.index) return;
     await change(ctx, game, (g) => engine.advance(g, Date.now()));
-    if (from.phase === "lobby") await bringAlong(ctx, owner, pin);
+    if (from.phase === "lobby") await bringAlong(ctx, game.owner, pin);
   },
 });
 
 export const end = mutation({
   args: { owner: v.string(), pin: v.string() },
   handler: async (ctx, { owner, pin }) =>
-    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.endGame(g, Date.now())),
+    change(ctx, await needDriven(ctx, pin, owner), (g) => engine.endGame(g, Date.now())),
 });
 
 export const setLocked = mutation({
@@ -231,7 +239,7 @@ export const extend = mutation({
   args: { owner: v.string(), pin: v.string(), index: v.number() },
   handler: async (ctx, { owner, pin, index }) => {
     // Reads no players or answers, so it does not get in the way of a roomful answering.
-    const doc = await needHosted(ctx, pin, owner);
+    const doc = await needDriven(ctx, pin, owner);
     const { phase, phaseEndsAt } = engine.extend(toGame(doc, [], []), index, Date.now());
     if (phaseEndsAt === null || phaseEndsAt === doc.phaseEndsAt) return;
     await ctx.db.patch(doc._id, { phaseEndsAt });
@@ -243,6 +251,53 @@ export const setAuto = mutation({
   args: { owner: v.string(), pin: v.string(), auto: v.boolean() },
   handler: async (ctx, { owner, pin, auto }) =>
     change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setAuto(g, auto, Date.now())),
+});
+
+/* ---------- the host's phone ---------- */
+
+/** Also for the rounds that are ready for later this evening. */
+async function setRemote(ctx: MutationCtx, game: Doc<"games">, remote: string | undefined) {
+  await ctx.db.patch(game._id, { remote, remoteCode: undefined });
+  const latest = await ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", game.owner)).order("desc").take(NEARBY_GAMES);
+  for (const other of latest)
+    if (other._id !== game._id && engine.sameEvening(other, Date.now())) await ctx.db.patch(other._id, { remote });
+}
+
+export const inviteRemote = mutation({
+  args: { owner: v.string(), pin: v.string(), code: v.string() },
+  handler: async (ctx, { owner, pin, code }) => {
+    const game = await needHosted(ctx, pin, owner);
+    if (!/^[0-9a-f]{24}$/.test(code)) throw new ConvexError("Try again.");
+    await ctx.db.patch(game._id, { remoteCode: code });
+  },
+});
+
+export const dropRemote = mutation({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => setRemote(ctx, await needHosted(ctx, pin, owner), undefined),
+});
+
+export const claimRemote = mutation({
+  args: { pin: v.string(), code: v.string(), key: v.string() },
+  handler: async (ctx, { pin, code, key }) => {
+    const game = await need(ctx, pin);
+    rule(() => engine.checkClaim(game, code, key));
+    await setRemote(ctx, game, key);
+  },
+});
+
+/** Has the answers, so only for the phone the host let in. */
+export const remote = query({
+  args: { pin: v.string(), key: v.string() },
+  handler: async (ctx, { pin, key }) => {
+    const game = await findGame(ctx, pin);
+    if (!game || game.remote !== key) return null;
+    const answers = game.phase === "question" ? await loadAnswers(ctx, game) : [];
+    const view = engine.remoteView(toGame(game, await loadPlayers(ctx, game._id), answers));
+    if (!view.nextPin) return view;
+    const target = await findGame(ctx, view.nextPin);
+    return target?.remote === key ? view : { ...view, nextPin: undefined };
+  },
 });
 
 /* ---------- player ---------- */

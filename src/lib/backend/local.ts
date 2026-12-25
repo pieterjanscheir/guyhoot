@@ -6,9 +6,9 @@ import { newId, newPin } from "../ids";
 import { CHANGED_ELSEWHERE } from "../quiz";
 import { accepts, type Cheer } from "../cheers";
 import { addScore, cleanScore, publicScores, type Score, type ScoreEntry } from "../scores";
-import { thisBrowser } from "../seat";
+import { remoteKey, thisBrowser } from "../seat";
 import { sampleQuizzes } from "../samples";
-import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
+import type { Game, GameSummary, Look, PlayerView, RemoteView, Quiz } from "../types";
 
 const QUIZZES = "guyhoot:quizzes";
 const gameKey = (pin: string) => `guyhoot:game:${pin}`;
@@ -217,7 +217,8 @@ export async function createGame(quizId: string): Promise<string> {
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
-  write(gameKey(pin), engine.createGame(quiz, pin, now));
+  const previous = storedGames().sort((a, b) => b.createdAt - a.createdAt)[0];
+  write(gameKey(pin), { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(previous, now) });
   await bringAlong(pin);
   return pin;
 }
@@ -229,7 +230,7 @@ async function bringAlong(pin: string) {
     await mutateGame(game.pin, (g) => ({ ...g, nextPin: pin }));
 }
 
-export async function advanceGame(pin: string, from: { phase: string; index: number }) {
+export async function advanceGame(pin: string, from: { phase: string; index: number }, _key?: string) {
   let started = false;
   await mutateGame(pin, (g) => {
     // A double click, or a click that raced the timer, must not skip a phase.
@@ -241,7 +242,7 @@ export async function advanceGame(pin: string, from: { phase: string; index: num
 }
 export const tickGame = (pin: string) =>
   mutateGame(pin, (g) => engine.tick(g, Date.now()));
-export const endGame = (pin: string) =>
+export const endGame = (pin: string, _key?: string) =>
   mutateGame(pin, (g) => engine.endGame(g, Date.now()));
 export const setLocked = (pin: string, locked: boolean) =>
   mutateGame(pin, (g) => ({ ...g, locked }));
@@ -249,7 +250,7 @@ export const shuffleGame = (pin: string) =>
   mutateGame(pin, (g) => engine.shuffle(g, Math.random));
 export const setAuto = (pin: string, auto: boolean) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
-export const extendQuestion = (pin: string, index: number) =>
+export const extendQuestion = (pin: string, index: number, _key?: string) =>
   mutateGame(pin, (g) => engine.extend(g, index, Date.now()));
 export const setCalm = (pin: string, calm: boolean) =>
   mutateGame(pin, (g) => engine.setCalm(g, calm));
@@ -295,6 +296,38 @@ export const answerQuestion = (
   playerId: string,
   input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
 ) => mutateGame(pin, (g) => engine.answer(g, playerId, input, Date.now()));
+
+/* ---------- the host's phone ---------- */
+
+const evening = () => storedGames().filter((g) => engine.sameEvening(g, Date.now()));
+
+export const inviteRemote = (pin: string) =>
+  mutateGame(pin, (g) => ({ ...g, remoteCode: newId() }));
+
+export async function dropRemote(pin: string): Promise<void> {
+  await mutateGame(pin, (g) => ({ ...g, remote: undefined, remoteCode: undefined }));
+  for (const other of evening()) await mutateGame(other.pin, (g) => ({ ...g, remote: undefined }));
+}
+
+export async function claimRemote(pin: string, code: string): Promise<void> {
+  const remote = remoteKey();
+  await mutateGame(pin, (g) => {
+    engine.checkClaim(g, code, remote);
+    return { ...g, remote, remoteCode: undefined };
+  });
+  for (const other of evening()) await mutateGame(other.pin, (g) => ({ ...g, remote }));
+}
+
+export function useRemoteGame(pin: string): RemoteView | null | undefined {
+  const game = useStored<Game>(gameKey(pin));
+  const target = useStored<Game>(gameKey(game?.nextPin ?? ""));
+  return useMemo(() => {
+    if (!game) return game;
+    if (game.remote !== remoteKey()) return null;
+    const view = engine.remoteView(game);
+    return target?.remote === game.remote ? view : { ...view, nextPin: undefined };
+  }, [game, target]);
+}
 
 /* ---------- reactions ---------- */
 

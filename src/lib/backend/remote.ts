@@ -7,9 +7,9 @@ import { ConvexError } from "convex/values";
 import { useEffect, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Score } from "../scores";
-import { thisBrowser } from "../seat";
+import { remoteKey, thisBrowser } from "../seat";
 import { newId } from "../ids";
-import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
+import type { Game, GameSummary, Look, PlayerView, Quiz, RemoteView } from "../types";
 import { client } from "./client";
 
 /** Anything that is not a rule telling the user no. */
@@ -242,13 +242,13 @@ export function useRecentGames(): GameSummary[] | undefined {
 export const createGame = (quizId: string): Promise<string> =>
   mutate(api.games.create, { owner: ownerKey(), quizId });
 
-export async function advanceGame(pin: string, from: { phase: string; index: number }): Promise<void> {
-  await mutate(api.games.advance, { owner: ownerKey(), pin, from });
+export async function advanceGame(pin: string, from: { phase: string; index: number }, key?: string): Promise<void> {
+  await mutate(api.games.advance, { owner: key ?? ownerKey(), pin, from });
 }
 /** The server schedules its own ticks. */
 export async function tickGame(_pin: string): Promise<void> {}
-export async function endGame(pin: string): Promise<void> {
-  await mutate(api.games.end, { owner: ownerKey(), pin });
+export async function endGame(pin: string, key?: string): Promise<void> {
+  await mutate(api.games.end, { owner: key ?? ownerKey(), pin });
 }
 export async function setLocked(pin: string, locked: boolean): Promise<void> {
   await mutate(api.games.setLocked, { owner: ownerKey(), pin, locked });
@@ -259,8 +259,8 @@ export async function shuffleGame(pin: string): Promise<void> {
 export async function setAuto(pin: string, auto: boolean): Promise<void> {
   await mutate(api.games.setAuto, { owner: ownerKey(), pin, auto });
 }
-export async function extendQuestion(pin: string, index: number): Promise<void> {
-  await mutate(api.games.extend, { owner: ownerKey(), pin, index });
+export async function extendQuestion(pin: string, index: number, key?: string): Promise<void> {
+  await mutate(api.games.extend, { owner: key ?? ownerKey(), pin, index });
 }
 export async function setCalm(pin: string, calm: boolean): Promise<void> {
   await mutate(api.games.setCalm, { owner: ownerKey(), pin, calm });
@@ -312,6 +312,27 @@ export async function answerQuestion(
   input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
 ): Promise<void> {
   await mutate(api.games.answer, { pin, playerId, ...input });
+}
+
+/* ---------- the host's phone ---------- */
+
+export async function inviteRemote(pin: string): Promise<void> {
+  await mutate(api.games.inviteRemote, { owner: ownerKey(), pin, code: newId() });
+}
+
+export async function dropRemote(pin: string): Promise<void> {
+  await mutate(api.games.dropRemote, { owner: ownerKey(), pin });
+}
+
+export async function claimRemote(pin: string, code: string): Promise<void> {
+  await mutate(api.games.claimRemote, { pin, code, key: remoteKey() });
+}
+
+export function useRemoteGame(pin: string): RemoteView | null | undefined {
+  useSyncedClock();
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => setKey(remoteKey()), []);
+  return useQuery(api.games.remote, key ? { pin, key } : "skip");
 }
 
 /* ---------- reactions ---------- */

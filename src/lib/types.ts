@@ -92,6 +92,10 @@ export type Game = {
   solo?: boolean;
   /** Questions and options were put in a random order. */
   shuffled?: boolean;
+  /** Secret of the host's phone that may move the game on. */
+  remote?: string;
+  /** Open invitation to become that phone. */
+  remoteCode?: string;
   /** A right answer earns the same however long it took. */
   calm?: boolean;
   /** When each question closed, in order: tells who was there for it. Absent in older games. */
@@ -125,6 +129,22 @@ export type GameSummary = {
   /** Everyone in first place; empty until the end and for team games. */
   winners: string[];
   winningTeams: number[];
+};
+
+/** What the host's phone shows. It knows the answers all the time. */
+export type RemoteView = {
+  pin: string;
+  title: string;
+  phase: Phase;
+  index: number;
+  total: number;
+  phaseEndsAt: number | null;
+  players: number;
+  answered: number;
+  question: { type: QuestionType; prompt: string; answers: string[]; note?: string } | null;
+  /** The question after this one. */
+  upNext?: string;
+  nextPin?: string;
 };
 
 export type TeamStanding = { team: number; score: number; players: number; rank: number };

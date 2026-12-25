@@ -1,14 +1,17 @@
 "use client";
-import { T, useT, type Text } from "@/lib/i18n";
+import { T, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Finale } from "@/components/host/Finale";
 import { Cheers } from "@/components/host/Cheers";
 import { Lobby } from "@/components/host/Lobby";
+import { Icon } from "@/components/host/Icon";
+import { RemoteControl } from "@/components/host/RemoteControl";
 import { Room } from "@/components/host/Room";
 import { Round } from "@/components/host/Round";
 import { Standings } from "@/components/host/Standings";
+import { nextStep } from "@/components/next-step";
 import { NewVersion } from "@/components/NewVersion";
 import { useSecondsLeft } from "@/components/MoonTimer";
 import { Scene } from "@/components/Scene";
@@ -31,15 +34,6 @@ export default function HostPage() {
   return <Host game={game} />;
 }
 
-const NEXT: Record<Game["phase"], Text | null> = {
-  lobby: null,
-  ready: "Skip ahead",
-  question: "Close question",
-  reveal: "Standings",
-  standings: "Next question",
-  finished: null,
-};
-
 function Countdown({ endsAt }: { endsAt: number }) {
   return <span className="min-w-5 text-right tabular-nums opacity-70" aria-hidden>{useSecondsLeft(endsAt)}</span>;
 }
@@ -59,11 +53,6 @@ function MoreTime({ pin, index }: { pin: string; index: number }) {
 /** After a click with the mouse, space must move the game on and not press the same button again. */
 function letGo(e: MouseEvent) {
   if (e.detail > 0) (e.target as HTMLElement).closest("button")?.blur();
-}
-
-/** Small, so the row of buttons stays on one line on a 720p projector. */
-function Icon({ name, on, onClick, children }: { name: string; on: boolean; onClick: () => void; children: string }) {
-  return <button className="btn btn-quiet px-2.5 text-xl leading-none" aria-label={name} title={name} aria-pressed={on} onClick={onClick}><span className={on || children === "⛶" ? "" : "opacity-60 grayscale"} aria-hidden>{children}</span></button>;
 }
 
 /** Hidden where the browser cannot do it, such as on an iPhone. */
@@ -144,8 +133,7 @@ function Host({ game }: { game: Game }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [next, phase]);
 
-  const last = index >= game.quiz.questions.length - 1;
-  const label = phase !== "reveal" ? NEXT[phase] : last ? "Final results" : slide ? "Next" : NEXT.reveal;
+  const label = phase === "lobby" ? null : nextStep({ phase, index, total: game.quiz.questions.length, slide });
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4">
@@ -163,6 +151,7 @@ function Host({ game }: { game: Game }) {
         )}
         {phase === "question" && <MoreTime pin={pin} index={index} />}
         {phase !== "finished" && !muted && <Icon name={music ? t("Music on") : t("Music off")} on={music} onClick={toggleMusic}>🎵</Icon>}
+        {phase !== "finished" && <RemoteControl game={game} />}
         <FullScreen />
         <Icon name={muted ? t("Sound off") : t("Sound on")} on={!muted} onClick={toggleMuted}>{muted ? "🔇" : "🔊"}</Icon>
         {phase !== "finished" && phase !== "lobby" && (
