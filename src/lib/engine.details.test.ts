@@ -188,3 +188,45 @@ it("names everything that is missing in a quiz", () => {
   expect(problems(ask("1", { correct: [], type: "poll" }))).toEqual([]);
   expect(() => e.createGame(quizOf(ask("1", { correct: [] })), "1", 0)).toThrow(/mark a right answer/);
 });
+
+describe("games side by side", () => {
+  const quiz = quizOf(ask("1"));
+  const HOUR = 3_600_000;
+  const at = (pin: string, now: number) => e.createGame(quiz, pin, now);
+  it("the next one is the first opened after this one, that evening", () => {
+    const now = at("1", 0);
+    expect(e.preparedNext(now, [at("3", 2 * HOUR), at("2", HOUR), now], 3 * HOUR)).toBe("2");
+    expect(e.preparedNext(now, [at("2", HOUR)], 100 * HOUR)).toBeUndefined();
+  });
+  it("players are left behind by a lobby and by a game that was played", () => {
+    const lobby = at("1", 0);
+    const played = e.endGame(play(seat(quiz, "Ann"), {}), 0);
+    const running = play(seat(quiz, "Ann"), {});
+    expect(e.leftBehind([lobby, played, { ...running, phaseStartedAt: 0 }, { ...played, index: -1 }], HOUR)).toEqual([lobby, played]);
+    expect(e.leftBehind([lobby], 100 * HOUR)).toEqual([]);
+  });
+});
+
+it("only a cloud has short answers, and teams show when there is time to look", () => {
+  const long = "a very long answer that is longer than a cloud allows";
+  const typed = play(seat(quizOf(ask("1", { type: "text", options: [], correct: [], accepted: [long] })), "Ann"), { Ann: { text: long } });
+  expect(typed.players.Ann!.correctCount).toBe(1);
+  const g = e.setTeams(seat(quizOf(ask("1")), "Ann", "Bo"), 2);
+  expect(e.playerView(g, "Ann")!.teams).toHaveLength(2);
+  expect(e.playerView(e.endGame(play(g, {}), 0), "Bo")).toMatchObject({ me: { rank: 1 }, teams: [{ team: 0 }, { team: 1 }] });
+  expect(e.playerView(e.endGame(g, 0), "gone")).toBeNull();
+});
+
+it("an estimate is close within a tenth, a year within ten", () => {
+  const solo = (target: number, text: string, unit?: string) => {
+    const quiz = quizOf(ask("1", { type: "estimate", options: [], correct: [], target, unit }));
+    return e.playerView(e.answer(e.practise(quiz, "1", 0), "me", { questionId: "1", choices: [], text, bigHoot: false }, 5), "me")!.result!.correct;
+  };
+  expect([solo(2000, "2150"), solo(2000, "2150", "m"), solo(2100, "2150"), solo(1000, "1050"), solo(5000, "5400"), solo(1500.5, "1600")])
+    .toEqual([false, true, false, false, true, true]);
+});
+
+it("an estimate is never a question for the revenge", () => {
+  const g = play(seat(quizOf(ask("1", { type: "estimate", options: [], correct: [], target: 10 }), ask("2")), "Ann", "Bo", "Cy"), {}, {});
+  expect(e.hardQuestions(e.endGame(g, 0)).map((q) => q.id)).toEqual(["2"]);
+});

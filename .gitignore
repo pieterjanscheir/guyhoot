@@ -10,3 +10,7 @@ next-env.d.ts
 coverage
 playwright-report
 test-results
+
+# mutation testing
+.stryker-tmp
+reports

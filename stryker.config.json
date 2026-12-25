@@ -1,0 +1,23 @@
+{
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.mts"
+  },
+  "mutate": [
+    "src/lib/engine.ts"
+  ],
+  "reporters": [
+    "clear-text"
+  ],
+  "clearTextReporter": {
+    "allowColor": false,
+    "logTests": false
+  },
+  "coverageAnalysis": "perTest",
+  "timeoutMS": 8000,
+  "thresholds": {
+    "high": 95,
+    "low": 92,
+    "break": 92
+  }
+}
