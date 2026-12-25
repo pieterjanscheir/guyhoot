@@ -133,15 +133,39 @@ function parseSpot(raw: any): Spot | undefined {
   return { ...place(x, y), r: Math.min(MAX_SPOT, Math.max(MIN_SPOT, r)), ratio };
 }
 
-/** Rebuild a quiz from an untrusted JSON file, dropping anything unexpected. */
-export function parseQuizFile(json: string): Quiz {
-  const bad = new Error("That file is not a quiz from this app.");
-  let raw: any;
+const NOT_OURS = "That file is not a quiz from this app.";
+
+/** One quiz, or all of a backup. Rebuilt from an untrusted JSON file, dropping anything unexpected. */
+export function parseQuizFile(json: string): Quiz[] {
+  let raw: unknown;
   try {
     raw = JSON.parse(json);
-  } catch {
-    throw bad;
+  } catch (cause) {
+    throw new Error(NOT_OURS, { cause });
   }
+  const all = Array.isArray(raw) ? raw : [raw];
+  if (all.length === 0) throw new Error(NOT_OURS);
+  return all.map(parseQuiz);
+}
+
+/** What makes two quizzes the same: all but their ids and dates. */
+function content(quiz: Quiz): string {
+  const questions = quiz.questions.map(({ id: _, options, correct, ...q }) => {
+    const ids = options.map((o) => o.id);
+    const rest = Object.entries(q).filter(([, value]) => value !== undefined).sort(([a], [b]) => (a < b ? -1 : 1));
+    return [rest, options.map((o) => [o.text, o.image]), correct.map((c) => ids.indexOf(c)).sort((a, b) => a - b)];
+  });
+  return JSON.stringify([quiz.title, quiz.description, quiz.emoji, questions]);
+}
+
+/** Those of a backup that are not in the library yet. */
+export function notYetIn(library: Quiz[], backup: Quiz[]): Quiz[] {
+  const known = new Set(library.map(content));
+  return backup.filter((quiz) => !known.has(content(quiz)));
+}
+
+function parseQuiz(raw: any): Quiz {
+  const bad = new Error(NOT_OURS);
   if (!raw || typeof raw.title !== "string" || !Array.isArray(raw.questions))
     throw bad;
   const str = (v: unknown, max: number) =>

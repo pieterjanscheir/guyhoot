@@ -60,7 +60,7 @@ it("needs a title, and at least one real question beside it", () => {
 it("survives a file and a change of type, and is read from text", () => {
   const quiz = quizOf(ROUNDS);
   expect(quiz.questions[0]).toMatchObject({ type: "slide", prompt: "Round one", note: "Easy ones", options: [] });
-  expect(parseQuizFile(JSON.stringify(quiz)).questions.map((q) => q.type)).toEqual(["slide", "boolean", "slide", "boolean", "slide"]);
+  expect(parseQuizFile(JSON.stringify(quiz))[0]!.questions.map((q) => q.type)).toEqual(["slide", "boolean", "slide", "boolean", "slide"]);
   expect(changeType({ ...newQuestion(), prompt: "p", double: true }, "slide")).toMatchObject({ prompt: "p", double: false, options: [], correct: [] });
   // With answers it is a question that happens to start with a hash.
   expect(quizOf("# is called?\n= hash").questions[0]).toMatchObject({ type: "text", prompt: "# is called?" });

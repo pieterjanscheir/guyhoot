@@ -294,3 +294,25 @@ test("the longest words fit on the smallest phone", async ({ room }) => {
   await expect(p.getByRole("heading", { name: word })).toBeVisible();
   await fits("library");
 });
+
+test("a backup of all quizzes brings back only what is gone", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Precious", "First?\n* yes\n- no");
+  await h.goto("/library");
+  const mine = h.getByRole("listitem").filter({ hasText: "Precious" });
+  await expect(mine).toHaveCount(1);
+  const saving = h.waitForEvent("download");
+  await h.getByRole("button", { name: "Download all quizzes" }).click();
+  const backup = await (await saving).path();
+  await h.getByRole("button", { name: "More: Precious" }).click();
+  await mine.getByRole("button", { name: "Delete" }).click();
+  await h.getByRole("button", { name: "Really delete?" }).click();
+  await expect(mine).toHaveCount(0);
+  const file = h.getByLabel("Import a quiz file");
+  await file.setInputFiles(backup);
+  await expect(h.getByRole("status")).toHaveText(/^Added: 1\. Already here: [1-9]\d*\.$/);
+  await expect(mine).toHaveCount(1);
+  await file.setInputFiles(backup);
+  await expect(h.getByRole("status")).toHaveText(/^Added: 0\./);
+  await accessible(h, "library after a backup");
+});

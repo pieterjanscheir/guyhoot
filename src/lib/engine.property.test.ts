@@ -157,7 +157,7 @@ describe("text from people", () => {
       const quiz = { id: "q", title: "T", description: "", emoji: "x", updatedAt: 0, questions };
       // Only slides is fine to paste, but not a quiz by itself, hence one real question.
       expect(e.quizProblems({ ...quiz, questions: [...questions, ...parseQuizText("Q?\ntrue").questions] })).toEqual([]);
-      expect(parseQuizFile(JSON.stringify(quiz)).questions.map((q) => q.prompt)).toEqual(questions.map((q) => q.prompt));
+      expect(parseQuizFile(JSON.stringify(quiz))[0]!.questions.map((q) => q.prompt)).toEqual(questions.map((q) => q.prompt));
       expect(duplicateQuiz(quiz, "Copy").questions).toHaveLength(questions.length);
     }), { numRuns: 1000 });
   });
@@ -168,7 +168,7 @@ describe("text from people", () => {
       let json: string | undefined;
       try { json = JSON.stringify(raw); } catch { return; }
       try {
-        e.quizProblems(parseQuizFile(json));
+        e.quizProblems(parseQuizFile(json)[0]!);
       } catch (error) {
         expect((error as Error).message).toBe("That file is not a quiz from this app.");
       }

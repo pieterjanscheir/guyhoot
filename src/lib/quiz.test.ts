@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { quizProblems } from "./engine";
-import { changeType, duplicateQuestion, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, parseQuizFile, revengeQuiz, withAccepted } from "./quiz";
+import { changeType, duplicateQuestion, duplicateQuiz, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, notYetIn, parseQuizFile, revengeQuiz, withAccepted } from "./quiz";
 import { readyMadeQuizzes } from "./ready-made";
 import type { Question, QuestionType } from "./types";
 
 const types: QuestionType[] = ["choice", "boolean", "text", "poll", "estimate"];
 const file = (question: object, quiz: object = {}) =>
-  parseQuizFile(JSON.stringify({ title: "T", questions: [{ type: "choice", prompt: "p", ...question }], ...quiz }));
+  parseQuizFile(JSON.stringify({ title: "T", questions: [{ type: "choice", prompt: "p", ...question }], ...quiz }))[0]!;
 
 describe("editing", () => {
   it("keeps a slow picture slow", () => {
-    const slow = (value: unknown) => parseQuizFile(JSON.stringify({ title: "T", questions: [{ type: "poll", slow: value }] })).questions[0]!.slow;
+    const slow = (value: unknown) => parseQuizFile(JSON.stringify({ title: "T", questions: [{ type: "poll", slow: value }] }))[0]!.questions[0]!.slow;
     expect([slow(true), slow("yes"), slow(undefined)]).toEqual([true, undefined, undefined]);
   });
 
@@ -89,7 +89,7 @@ describe("a quiz file from someone else", () => {
 
 it("drops right answers together with the options they point to", () => {
   const cloud = { type: "cloud", prompt: "p", options: [{ id: "a", text: "x" }], correct: ["a"] };
-  expect(parseQuizFile(JSON.stringify({ title: "T", questions: [cloud] })).questions[0]).toMatchObject({ options: [], correct: [] });
+  expect(parseQuizFile(JSON.stringify({ title: "T", questions: [cloud] }))[0]!.questions[0]).toMatchObject({ options: [], correct: [] });
 });
 
 describe("keeping what was counted as right", () => {
@@ -110,5 +110,26 @@ describe("keeping what was counted as right", () => {
     expect(withAccepted(quiz(typed(["A"], { id: "gone" })), played)).toBeNull();
     expect(withAccepted(quiz(typed(["A", ..."cdefghijk"])), played)).toBeNull();
     expect(withAccepted(quiz(typed(["A", ..."cdefghij"])), played)!.added).toEqual(["B"]);
+  });
+});
+
+describe("a backup of all quizzes", () => {
+  const restored = () => parseQuizFile(JSON.stringify(readyMadeQuizzes));
+  it("brings back what is gone and nothing else", () => {
+    const back = restored();
+    expect(back.map((q) => q.title)).toEqual(readyMadeQuizzes.map((q) => q.title));
+    expect(notYetIn([], back)).toEqual(back);
+    expect(notYetIn(readyMadeQuizzes, back)).toEqual([]);
+    expect(notYetIn(readyMadeQuizzes.slice(1), back)).toEqual([back[0]]);
+  });
+  it("sees a change in any part of a quiz", () => {
+    const quiz = restored()[0]!;
+    const [first, ...rest] = quiz.questions as [Question, ...Question[]];
+    const other = [{ title: "x" }, { emoji: "x" }, { description: "x" }, { questions: rest }, { questions: [{ ...first, seconds: 5 }, ...rest] }, { questions: [{ ...first, correct: [first.options[1]!.id, first.options[2]!.id] }, ...rest] }, { questions: [{ ...first, options: first.options.with(0, { ...first.options[0]!, text: "x" }) }, ...rest] }];
+    for (const change of other) expect(notYetIn([quiz], [{ ...quiz, ...change }]), JSON.stringify(change).slice(0, 60)).toHaveLength(1);
+    expect(notYetIn([quiz], [duplicateQuiz(quiz, quiz.title)])).toEqual([]);
+  });
+  it("is refused as a whole when a part is not a quiz", () => {
+    for (const bad of ["[]", "[{}]", JSON.stringify([...readyMadeQuizzes, { title: "x" }])]) expect(() => parseQuizFile(bad)).toThrow("not a quiz from this app");
   });
 });

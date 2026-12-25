@@ -52,7 +52,7 @@ it("needs a picture and a spot", () => {
 });
 
 it("survives a file, and leaves nothing behind in another type", () => {
-  const load = (spot: unknown) => parseQuizFile(JSON.stringify({ title: "T", questions: [{ ...question, spot }] })).questions[0]!;
+  const load = (spot: unknown) => parseQuizFile(JSON.stringify({ title: "T", questions: [{ ...question, spot }] }))[0]!.questions[0]!;
   expect(load(question.spot).spot).toEqual(question.spot);
   expect(load({ x: -3, y: 200, r: 1, ratio: 2 }).spot).toEqual({ x: 0, y: 100, r: 4, ratio: 2 });
   expect(load({ x: 5, y: 5, r: 90, ratio: 2 }).spot!.r).toBe(40);

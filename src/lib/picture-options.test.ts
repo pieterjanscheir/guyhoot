@@ -48,5 +48,5 @@ it("shows phones the pictures, and only afterwards which one was right", () => {
 it("survives copying, and a file without strange addresses", () => {
   expect(duplicateQuestion(flags).options.map((o) => o.image)).toEqual([image, `${image}b`, undefined]);
   const strange = { ...quiz, questions: [{ ...flags, options: [...flags.options, { id: "d", text: "D", image: "https://evil.example/x.png" }] }] };
-  expect(parseQuizFile(JSON.stringify(strange)).questions[0]!.options.map((o) => o.image)).toEqual([image, `${image}b`, undefined, undefined]);
+  expect(parseQuizFile(JSON.stringify(strange))[0]!.questions[0]!.options.map((o) => o.image)).toEqual([image, `${image}b`, undefined, undefined]);
 });

@@ -13,7 +13,7 @@ import { createGame, deleteQuiz, saveQuiz, useQuizzes, useSharedIds } from "@/li
 import { download } from "@/lib/download";
 import { normalise, quizProblems } from "@/lib/engine";
 import { readyMadeFor } from "@/lib/ready-made";
-import { duplicateQuiz, newQuiz, parseQuizFile } from "@/lib/quiz";
+import { duplicateQuiz, newQuiz, notYetIn, parseQuizFile } from "@/lib/quiz";
 
 export default function Library() {
   const t = useT();
@@ -23,6 +23,17 @@ export default function Library() {
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
   const { run, error, busy } = useAction();
+
+  const [added, setAdded] = useState<{ n: number; known: number } | null>(null);
+  const importFile = (picked: File) => run(async () => {
+    setAdded(null);
+    const all = parseQuizFile(await picked.text());
+    // One quiz on purpose may be a second copy; a backup only fills in what is gone.
+    const fresh = all.length === 1 ? all : notYetIn(quizzes!, all);
+    // Last one first, so the library shows them in the order of the file.
+    for (const quiz of fresh.toReversed()) await saveQuiz(quiz);
+    if (all.length > 1) setAdded({ n: fresh.length, known: all.length - fresh.length });
+  });
 
   const [search, setSearch] = useState("");
   const wanted = normalise(search);
@@ -52,11 +63,12 @@ export default function Library() {
           onChange={(e) => {
             const picked = e.target.files?.[0];
             e.target.value = "";
-            if (picked) run(async () => saveQuiz(parseQuizFile(await picked.text())));
+            if (picked) void importFile(picked);
           }}
         />
       </div>
       <ErrorText>{error}</ErrorText>
+      {added && <p role="status" className="mb-4 text-lg">{t("Added: {n}. Already here: {known}.", added)}</p>}
       {quizzes?.length === 0 && (
         <div className="card py-14 text-center">
           <p className="text-xl font-bold">{t("No quizzes yet")}</p>
@@ -117,6 +129,12 @@ export default function Library() {
         </section>
       )}
       <RecentGames />
+      {quizzes && quizzes.length > 0 && (
+        <p className="mt-10 flex flex-wrap items-center gap-3 text-mist">
+          <button className="btn" onClick={() => download(`otterquiz ${new Date().toLocaleDateString("sv")}.json`, JSON.stringify(quizzes, null, 2), "application/json")}>{t("Download all quizzes")}</button>
+          {t("Import that file to get back what is gone.")}
+        </p>
+      )}
       <OtherDevice />
     </main>
   );
