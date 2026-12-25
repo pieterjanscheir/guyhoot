@@ -704,3 +704,60 @@ it("the door says at once that nobody can come in, and where to go instead", () 
   expect(e.door({ ...game, phase: "finished", locked: true }, { phase: "lobby" })).toEqual({ closed: "over", nextPin: "222222" });
   expect(e.door({ ...game, phase: "finished" }, { phase: "finished" })).toEqual({ closed: "over" });
 });
+
+describe("what a phone is sent", () => {
+  const picture = (id: string, extra: Partial<Question> = {}) => ask(id, { image: "photo", ...extra });
+  const spot = { x: 50, y: 50, r: 10, ratio: 1 };
+  const pin = picture("p", { type: "pin", options: [], correct: [], spot });
+  const shown = (q: Question, apart: boolean) => {
+    const g = seat(quizOf(q), "Ann");
+    const open = e.advance(e.advance({ ...g, apart: apart || undefined }, 0), 0);
+    return { open: e.playerView(open, "Ann")!, over: e.playerView(e.advance(open, 100), "Ann")!.result! };
+  };
+  it("a picture only for who does not see the big screen", () => {
+    const near = shown(picture("1"), false);
+    expect([near.open.question!.image, near.over.picture, near.over.place]).toEqual([undefined, undefined, undefined]);
+    const far = shown(picture("1"), true);
+    expect([far.open.question!.image, far.over.picture, far.over.place]).toEqual(["photo", "photo", undefined]);
+  });
+  it("or to tap on", () => {
+    const near = shown(pin, false);
+    expect([near.open.question!.image, near.over.picture, near.over.place]).toEqual(["photo", undefined, undefined]);
+    // The same picture, with the right spot on it, is enough.
+    const far = shown(pin, true);
+    expect([far.over.picture, far.over.place]).toEqual([undefined, { image: "photo", spot }]);
+  });
+  it("the next game only where there is room for it", () => {
+    const g = { ...seat(quizOf(ask("1")), "Ann"), nextPin: "222222" };
+    expect(e.playerView(g, "Ann")!.nextPin).toBe("222222");
+    expect(e.playerView(e.advance(g, 0), "Ann")!.nextPin).toBeUndefined();
+  });
+});
+
+it("only counts an average when every option is a number", () => {
+  const poll = (...texts: string[]) => ask("1", { type: "poll", correct: [], options: texts.map((text, i) => ({ id: `${i}`, text })) });
+  const said = [{ choices: ["0"] }, { choices: ["1"] }];
+  expect(e.average(poll(" 10 ", "7,25"), said)).toBe(8.625);
+  expect(e.average(poll("1", "2 times"), said)).toBeNull();
+  expect(e.average(poll("nr 1", "2"), said)).toBeNull();
+});
+
+it("deals the teams in the order people came in", () => {
+  const g = seat(quizOf(ask("1")), "Ann", "Bo", "Cas", "Dee");
+  // A database gives them back in any order.
+  const mixed = { ...g, players: Object.fromEntries(["Cas", "Dee", "Ann", "Bo"].map((id) => [id, g.players[id]!])) };
+  const dealt = e.setTeams(mixed, 2).players;
+  expect(["Ann", "Bo", "Cas", "Dee"].map((id) => dealt[id]!.team)).toEqual([0, 1, 0, 1]);
+  expect(e.ranking(mixed).map((r) => r.player.id)).toEqual(["Ann", "Bo", "Cas", "Dee"]);
+  expect(() => e.setTeams(g, 9)).toThrow("Pick 2, 3 or 4 teams.");
+  expect(e.teamRanking(e.setTeams(g, 4)).map((team) => team.team)).toEqual([0, 1, 2, 3]);
+});
+
+it("spells an answer like the first who gave it", () => {
+  expect(e.grouped([{ text: "GENT!", ms: 900 }, { text: "Gent", ms: 100 }, { text: "gent", ms: 500 }])).toEqual([{ key: "gent", text: "Gent", count: 3 }]);
+});
+
+it("offers the remote no words to count as right in a word cloud", () => {
+  const g = round(seat(quizOf(ask("1", { type: "cloud", options: [], correct: [] })), "Ann"), { Ann: { text: "nice" } });
+  expect(e.remoteView(g).others).toEqual([]);
+});

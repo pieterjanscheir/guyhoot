@@ -143,3 +143,12 @@ test("a question that is nothing without its picture stays behind", () => {
   ]);
   expect({ text, left }).toEqual({ text: "One word\n?", left: 4 });
 });
+
+test("slides and units are written as they are read", () => {
+  const { text, left } = asText([
+    { ...newQuestion("slide"), prompt: " Round  two ", note: "Get a\n drink" },
+    { ...newQuestion("estimate"), prompt: "- *  How many?", target: 7, seconds: 30 },
+    { ...newQuestion("slide"), prompt: "Bye" },
+  ]);
+  expect({ text, left }).toEqual({ text: "# Round two\n> Get a drink\n\nHow many?\n~ 7\n! 30\n\n# Bye", left: 0 });
+});
