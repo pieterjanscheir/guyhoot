@@ -22,7 +22,7 @@ test("separate devices play one game, and a stranger cannot host it", async ({ r
   const pin = await room.host(h, "Real");
   const [ann, bo] = [await device(browser, baseURL!), await device(browser, baseURL!)];
   await Promise.all([sit(ann, pin, "Ann"), sit(bo, pin, "Bo")]);
-  await expect(h.getByText("2 otters in the tree")).toBeVisible();
+  await expect(h.getByText("2 otters in the water")).toBeVisible();
   const stranger = await device(browser, baseURL!);
   await stranger.goto(`/host/${pin}`);
   await expect(stranger.getByText("This game is gone")).toBeVisible();
