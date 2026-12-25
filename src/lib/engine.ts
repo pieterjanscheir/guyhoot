@@ -209,7 +209,7 @@ export function closestWithout(game: Pick<Game, "quiz" | "closestAt">, given: (q
 }
 
 export function removePlayer(game: Game, playerId: string, now: number): Game {
-  if (!game.players[playerId]) return game;
+  if (!game.players[playerId] || game.phase === "finished") return game;
   const players = { ...game.players };
   delete players[playerId];
   const answers = Object.fromEntries(
@@ -296,8 +296,11 @@ function shorten(game: Game): Game {
 
 /* ---------- teams ---------- */
 
+export const teamSizes = (teams: number, players: Pick<Player, "team">[]): number[] =>
+  Array.from({ length: teams }, (_, t) => players.filter((p) => p.team === t).length);
+
 function smallestTeam(teams: number, players: Player[]): number {
-  const sizes = Array.from({ length: teams }, (_, t) => players.filter((p) => p.team === t).length);
+  const sizes = teamSizes(teams, players);
   return sizes.indexOf(Math.min(...sizes));
 }
 

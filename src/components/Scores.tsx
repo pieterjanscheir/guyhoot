@@ -1,16 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
-import { saveScore, serverNow, useCloses, useScores } from "@/lib/backend";
+import { removeScore, saveScore, serverNow, useCloses, useScores } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { rememberedMe, rememberMe } from "@/lib/seat";
 import { Deadline } from "./Deadline";
 import { Otter, randomLook } from "./Otter";
-import { ErrorText, useAction } from "./ui";
+import { ConfirmButton, ErrorText, useAction } from "./ui";
 
-/** Everyone who played a shared quiz alone and put their name down. Nothing while there is nobody. */
-export function Scores({ share }: { share: string }) {
+/** Everyone who played a shared quiz alone and put their name down. Nothing while there is nobody. Only the owner can take a name off. */
+export function Scores({ share, mine }: { share: string; mine?: boolean }) {
   const t = useT();
+  const { queue, error } = useAction();
   const scores = useScores(share);
   if (!scores?.length) return null;
   return (
@@ -23,9 +24,11 @@ export function Scores({ share }: { share: string }) {
             <Otter look={s.look} className="size-9 shrink-0" />
             <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
             <span className="font-bold tabular-nums">{t("{n} of {total}", { n: s.right, total: s.total })}</span>
+            {mine && <ConfirmButton className="btn-quiet !px-3 !py-1" confirm={t("Sure?")} onConfirm={() => queue(() => removeScore(share, s.name))}>{t("Remove")}<span className="sr-only"> {s.name}</span></ConfirmButton>}
           </li>
         ))}
       </ol>
+      <ErrorText>{error}</ErrorText>
     </section>
   );
 }

@@ -8,6 +8,17 @@ export const MAX_ACCEPTED = 10;
 export const MAX_QUESTIONS = 100;
 export const CHANGED_ELSEWHERE =
   "This quiz was changed on another device, so your last edit is not saved. Reload to see the newest version.";
+/** More than the largest quiz the editor can make. The server reads the whole quiz at every step of a game. */
+const MAX_SIZE = 500_000;
+
+/** Whether the editor could have made it. Someone who writes to the server directly can send anything. */
+export function reasonable(quiz: Quiz): boolean {
+  return JSON.stringify(quiz).length <= MAX_SIZE && quiz.id.length <= 64 && quiz.questions.every((q) =>
+    q.seconds >= 1 && q.seconds <= 600
+    && q.options.length <= MAX_OPTIONS && q.correct.length <= MAX_OPTIONS && q.accepted.length <= MAX_ACCEPTED
+    && [q, ...q.options].every(({ id }) => id.length <= 64));
+}
+
 export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90, 120, 180];
 
 export function newQuestion(type: QuestionType = "choice"): Question {

@@ -83,8 +83,9 @@ describe("a game in this browser", () => {
     expect(game(pin).phaseEndsAt).not.toBeNull();
     await local.endGame(pin);
     expect(game(pin).phase).toBe("finished");
+    // The result stands.
     await local.removePlayer(pin, ann);
-    expect(game(pin).players).toEqual({});
+    expect(Object.keys(game(pin).players)).toEqual([ann]);
   });
 
   it("ignores the second of two clicks", async () => {

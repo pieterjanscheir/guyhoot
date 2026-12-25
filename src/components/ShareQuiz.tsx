@@ -43,7 +43,7 @@ export function ShareQuiz({ quiz, shared }: { quiz: Quiz; shared: boolean }) {
           <ConfirmButton className="btn-quiet ml-auto" disabled={busy} confirm={t("Stop, and delete the scores?")} onConfirm={stop}>{t("Stop sharing")}</ConfirmButton>
         </div>
         <ErrorText>{error}</ErrorText>
-        <Scores share={link.split("/").pop()!} />
+        <Scores mine share={link.split("/").pop()!} />
       </dialog>}
     </>
   );

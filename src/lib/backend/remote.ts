@@ -218,6 +218,10 @@ export async function saveScore(share: string, score: Score): Promise<void> {
   await mutate(api.quizzes.addScore, { share, player: thisBrowser(), ...score });
 }
 
+export async function removeScore(share: string, name: string): Promise<void> {
+  await mutate(api.quizzes.removeScore, { owner: ownerKey(), share, name });
+}
+
 export async function setCloses(id: string, at: number | null): Promise<void> {
   await mutate(api.quizzes.setCloses, { owner: ownerKey(), id, at });
 }
@@ -319,9 +323,12 @@ export async function removePlayer(pin: string, playerId: string): Promise<void>
 
 export function usePlayerGame(pin: string, playerId: string | null): PlayerView | null | undefined {
   useSyncedClock();
-  const view = useQuery(api.games.play, playerId ? { pin, playerId } : "skip");
+  const view = useQuery(api.games.play, playerId ? { pin, playerId, sizesApart: true } : "skip");
   return playerId ? view : null;
 }
+
+/** How many are in each team, while people pick one. */
+export const useTeamSizes = (pin: string): number[] | undefined => useQuery(api.games.teamSizes, { pin });
 
 export const useReview = (pin: string, playerId: string): ReviewLine[] | undefined => useQuery(api.games.review, { pin, playerId });
 

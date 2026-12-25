@@ -587,6 +587,7 @@ export const dutchMessages: Record<string, string> = {
   "That picture or sound is too large.": "Die foto of dat geluid is te groot.",
   "That file is too large. Pick one of 40 MB at most.": "Dat bestand is te groot. Kies er een van hoogstens 40 MB.",
   "That file is not a sound this browser can read.": "Dat bestand is geen geluid dat deze browser kan lezen.",
+  "This quiz is too large.": "Deze quiz is te groot.",
   "Your library is full. Delete a quiz first.": "Je verzameling is vol. Verwijder eerst een quiz.",
   "That picture or sound could not be found.": "Die foto of dat geluid is niet gevonden.",
   "The picture or sound could not be uploaded.": "De foto of het geluid kon niet verstuurd worden.",

@@ -376,8 +376,13 @@ export const exists = query({
 });
 
 export const play = query({
-  args: { pin: v.string(), playerId: v.string() },
-  handler: async (ctx, { pin, playerId }) => {
+  args: {
+    pin: v.string(),
+    playerId: v.string(),
+    /** This page gets the team sizes from `teamSizes`. Older ones expect them in here. */
+    sizesApart: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { pin, playerId, sizesApart }) => {
     const game = await findGame(ctx, pin);
     if (!game) return null;
     const question = game.quiz.questions[game.index];
@@ -388,13 +393,22 @@ export const play = query({
       game.phase === "reveal" ||
       game.phase === "standings" ||
       game.phase === "finished" ||
-      (game.phase === "lobby" && game.teams !== undefined);
+      (game.phase === "lobby" && game.teams !== undefined && !sizesApart);
     const me = needsEveryone ? null : await findPlayer(ctx, game._id, playerId);
     const players = needsEveryone ? await loadPlayers(ctx, game._id) : me ? [me] : [];
     const view = engine.playerView(toGame(game, players, mine ? [mine] : []), playerId);
     if (!view?.nextPin) return view;
     const target = await findGame(ctx, view.nextPin);
     return engine.canJoin(target) ? view : { ...view, nextPin: undefined };
+  },
+});
+
+/** The same for every phone, so one tap on a team is counted once and not once for each of them. */
+export const teamSizes = query({
+  args: { pin: v.string() },
+  handler: async (ctx, { pin }) => {
+    const game = await findGame(ctx, pin);
+    return game?.phase === "lobby" ? engine.teamSizes(game.teams ?? 0, await loadPlayers(ctx, game._id)) : [];
   },
 });
 
@@ -431,7 +445,8 @@ export const pickTeam = mutation({
     const doc = await need(ctx, pin);
     const player = await findPlayer(ctx, doc._id, playerId);
     const after = rule(() => engine.pickTeam(toGame(doc, player ? [player] : [], []), playerId, team));
-    await ctx.db.patch(player!._id, { team: after.players[playerId]!.team });
+    // Writing the same again would still make every phone look.
+    if (player!.team !== team) await ctx.db.patch(player!._id, { team: after.players[playerId]!.team });
   },
 });
 
@@ -459,7 +474,8 @@ export const leave = mutation({
   handler: async (ctx, { pin, playerId }) => {
     const game = await need(ctx, pin);
     const player = await findPlayer(ctx, game._id, playerId);
-    if (!player) return;
+    // The result stands: nobody takes the winner off the big screen afterwards.
+    if (!player || game.phase === "finished") return;
     const answers = await ctx.db
       .query("answers")
       .withIndex("by_player", (q) => q.eq("game", game._id).eq("player", playerId))
@@ -567,12 +583,14 @@ export const cleanUp = internalMutation({
       .withIndex("by_created", (q) => q.lt("createdAt", Date.now() - 7 * DAY))
       .first();
     if (!old) return;
-    const answers = await ctx.db
-      .query("answers")
-      .withIndex("by_question", (q) => q.eq("game", old._id))
-      .take(2000);
-    for (const row of answers) await ctx.db.delete(row._id);
-    if (answers.length < 2000) {
+    // Not more at a time than one transaction may read, whatever is in there: the rest of the games wait behind this one.
+    let [rows, size] = [0, 0];
+    for await (const row of ctx.db.query("answers").withIndex("by_question", (q) => q.eq("game", old._id))) {
+      await ctx.db.delete(row._id);
+      size += JSON.stringify(row).length;
+      if (++rows === 2000 || size > 3_000_000) break;
+    }
+    if (rows < 2000 && size <= 3_000_000) {
       for (const row of await loadPlayers(ctx, old._id)) await ctx.db.delete(row._id);
       for (const row of await loadCheers(ctx, old._id)) await ctx.db.delete(row._id);
       await ctx.db.delete(old._id);

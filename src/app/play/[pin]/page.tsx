@@ -14,7 +14,7 @@ import { Centre, Result, TeamLine } from "@/components/player/Result";
 import { Stars } from "@/components/Stars";
 import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
-import { answerQuestion, joinGame, moveSeat, pickTeam, removePlayer, useGameExists, usePlayerGame } from "@/lib/backend";
+import { answerQuestion, joinGame, moveSeat, pickTeam, removePlayer, useGameExists, usePlayerGame, useTeamSizes } from "@/lib/backend";
 import { MAX_NAME } from "@/lib/engine";
 import { randomName } from "@/lib/names";
 import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, offeredSeat, takeSeat } from "@/lib/seat";
@@ -225,6 +225,7 @@ function NextGame({ pin, me }: { pin: string; me: PlayerView["me"] }) {
 
 function TeamPicker({ view, playerId }: { view: PlayerView; playerId: string }) {
   const t = useT();
+  const sizes = useTeamSizes(view.pin);
   const { run, error, busy } = useAction();
   return (
     <fieldset className="mt-6" disabled={busy}>
@@ -236,7 +237,7 @@ function TeamPicker({ view, playerId }: { view: PlayerView; playerId: string }) 
             className={`flex items-center gap-3 rounded-2xl p-3 text-left font-bold ${view.me.team === team ? "bg-paper text-bark" : "bg-moss"}`}
           >
             <Token index={team} />
-            <span className="min-w-0 break-words">{t(TOKENS[team]!.name)}<span className="block text-sm font-normal">{t("{n} in", { n: view.teams.find((other) => other.team === team)?.players ?? 0 })}</span></span>
+            <span className="min-w-0 break-words">{t(TOKENS[team]!.name)}<span className="block text-sm font-normal">{t("{n} in", { n: sizes?.[team] ?? 0 })}</span></span>
           </button>
         ))}
       </div>

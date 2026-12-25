@@ -204,6 +204,9 @@ test("playing a shared quiz alone, and landing on its list", async ({ room }) =>
   await expect(p.getByRole("region", { name: "Who played it" })).toContainText("Ann1 of 2");
   await accessible(p, "score on the list");
   await expect(h.getByRole("dialog")).toContainText("Ann1 of 2");
+  // Only whoever shares it can take a name off.
+  await expect(p.getByRole("button", { name: "Remove Ann" })).toHaveCount(0);
+  await expect(h.getByRole("button", { name: "Remove Ann" })).toBeVisible();
   // Repeating only the mistakes is no second try for the list.
   await p.getByRole("button", { name: "Practise that one again" }).click();
   await say("yes", "See how you did");
@@ -226,6 +229,10 @@ test("playing a shared quiz alone, and landing on its list", async ({ room }) =>
   await expect(p.getByRole("button", { name: "Put me on the list" })).toHaveCount(0);
   await until.selectOption("No deadline");
   await expect(p.getByRole("button", { name: "Put me on the list" })).toBeVisible();
+  await h.getByRole("button", { name: "Remove Ann" }).click();
+  await h.getByRole("button", { name: "Sure?" }).click();
+  await expect(h.getByRole("dialog")).not.toContainText("Ann1 of 2");
+  await expect(p.getByRole("region", { name: "Who played it" })).toHaveCount(0);
 });
 
 test("questions from another quiz", async ({ room }) => {

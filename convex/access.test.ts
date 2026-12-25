@@ -128,6 +128,24 @@ describe("limits", () => {
     await expect(save([{ ...q, surprise: 1 }])).rejects.toThrow();
   });
 
+  it("takes the largest quiz the editor can make, and nothing larger", async () => {
+    const { t, quiz } = await setup();
+    const [url, id] = [`https://${"a".repeat(40)}.convex.cloud/api/storage/${"a".repeat(36)}`, "a".repeat(24)];
+    const q = {
+      ...quiz.questions[0]!, id, prompt: "é".repeat(240), note: "é".repeat(240), image: url, clip: url, unit: "u".repeat(20), seconds: 180,
+      options: Array.from({ length: 6 }, () => ({ id, text: "é".repeat(120), image: url })), correct: Array(6).fill(id) as string[], accepted: Array(10).fill("é".repeat(80)) as string[],
+    };
+    const save = (questions: typeof q[], extra = {}) => t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, title: "é".repeat(80), questions, ...extra } });
+    await save(Array(100).fill(q) as typeof q[]);
+    const long = "a".repeat(65);
+    for (const wrong of [
+      { options: Array(7).fill(q.options[0]) }, { correct: Array(7).fill(id) }, { accepted: Array(11).fill("a") }, { id: long }, { options: [{ id: long, text: "a" }] },
+      { seconds: 0 }, { seconds: 601 }, { seconds: NaN }, { seconds: Infinity }, { prompt: "a".repeat(500_000) },
+    ]) await expect(save([{ ...q, ...wrong } as typeof q]), Object.keys(wrong)[0]).rejects.toThrow(/too large/);
+    await expect(save([q], { id: long })).rejects.toThrow(/too large/);
+    await expect(t.mutation(api.quizzes.seed, { owner: "o".repeat(65) })).rejects.toThrow(/Invalid owner/);
+  });
+
   it("stops at two hundred quizzes, but still saves the ones that exist", async () => {
     const { t, quiz } = await setup();
     await t.run(async (ctx) => {
@@ -310,4 +328,57 @@ describe("a shared quiz", () => {
     await t.mutation(api.quizzes.seed, { owner: stranger });
     await expect(t.mutation(api.quizzes.share, { owner: stranger, id: quiz.id, proposal: code })).rejects.toThrow(/again/);
   });
+});
+
+it("cleans up an old game with far too much in it, in parts", async () => {
+  const { t, pin } = await setup();
+  await t.run(async (ctx) => {
+    const game = (await ctx.db.query("games").first())!._id;
+    for (let i = 0; i < 12; i++) await ctx.db.insert("answers", { game, question: "q", player: `${i}`, choices: [], text: "x".repeat(900_000), bigHoot: false, ms: 0, correct: null, points: null });
+  });
+  vi.advanceTimersByTime(8 * 24 * 3600 * 1000);
+  await t.mutation(internal.games.cleanUp, {});
+  // Not all in one go.
+  expect(await t.run(async (ctx) => (await ctx.db.query("answers").collect()).length)).toBe(8);
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await t.query(api.games.exists, { pin })).toBe(false);
+  expect(await t.run((ctx) => ctx.db.query("answers").collect())).toEqual([]);
+});
+
+it("keeps the result when someone leaves after the end", async () => {
+  const { t, pin } = await setup();
+  await t.mutation(api.games.advance, { owner, pin, from });
+  await t.mutation(api.games.end, { owner, pin });
+  await t.mutation(api.games.leave, { pin, playerId: ann });
+  expect(Object.keys((await t.query(api.games.host, { owner, pin }))!.players)).toEqual([ann]);
+});
+
+it("tells the team sizes to everyone at once", async () => {
+  const { t, pin } = await setup();
+  await t.mutation(api.games.join, { pin, id: "b".repeat(24), name: "Bo", look });
+  expect(await t.query(api.games.teamSizes, { pin })).toEqual([]);
+  await t.mutation(api.games.setTeams, { owner, pin, teams: 3 });
+  expect(await t.query(api.games.teamSizes, { pin })).toEqual([1, 1, 0]);
+  await t.mutation(api.games.pickTeam, { pin, playerId: ann, team: 2 });
+  await t.mutation(api.games.pickTeam, { pin, playerId: ann, team: 2 });
+  expect(await t.query(api.games.teamSizes, { pin })).toEqual([0, 1, 1]);
+  // Pages from before this still get them with the rest.
+  const teams = async (sizesApart?: boolean) => (await t.query(api.games.play, { pin, playerId: ann, sizesApart }))!.teams.map((x) => x.team);
+  expect(await teams()).toEqual([1, 2]);
+  expect(await teams(true)).toEqual([2]);
+  await t.mutation(api.games.advance, { owner, pin, from });
+  expect(await t.query(api.games.teamSizes, { pin })).toEqual([]);
+  expect(await t.query(api.games.teamSizes, { pin: "nope" })).toEqual([]);
+});
+
+it("lets only the owner take a name off the list of scores", async () => {
+  const { t, quiz } = await setup();
+  const share = await t.mutation(api.quizzes.share, { owner, id: quiz.id, proposal: "c".repeat(24) });
+  const add = (player: string, name: string) => t.mutation(api.quizzes.addScore, { share, player: player.repeat(24), name, look, right: 1, total: 2 });
+  await add("a", "Rude");
+  await add("b", "Bo");
+  await expect(t.mutation(api.quizzes.removeScore, { owner: stranger, share, name: "Rude" })).rejects.toThrow(/not shared/);
+  await expect(t.mutation(api.quizzes.removeScore, { owner, share: "nope", name: "Rude" })).rejects.toThrow(/not shared/);
+  await t.mutation(api.quizzes.removeScore, { owner, share, name: "Rude" });
+  expect((await t.query(api.quizzes.scores, { share })).map((s) => s.name)).toEqual(["Bo"]);
 });

@@ -173,6 +173,10 @@ export function saveScore(share: string, score: Score): Promise<void> {
   });
 }
 
+export const removeScore = (share: string, name: string): Promise<void> => exclusive(scoresKey(share), () => {
+  write(scoresKey(share), (read<ScoreEntry[]>(scoresKey(share)) ?? []).filter((s) => s.name !== name));
+});
+
 export function setCloses(id: string, at: number | null): Promise<void> {
   return exclusive(SHARES, () => {
     const share = Object.entries(read<Shares>(SHARES) ?? {}).find(([, quiz]) => quiz === id)?.[0];
@@ -340,6 +344,11 @@ export function usePlayerGame(
     const view = game && (playerId ? engine.playerView(game, playerId) : null);
     return view?.nextPin && !engine.canJoin(target) ? { ...view, nextPin: undefined } : view;
   }, [game, target, playerId]);
+}
+
+export function useTeamSizes(pin: string): number[] | undefined {
+  const game = useStored<Game>(gameKey(pin));
+  return useMemo(() => game ? engine.teamSizes(game.teams ?? 0, Object.values(game.players)) : undefined, [game]);
 }
 
 export function useReview(pin: string, playerId: string): ReviewLine[] | undefined {

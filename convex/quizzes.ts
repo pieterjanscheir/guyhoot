@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { startQuizzes } from "../src/lib/ready-made";
-import { CHANGED_ELSEWHERE } from "../src/lib/quiz";
+import { CHANGED_ELSEWHERE, reasonable } from "../src/lib/quiz";
 import type { Quiz } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
@@ -53,7 +53,7 @@ export const get = query({
 export const seed = mutation({
   args: { owner: v.string(), language: v.optional(v.union(v.literal("en"), v.literal("nl"))) },
   handler: async (ctx, { owner, language = "en" }) => {
-    if (owner.length < 32) throw new ConvexError("Invalid owner.");
+    if (owner.length < 32 || owner.length > 64) throw new ConvexError("Invalid owner.");
     if (await findOwner(ctx, owner)) return;
     await ctx.db.insert("owners", { key: owner });
     for (const quiz of startQuizzes(language)) await ctx.db.insert("quizzes", { owner, ...quiz });
@@ -72,6 +72,7 @@ export const save = mutation({
     if (quiz.questions.length > 100) throw new ConvexError("A quiz can have 100 questions at most.");
     if (quiz.questions.flatMap((q) => [q.clip, q.image, ...q.options.map((o) => o.image)]).some((url) => url && !STORED.test(url)))
       throw new ConvexError("That picture or sound was not uploaded properly.");
+    if (!reasonable(quiz)) throw new ConvexError("This quiz is too large.");
     const existing = await findQuiz(ctx, owner, quiz.id);
     if (existing && base !== undefined && existing.updatedAt > base) throw new ConvexError(CHANGED_ELSEWHERE);
     const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
@@ -120,6 +121,15 @@ export const addScore = mutation({
     if (after === before) return;
     for (const row of before) if (!after.includes(row)) await ctx.db.delete(row._id);
     if (after.includes(entry)) await ctx.db.insert("scores", entry);
+  },
+});
+
+/** The owner of the quiz takes a rude or invented name off the list. */
+export const removeScore = mutation({
+  args: { owner: v.string(), share: v.string(), name: v.string() },
+  handler: async (ctx, { owner, share: code, name }) => {
+    if ((await findShared(ctx, code))?.owner !== owner) throw new ConvexError("This quiz is not shared any more.");
+    for (const row of await loadScores(ctx, code)) if (row.name === name) await ctx.db.delete(row._id);
   },
 });
 

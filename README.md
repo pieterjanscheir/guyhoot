@@ -47,7 +47,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Backup:** *Download all quizzes* in the library makes one file. Importing it brings back what is gone.
 - **On paper:** *Print*, under *More* in the library, makes a sheet to fill in, with the answers on a page of their own.
 - **Question bank:** *From another quiz* in the editor copies questions out of your other quizzes.
-- **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link, if you want until a day you choose.
+- **Share:** a link with which others can practise a quiz or take their own copy, until you stop sharing. Whoever plays it alone can put their score on a list under the link, if you want until a day you choose. You can take a name off it.
 
 The library offers ready-made quizzes (`src/lib/ready-made.ts`) that are not in it yet.
 

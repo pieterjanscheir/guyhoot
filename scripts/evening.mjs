@@ -43,7 +43,7 @@ for (let i = 0; i < size; i++) {
   const id = i.toString(16).padStart(24, "e");
   const client = new ConvexClient(url);
   await client.mutation(games.join, { pin, id, name: `Otter ${i}`, look: { body: 0, eyes: 0, hat: 0 } });
-  client.onUpdate(games.play, { pin, playerId: id }, () => {});
+  client.onUpdate(games.play, { pin, playerId: id, sizesApart: true }, () => {});
   phones.push({ id, client });
 }
 let asked = 0;
