@@ -22,3 +22,15 @@ export const cheerable = (phase: Phase): boolean => phase !== "ready" && phase !
 export function accepts(phase: Phase, kind: number, previous: number | undefined, now: number): boolean {
   return cheerable(phase) && kind in CHEERS && (previous === undefined || now - previous >= GAP_MS);
 }
+
+/** What a phone can say about the quiz afterwards. Only add at the end: they travel as an index. */
+export const OPINIONS: { mark: string; name: Text }[] = [
+  { mark: "🤩", name: "Great" },
+  { mark: "🙂", name: "Nice" },
+  { mark: "🥱", name: "Not my thing" },
+];
+
+export const accepted = (phase: Phase, opinion: number): boolean => phase === "finished" && opinion in OPINIONS;
+
+/** How often each of them was given. */
+export const tally = (given: number[]): number[] => OPINIONS.map((_, i) => given.filter((n) => n === i).length);

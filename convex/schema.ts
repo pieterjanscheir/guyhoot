@@ -118,6 +118,10 @@ export default defineSchema({
   cheers: defineTable({ game: v.id("games"), player: v.string(), kind: v.number(), at: v.number() })
     .index("by_game", ["game", "player"]),
 
+  /** What a player thought of it afterwards. Also apart, for the same reason. */
+  opinions: defineTable({ game: v.id("games"), player: v.string(), opinion: v.number() })
+    .index("by_game", ["game", "player"]),
+
   answers: defineTable({
     game: v.id("games"),
     question: v.string(),

@@ -468,6 +468,11 @@ test("a picture of the result, from the big screen and from a phone", async ({ r
   await ann.getByRole("button", { name: "yes" }).click();
   await h.getByRole("button", { name: "Close question" }).click();
   await end(h);
+  await ann.getByRole("button", { name: "Great" }).click();
+  await expect(ann.getByText("Thanks, passed on without your name.")).toBeVisible();
+  await expect(h.getByRole("region", { name: "What the otters thought" })).toHaveText("🤩 1");
+  await accessible(ann, "the end on a phone");
+  await accessible(h, "the end on the big screen");
   for (const page of [h, ann]) {
     // Not every browser here can share, so all of them save.
     await page.evaluate(() => { navigator.canShare = () => false; });

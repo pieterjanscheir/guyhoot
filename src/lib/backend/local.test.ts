@@ -26,6 +26,25 @@ beforeEach(() => {
 });
 
 describe("a game in this browser", () => {
+  it("asks afterwards how it was", async () => {
+    const pin = await local.createGame("sample-belgium");
+    const ann = await local.joinGame(pin, { name: "Ann", look });
+    const stored = () => JSON.parse(localStorage.getItem(`guyhoot:opinions:${pin}`) ?? "null");
+    await local.giveOpinion(pin, ann, 1);
+    expect(stored()).toBeNull();
+    await step(pin);
+    await local.endGame(pin);
+    await local.giveOpinion(pin, "nobody", 1);
+    await local.giveOpinion(pin, ann, 9);
+    expect(stored()).toBeNull();
+    await local.giveOpinion(pin, ann, 1);
+    await local.giveOpinion(pin, ann, 0);
+    expect(stored()).toEqual({ [ann]: 0 });
+    localStorage.setItem(`guyhoot:game:${pin}`, JSON.stringify({ ...game(pin), createdAt: 0 }));
+    await local.createGame("sample-belgium");
+    expect(stored()).toBeNull();
+  });
+
   it("keeps reactions next to the game, and forgets both after a day", async () => {
     const pin = await local.createGame("sample-belgium");
     const ann = await local.joinGame(pin, { name: "Ann", look });

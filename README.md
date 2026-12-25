@@ -37,6 +37,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Music:** quiet and made up on the spot, off until the host turns it on.
 - **Waiting for:** when one or two people still have to answer, the big screen says who.
 - **Fastest:** next to the answer stands who had it right first, unless speed does not count.
+- **How was it:** at the end every phone can answer with one of three faces. The big screen shows how many, not who.
 - **Picture of the result:** the final screen, and every phone with shells, makes a picture for the group chat.
 - **More time:** *+10 seconds* keeps a question open longer.
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.

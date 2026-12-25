@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { BODIES, EYES, HATS, Otter, Reaction, randomLook } from "@/components/Otter";
 import { NewVersion } from "@/components/NewVersion";
 import { AnswerForm } from "@/components/player/AnswerForm";
+import { Opinion } from "@/components/player/Opinion";
 import { Review } from "@/components/player/Review";
 import { CheerBar } from "@/components/player/CheerBar";
 import { cheerable } from "@/lib/cheers";
@@ -193,6 +194,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
               score: me.score, right: me.correctCount, otters: t(view.playerCount === 1 ? "{n} otter" : "{n} otters", { n: view.playerCount }),
             })}</p>}
             <TeamLine view={view} />
+            <Opinion pin={view.pin} playerId={playerId} />
             {view.nextPin
               ? <div className="mt-8"><NextGame key={view.nextPin} pin={view.nextPin} me={me} /></div>
               : <p className="mt-6 text-mist">{t("Stay here for another round: the next game shows up by itself.")}</p>}

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import * as engine from "../engine";
 import { newId, newPin } from "../ids";
 import { CHANGED_ELSEWHERE } from "../quiz";
-import { accepts, type Cheer } from "../cheers";
+import { accepted, accepts, tally, type Cheer } from "../cheers";
 import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, sameLine, type Score, type ScoreEntry } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
 import { currentLanguage, useLanguage } from "../i18n";
@@ -261,6 +261,7 @@ export async function createGame(quizId: string): Promise<string> {
     if (old && now - old.createdAt <= DAY) continue;
     localStorage.removeItem(key);
     localStorage.removeItem(cheersKey(key.slice(gameKey("").length)));
+    localStorage.removeItem(opinionsKey(key.slice(gameKey("").length)));
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
@@ -433,6 +434,19 @@ export async function sendCheer(pin: string, player: string, kind: number): Prom
   const all = read<Latest>(cheersKey(pin)) ?? {};
   const at = Date.now();
   if (game?.players[player] && accepts(game.phase, kind, all[player]?.at, at)) write(cheersKey(pin), { ...all, [player]: { kind, at } });
+}
+
+const opinionsKey = (pin: string) => `guyhoot:opinions:${pin}`;
+
+export async function giveOpinion(pin: string, player: string, opinion: number): Promise<void> {
+  const game = read<Game>(gameKey(pin));
+  if (game?.players[player] && accepted(game.phase, opinion)) write(opinionsKey(pin), { ...read<Record<string, number>>(opinionsKey(pin)), [player]: opinion });
+}
+
+/** How many gave each opinion. Nothing yet while loading. */
+export function useOpinions(pin: string): number[] | undefined {
+  const all = useStored<Record<string, number>>(opinionsKey(pin));
+  return useMemo(() => (all === undefined ? undefined : tally(Object.values(all ?? {}))), [all]);
 }
 
 /** The latest reaction of everyone. */

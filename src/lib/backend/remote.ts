@@ -387,6 +387,16 @@ export async function sendCheer(pin: string, playerId: string, kind: number): Pr
   await mutate(api.games.cheer, { pin, playerId, kind });
 }
 
+export async function giveOpinion(pin: string, playerId: string, opinion: number): Promise<void> {
+  await mutate(api.games.opine, { pin, playerId, opinion });
+}
+
+/** How many gave each opinion. Nothing yet while loading. */
+export function useOpinions(pin: string): number[] | undefined {
+  const owner = useOwner();
+  return useQuery(api.games.opinions, owner ? { owner, pin } : "skip") ?? undefined;
+}
+
 export function useCheers(pin: string): Cheer[] | undefined {
   const owner = useOwner();
   return useQuery(api.games.cheers, owner ? { owner, pin } : "skip");

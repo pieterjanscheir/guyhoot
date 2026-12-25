@@ -7,9 +7,10 @@ import { Otter } from "@/components/Otter";
 import { SharePicture } from "@/components/SharePicture";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { createGame, saveQuiz, setApart, setCalm, setLength, setTeams, useEvening, useQuiz } from "@/lib/backend";
+import { createGame, saveQuiz, setApart, setCalm, setLength, setTeams, useEvening, useOpinions, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
 import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, TOGETHER, together } from "@/lib/engine";
+import { OPINIONS } from "@/lib/cheers";
 import { revengeQuiz, withAccepted } from "@/lib/quiz";
 import { useHidden } from "./hidden";
 import { Teams } from "./Teams";
@@ -83,6 +84,7 @@ export function Finale({ game }: { game: Game }) {
       )}
       {!game.together && <>{ranked.some((r) => r.player.score > 0) && <Rocks ranked={ranked.slice(0, 3)} />}<WholeEvening pin={game.pin} /></>}
 
+      <Opinions pin={game.pin} />
       {prizes.length > 0 && (
         <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
           {prizes.map((p) => (
@@ -140,6 +142,20 @@ export function Finale({ game }: { game: Game }) {
         </section>
       </div>
     </main>
+  );
+}
+
+/** Only once somebody said something. */
+function Opinions({ pin }: { pin: string }) {
+  const t = useT();
+  const counts = useOpinions(pin);
+  if (!counts?.some((n) => n > 0)) return null;
+  return (
+    <section className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-2xl font-bold" aria-label={t("What the otters thought")}>
+      {OPINIONS.map(({ mark, name }, i) => counts[i]! > 0 && (
+        <span key={name} className="animate-pop"><span role="img" aria-label={t(name)}>{mark}</span> <span className="tabular-nums">{counts[i]}</span></span>
+      ))}
+    </section>
   );
 }
 

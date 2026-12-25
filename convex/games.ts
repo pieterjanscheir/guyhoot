@@ -3,7 +3,7 @@
  * store what changed. All rules live in the engine.
  */
 import { ConvexError, v } from "convex/values";
-import { accepts } from "../src/lib/cheers";
+import { accepted, accepts, tally } from "../src/lib/cheers";
 import * as engine from "../src/lib/engine";
 import type { Answer, Game, Player, Phase } from "../src/lib/types";
 import { internal } from "./_generated/api";
@@ -48,6 +48,12 @@ const loadAnswers = (ctx: QueryCtx, game: Doc<"games">) => {
 
 const findCheer = (ctx: QueryCtx, game: Id<"games">, player: string) =>
   ctx.db.query("cheers").withIndex("by_game", (q) => q.eq("game", game).eq("player", player)).unique();
+
+const findOpinion = (ctx: QueryCtx, game: Id<"games">, player: string) =>
+  ctx.db.query("opinions").withIndex("by_game", (q) => q.eq("game", game).eq("player", player)).unique();
+
+const loadOpinions = (ctx: QueryCtx, game: Id<"games">) =>
+  ctx.db.query("opinions").withIndex("by_game", (q) => q.eq("game", game)).collect();
 
 const loadCheers = (ctx: QueryCtx, game: Id<"games">) =>
   ctx.db.query("cheers").withIndex("by_game", (q) => q.eq("game", game)).collect();
@@ -464,6 +470,9 @@ export const moveSeat = mutation({
     for (const row of answers) await ctx.db.patch(row._id, { player: to });
     const cheer = await findCheer(ctx, game._id, from);
     if (cheer) await ctx.db.delete(cheer._id);
+    // Or that seat could say it twice.
+    const opinion = await findOpinion(ctx, game._id, from);
+    if (opinion) await ctx.db.patch(opinion._id, { player: to });
     await ctx.db.patch(player!._id, { id: to });
   },
 });
@@ -533,6 +542,28 @@ export const cheer = mutation({
   },
 });
 
+/** How somebody liked it. They may change their mind. */
+export const opine = mutation({
+  args: { pin: v.string(), playerId: v.string(), opinion: v.number() },
+  handler: async (ctx, { pin, playerId, opinion }) => {
+    const game = await need(ctx, pin);
+    if (!accepted(game.phase, opinion) || !(await findPlayer(ctx, game._id, playerId))) return;
+    const row = await findOpinion(ctx, game._id, playerId);
+    if (row) await ctx.db.patch(row._id, { opinion });
+    else await ctx.db.insert("opinions", { game: game._id, player: playerId, opinion });
+  },
+});
+
+/** Only how many said what: a phone promises not to tell who. */
+export const opinions = query({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const game = await findGame(ctx, pin);
+    if (!game || game.owner !== owner) return null;
+    return tally((await loadOpinions(ctx, game._id)).map((row) => row.opinion));
+  },
+});
+
 /** Player ids are secret, so only for the host. */
 export const cheers = query({
   args: { owner: v.string(), pin: v.string() },
@@ -593,6 +624,7 @@ export const cleanUp = internalMutation({
     if (rows < 2000 && size <= 3_000_000) {
       for (const row of await loadPlayers(ctx, old._id)) await ctx.db.delete(row._id);
       for (const row of await loadCheers(ctx, old._id)) await ctx.db.delete(row._id);
+      for (const row of await loadOpinions(ctx, old._id)) await ctx.db.delete(row._id);
       await ctx.db.delete(old._id);
     }
     await ctx.scheduler.runAfter(0, internal.games.cleanUp, {});
