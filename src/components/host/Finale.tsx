@@ -182,7 +182,7 @@ function Leaves() {
     <div aria-hidden className="pointer-events-none fixed inset-0 z-10 overflow-hidden motion-reduce:hidden">
       {Array.from({ length: 36 }, (_, i) => (
         <span
-          key={i} className="absolute top-0 h-5 w-3 animate-fall rounded-[100%_0]"
+          key={i} className="absolute top-0 h-5 w-3 animate-fall motion-reduce:hidden rounded-[100%_0]"
           style={{
             left: `${(i * 37) % 100}%`, background: TOKENS[i % TOKENS.length]!.color,
             animationDelay: `${1.4 + (i % 12) * 0.22}s`, animationDuration: `${3.4 + (i % 5) * 0.6}s`,

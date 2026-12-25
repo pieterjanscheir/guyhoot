@@ -33,7 +33,9 @@ export default defineConfig({
     : [
         { name: "chromium", testIgnore: ONLY_ELSEWHERE, use: devices["Desktop Chrome"] },
         { name: "firefox", testIgnore: ONLY_ELSEWHERE, use: devices["Desktop Firefox"] },
-        { name: "webkit", testIgnore: ONLY_ELSEWHERE, use: devices["Desktop Safari"] },
+        // Playwright's WebKit for Linux crashes now and then on an emoji beside a running animation, so
+        // here it tests the version for people who prefer less motion. The other two test the motion.
+        { name: "webkit", testIgnore: ONLY_ELSEWHERE, use: { ...devices["Desktop Safari"], contextOptions: { reducedMotion: "reduce" } } },
       ],
   webServer: live
     ? undefined
