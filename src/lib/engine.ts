@@ -228,6 +228,12 @@ export function setTeams(game: Game, teams: number): Game {
   };
 }
 
+/** Only before the start, so everyone plays every question by the same rules. */
+export function setCalm(game: Game, calm: boolean): Game {
+  if (game.phase !== "lobby") throw new GameError("The rules are fixed once the game has started.");
+  return { ...game, calm: calm || undefined };
+}
+
 export function pickTeam(game: Game, playerId: string, team: number): Game {
   const player = game.players[playerId];
   if (!player) throw new GameError("You are not in this game.");
@@ -462,10 +468,10 @@ function isCorrect(
 
 function pointsFor(
   q: Question,
-  a: Pick<Answer, "ms" | "bigHoot">,
+  a: Pick<Answer, "bigHoot">,
   correct: boolean | null,
   streak: number,
-  base = BASE_POINTS + speedBonus(q, a.ms),
+  base: number,
 ): number {
   if (correct === null) return 0;
   if (!correct) return a.bigHoot ? -BIG_HOOT_PENALTY : 0;
@@ -531,7 +537,7 @@ function closeQuestion(game: Game, now: number): Game {
       }
     }
     if (a) {
-      const { correct, base } = verdicts[player.id]!;
+      const { correct, base = BASE_POINTS + (game.calm ? 0 : speedBonus(q, a.ms)) } = verdicts[player.id]!;
       const wanted = pointsFor(q, a, correct, next.streak, base);
       next.score = Math.max(0, player.score + wanted);
       scored[player.id] = { ...a, correct, points: next.score - player.score };
@@ -701,7 +707,7 @@ export function awards(
     });
   const pace = (p: Player) => p.correctMs / p.correctCount;
   const quick = players
-    .filter((p) => p.correctCount >= 2)
+    .filter((p) => !game.calm && p.correctCount >= 2)
     .sort((a, b) => pace(a) - pace(b))[0];
   if (quick)
     list.push({

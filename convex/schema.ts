@@ -74,6 +74,7 @@ export default defineSchema({
     teams: v.optional(v.number()),
     auto: v.optional(v.boolean()),
     shuffled: v.optional(v.boolean()),
+    calm: v.optional(v.boolean()),
     nextPin: v.optional(v.string()),
     closedAt: v.optional(v.array(v.number())),
     createdAt: v.number(),

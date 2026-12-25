@@ -44,7 +44,7 @@ export function Finale({ game }: { game: Game }) {
         }),
       ]),
     ];
-    download(`${game.quiz.title} results.csv`, `\ufeff${csv(rows)}`, "text/csv;charset=utf-8");
+    download(`${game.quiz.title} ${t("results")}.csv`, `\ufeff${csv(rows)}`, "text/csv;charset=utf-8");
   };
 
   return (

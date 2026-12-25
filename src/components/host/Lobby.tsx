@@ -1,12 +1,12 @@
 "use client";
 import { T, useT } from "@/lib/i18n";
-import { QRCodeSVG } from "qrcode.react";
 import { Owl } from "@/components/Owl";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { removePlayer, setLocked, setTeams, shuffleGame } from "@/lib/backend";
+import { removePlayer, setCalm, setLocked, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
 import { TEAM_CHOICES } from "@/lib/engine";
+import { JoinCode } from "./Room";
 import type { Game, Player } from "@/lib/types";
 
 export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void; busy: boolean }) {
@@ -14,7 +14,6 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
   const players = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
   const { run, busy: adding, error } = useAction();
   const remove = (id: string) => void run(() => removePlayer(game.pin, id));
-  const joinUrl = `${location.origin}/play/${game.pin}`;
   return (
     <main className="flex flex-1 flex-col gap-8 py-6">
       <section className="flex flex-wrap items-center justify-center gap-x-12 gap-y-6 rounded-3xl bg-paper p-6 text-bark sm:p-8">
@@ -23,9 +22,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
           <p className="text-7xl font-extrabold tracking-wider tabular-nums sm:text-8xl">{game.pin.slice(0, 3)} {game.pin.slice(3)}</p>
           <p className="mt-1 text-lg">{game.quiz.emoji} {game.quiz.title}</p>
         </div>
-        <a href={joinUrl} target="_blank" rel="noreferrer" aria-label={t("Open the join page in a new tab")}>
-          <QRCodeSVG aria-label={t("QR code to join")} value={joinUrl} size={168} bgColor="#fbf2de" fgColor="#2a2119" />
-        </a>
+        <JoinCode pin={game.pin} size={168} />
       </section>
 
       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -33,6 +30,7 @@ export function Lobby({ game, onStart, busy }: { game: Game; onStart: () => void
         <button className="btn" aria-pressed={game.locked} onClick={() => run(() => setLocked(game.pin, !game.locked))}>{game.locked ? t("Reopen the door") : t("Close the door")}</button>
         <button className="btn" disabled={adding || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice owl")}</button>
         <button className="btn" onClick={() => run(() => shuffleGame(game.pin))}>{game.shuffled ? t("Shuffled ✓") : t("Shuffle")}</button>
+        <button className="btn" title={t("When it does not, a right answer earns the same however long it took")} onClick={() => run(() => setCalm(game.pin, !game.calm))}>{game.calm ? t("Speed does not count") : t("Speed counts")}</button>
         <label className="flex items-center gap-2">
           <span className="sr-only">{t("Play in teams")}</span>
           <select className="btn" value={game.teams ?? 0} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); run(() => setTeams(game.pin, teams)); }}>

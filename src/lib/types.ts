@@ -92,6 +92,8 @@ export type Game = {
   solo?: boolean;
   /** Questions and options were put in a random order. */
   shuffled?: boolean;
+  /** A right answer earns the same however long it took. */
+  calm?: boolean;
   /** When each question closed, in order: tells who was there for it. Absent in older games. */
   closedAt?: number[];
   /** The game this host started afterwards, so phones can move along. */

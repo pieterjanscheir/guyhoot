@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Finale } from "@/components/host/Finale";
 import { Cheers } from "@/components/host/Cheers";
 import { Lobby } from "@/components/host/Lobby";
+import { Room } from "@/components/host/Room";
 import { Round } from "@/components/host/Round";
 import { Standings } from "@/components/host/Standings";
 import { NewVersion } from "@/components/NewVersion";
@@ -155,7 +156,7 @@ function Host({ game }: { game: Game }) {
       <header className="flex flex-wrap items-center gap-2">
         <Logo />
         <span className="mx-auto truncate text-mist">
-          {phase !== "lobby" && phase !== "finished" && <><T text="Question {n} of {total}, PIN {pin}" n={index + 1} total={game.quiz.questions.length} pin={<strong className="tracking-wider text-paper">{pin}</strong>} /></>}
+          {phase !== "lobby" && phase !== "finished" && <><T text="Question {n} of {total}, PIN {pin}" n={index + 1} total={game.quiz.questions.length} pin={<Room game={game} />} /></>}
         </span>
         {phase !== "finished" && (
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => run(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>

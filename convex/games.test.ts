@@ -367,3 +367,18 @@ it("passes reactions on to the host only, one per player and never during a ques
   await t.mutation(internal.games.cleanUp, {});
   expect(await t.run((ctx) => ctx.db.query("cheers").collect())).toEqual([]);
 });
+
+it("keeps the choice that speed does not count, and only for the host", async () => {
+  const { t, pin, game, next, wait, say } = await setup();
+  await expect(t.mutation(api.games.setCalm, { owner: "x".repeat(48), pin, calm: true })).rejects.toThrow(/Only the host/);
+  await t.mutation(api.games.setCalm, { owner, pin, calm: true });
+  await next();
+  await wait(4000);
+  const q = (await game()).quiz.questions[0]!;
+  expect([q.id, q.type]).toEqual(["b1", "choice"]);
+  await wait(3000);
+  await say(ann, q.correct[0]!);
+  await say(bo, q.correct[0]!);
+  await wait(0);
+  expect(Object.values((await game()).players).map((p) => p.score)).toEqual([100, 100]);
+});

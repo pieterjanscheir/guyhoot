@@ -33,6 +33,7 @@ export const {
   setAuto,
   extendQuestion,
   setTeams,
+  setCalm,
   pickTeam,
   removePlayer,
   usePlayerGame,

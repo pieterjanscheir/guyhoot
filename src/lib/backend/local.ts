@@ -251,6 +251,9 @@ export const setAuto = (pin: string, auto: boolean) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
 export const extendQuestion = (pin: string, index: number) =>
   mutateGame(pin, (g) => engine.extend(g, index, Date.now()));
+export const setCalm = (pin: string, calm: boolean) =>
+  mutateGame(pin, (g) => engine.setCalm(g, calm));
+
 export const setTeams = (pin: string, teams: number) =>
   mutateGame(pin, (g) => engine.setTeams(g, teams));
 export const pickTeam = (pin: string, playerId: string, team: number) =>

@@ -41,6 +41,25 @@ it("drops blank accepted answers when a game starts", () => {
 });
 
 describe("a round", () => {
+  it("pays the same for a slow answer when speed does not count", () => {
+    const round = (calm: boolean) => {
+      let g = open(e.setCalm(start("Ann", "Bo"), calm));
+      g = say(say(g, "Ann", 10000, ["a"]), "Bo", 15000, ["a"]);
+      return [g.players.Ann!.score, g.players.Bo!.score];
+    };
+    expect(round(true)).toEqual([100, 100]);
+    expect(round(false)).toEqual([150, 125]);
+    expect(e.setCalm(e.setCalm(start("Ann"), true), false).calm).toBeUndefined();
+    expect(() => e.setCalm(open(start("Ann")), true)).toThrow(/rules are fixed/);
+  });
+  it("has no prize for the quickest when speed does not count", () => {
+    const game = (calm: boolean): Game => {
+      const g = e.setCalm(start("Ann"), calm);
+      return { ...g, players: { Ann: { ...g.players.Ann!, correctCount: 3, correctMs: 3000 } } };
+    };
+    expect(e.awards(game(false)).map((a) => a.title)).toEqual(["Quickest wings"]);
+    expect(e.awards(game(true))).toEqual([]);
+  });
   it("scores speed, closes when everyone answered, and keeps results hidden until then", () => {
     let g = open(start("Ann", "Bo"));
     expect(g.phase).toBe("question");

@@ -55,6 +55,11 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
 }
 
 /** Button that asks once more before doing something destructive. */
+/** For the `ref` of a dialog that only exists while open. Also closes with Escape, as a modal dialog should. */
+export function showModal(dialog: HTMLDialogElement | null) {
+  if (dialog && !dialog.open) dialog.showModal();
+}
+
 export function ConfirmButton({ onConfirm, children, confirm, disabled, className = "" }: {
   onConfirm: () => void;
   children: React.ReactNode;

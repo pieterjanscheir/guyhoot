@@ -1,4 +1,4 @@
-import { end, expect, start, test } from "./room";
+import { accessible, end, expect, start, test } from "./room";
 
 const BELGIUM = "Belgium, more or less";
 
@@ -128,6 +128,8 @@ test("teams and shuffle", async ({ room }) => {
   await expect(ann.locator("[aria-pressed=true]", { hasText: "Berry" })).toBeVisible();
   await h.getByRole("button", { name: "Shuffle" }).click();
   await expect(h.getByText("Shuffled")).toBeVisible();
+  await h.getByRole("button", { name: "Speed counts" }).click();
+  await expect(h.getByRole("button", { name: "Speed does not count" })).toBeVisible();
 });
 
 test("joining from the front page, and a PIN that does not exist", async ({ room }) => {
@@ -190,4 +192,28 @@ test("reactions from a phone fly over the big screen", async ({ room }) => {
   await start(h);
   await h.getByRole("button", { name: "Skip ahead" }).click();
   await expect(p.getByRole("button", { name: "Applause" })).toHaveCount(0);
+});
+
+test("someone who comes late, and someone who has to go", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const ann = await room.join(pin, "Ann");
+  await start(h);
+  await h.getByRole("button", { name: "let someone in, or out" }).click();
+  const dialog = h.getByRole("dialog", { name: "Who is in" });
+  await expect(dialog.getByRole("img", { name: "QR code to join" })).toBeVisible();
+  await accessible(h, "who is in");
+  const bob = await room.phone();
+  await bob.goto(`/play/${pin}`);
+  await bob.getByLabel("Your name").fill("Bob");
+  await bob.getByRole("button", { name: "Take a seat" }).click();
+  await expect(dialog.getByRole("listitem")).toHaveText([/Ann/, /Bob/]);
+  await dialog.getByRole("button", { name: "Remove Ann" }).click();
+  await dialog.getByRole("button", { name: "Sure?" }).click();
+  await expect(dialog.getByRole("listitem")).toHaveText([/Bob/]);
+  await expect(ann.getByText("You are no longer in this game.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close the door" }).click();
+  await expect(dialog.getByText("nobody new can come in")).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
 });
