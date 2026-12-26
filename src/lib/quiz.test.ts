@@ -129,8 +129,11 @@ describe("a backup of all quizzes", () => {
     for (const change of other) expect(notYetIn([quiz], [{ ...quiz, ...change }]), JSON.stringify(change).slice(0, 60)).toHaveLength(1);
     expect(notYetIn([quiz], [duplicateQuiz(quiz, quiz.title)])).toEqual([]);
   });
-  it("is refused as a whole when a part is not a quiz", () => {
-    for (const bad of ["[]", "[{}]", JSON.stringify([...readyMadeQuizzes, { title: "x" }])]) expect(() => parseQuizFile(bad)).toThrow("not a quiz from this app");
+  it("gives back what can be read, and names the rest", () => {
+    for (const bad of ["[]", "[{}]"]) expect(() => parseQuizFile(bad)).toThrow("not a quiz from this app");
+    const names: string[] = [];
+    expect(parseQuizFile(JSON.stringify([...readyMadeQuizzes, { title: "x" }, null]), (name) => names.push(name))).toHaveLength(readyMadeQuizzes.length);
+    expect(names).toEqual(["x", ""]);
   });
 });
 

@@ -108,7 +108,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, t
         {q.type === "estimate" && (
           <div className="flex gap-2">
             <NumberInput label={t("True value")} unit={q.unit} placeholder="366" initial={q.target} onChange={(target) => set({ target })} />
-            <input className="field min-w-0 flex-1 self-start" aria-label={t("Unit")} placeholder={t("Unit, like km (optional)")} maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
+            <input className="field min-w-0 flex-1 self-start" aria-label={t("Unit")} placeholder={t("Like km (optional)")} maxLength={20} value={q.unit ?? ""} onChange={(e) => set({ unit: e.target.value || undefined })} />
           </div>
         )}
         <div className="space-y-2">
@@ -204,7 +204,7 @@ export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, t
 
       <label className="block">
         <span className="mb-1 block font-semibold">{slide ? t("Text") : t("Did you know?")} <span className="font-normal text-mist">{slide ? t("(optional)") : t("(shown after the answer)")}</span></span>
-        <input className="field" maxLength={240} value={q.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
+        <textarea className="field" rows={2} maxLength={240} value={q.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
       </label>
     </div>
   );

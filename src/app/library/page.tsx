@@ -3,6 +3,7 @@ import { useLanguage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
+import { LostEdits } from "@/components/LostEdits";
 import { NewVersion } from "@/components/NewVersion";
 import { OfferedLibrary, OtherDevice } from "@/components/OtherDevice";
 import { RecentGames, RunningGame } from "@/components/RecentGames";
@@ -15,7 +16,7 @@ import { download } from "@/lib/download";
 import { asking, normalise, quizProblems } from "@/lib/engine";
 import { readyMadeFor } from "@/lib/ready-made";
 import { asText } from "@/lib/quiz-text";
-import { duplicateQuiz, newQuiz, notYetIn, parseQuizFile } from "@/lib/quiz";
+import { duplicateQuiz, isBlank, newQuiz, notYetIn, parseQuizFile } from "@/lib/quiz";
 import type { Quiz } from "@/lib/types";
 
 export default function Library() {
@@ -27,32 +28,43 @@ export default function Library() {
   const file = useRef<HTMLInputElement>(null);
   const { run, error, busy } = useAction();
 
-  const [added, setAdded] = useState<{ n: number; known: number } | null>(null);
+  const [added, setAdded] = useState<{ n: number; known: number; bad: string[] } | null>(null);
   const importFile = (picked: File) => run(async () => {
     setAdded(null);
     // What was just added has to be in sight.
     setSearch("");
     const text = await picked.text();
-    const all = parseQuizFile(text);
+    const bad: string[] = [];
+    const all = parseQuizFile(text, (title) => bad.push(title || t("Untitled quiz")));
     // A list, also of one. A quiz by itself is just that quiz.
     const backup = text.trimStart().startsWith("[");
     // One quiz on purpose may be a second copy; a backup only fills in what is gone.
     const fresh = backup ? notYetIn(quizzes!, all) : all;
     // Last one first, so the library shows them in the order of the file.
-    for (const quiz of fresh.toReversed()) await saveQuiz(quiz);
-    if (backup) setAdded({ n: fresh.length, known: all.length - fresh.length });
+    let n = 0;
+    try {
+      for (const quiz of fresh.toReversed()) {
+        await saveQuiz(quiz);
+        n++;
+      }
+    } finally {
+      // Also when the storage was full halfway.
+      if (backup) setAdded({ n, known: all.length - fresh.length, bad });
+    }
   });
 
   const [search, setSearch] = useState("");
   const wanted = normalise(search);
-  const found = quizzes?.filter((q) => normalise(`${q.title} ${q.description}`).includes(wanted));
+  const found = quizzes?.filter((q) => normalise([q.title, q.description, ...q.questions.flatMap((one) => [one.prompt, ...one.options.map((o) => o.text), ...one.accepted])].join(" ")).includes(wanted));
 
   // By its content too: one from a backup has another id.
   const missing = useMemo(() => (quizzes ? notYetIn(quizzes, readyMadeFor(language).filter((r) => !quizzes.some((q) => q.id === r.id))) : []), [quizzes, language]);
 
   const create = () => run(async () => {
-    const quiz = newQuiz();
-    await saveQuiz(quiz);
+    // The one nobody wrote anything in yet will do.
+    const empty = quizzes!.find((q) => !q.title && !q.description && q.questions.every(isBlank));
+    const quiz = empty ?? newQuiz();
+    if (!empty) await saveQuiz(quiz);
     router.push(`/edit/${quiz.id}`);
   });
 
@@ -62,6 +74,7 @@ export default function Library() {
       <NewVersion />
       <header className="flex items-center justify-between"><Logo /><Link href="/" className="btn btn-quiet">{t("Join a game")}</Link></header>
       <OfferedLibrary />
+      <LostEdits />
       <RunningGame />
       <div className="mt-10 mb-6 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-4xl font-extrabold tracking-tight">{t("Your quizzes")}</h1>
@@ -76,8 +89,9 @@ export default function Library() {
           }}
         />
       </div>
-      <ErrorText>{error}</ErrorText>
-      {added && <p role="status" className="mb-4 text-lg">{t("Added: {n}. Already here: {known}.", added)}</p>}
+      {/* In sight, also for a button far down the page. */}
+      {error && <div className="sticky top-2 z-20 mb-4 rounded-xl border-2 border-no bg-pine px-4 py-3"><ErrorText>{error}</ErrorText></div>}
+      {added && <p role="status" className="mb-4 text-lg">{t("Added: {n}. Already here: {known}.", { n: added.n, known: added.known })}{added.bad.length > 0 && <> {t("Could not be read: {titles}.", { titles: added.bad.join(", ") })}</>}</p>}
       {quizzes?.length === 0 && (
         <div className="card py-14 text-center">
           <p className="text-xl font-bold">{t("No quizzes yet")}</p>

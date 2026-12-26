@@ -3,6 +3,7 @@ import { amount, normalise } from "./engine";
 import { newId } from "./ids";
 import { MAX_OPTIONS, BREAKS, TIME_CHOICES, newQuestion } from "./quiz";
 import { isSheet, parseSheet } from "./sheet";
+import { tidyText } from "./tidy-text";
 import type { Question } from "./types";
 
 /**
@@ -105,14 +106,7 @@ export type ParsedText = {
 /** `leftover` is what an earlier read handed back: a row without a header, and maybe too short to look like one. */
 export function parseQuizText(source: string, leftover = false, language: "en" | "nl" = "en"): ParsedText {
   if (isSheet(source) || (leftover && source.includes("\t"))) return parseSheet(source, leftover);
-  const blocks = source
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => (/^\s*```/.test(line) ? "" : line))
-    .join("\n")
-    .split(/\n\s*\n/)
-    .map((block) => block.split("\n").map((line) => line.trim()).filter(Boolean))
-    .filter((lines) => lines.length > 0);
+  const blocks = tidyText(source);
   const questions: Question[] = [];
   const problems: string[] = [];
   const notes: string[] = [];

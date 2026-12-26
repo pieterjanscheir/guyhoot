@@ -510,3 +510,83 @@ test("a quiz as text, to change elsewhere and paste back", async ({ room }) => {
   expect(await h.evaluate(() => (window as unknown as { copied: string }).copied)).toBe("How deep?\n~ 12 m\n! 30 double\n\n# Break\n> Get a drink");
   await accessible(h, "a quiz copied as text");
 });
+
+test("the back button loses nothing", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Mine", "One?\ntrue");
+  await h.goto("/library");
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  await expect(h.getByLabel("Quiz title")).toHaveValue("Mine");
+  await h.evaluate(() => {
+    const store = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
+    addEventListener("roomy", () => { Storage.prototype.setItem = store; });
+  });
+  await h.getByLabel("Quiz title").fill("Mine, but better");
+  await expect(h.locator("p[role=alert]")).toBeVisible();
+  await h.goBack();
+  await expect(h.getByText("Your last edit of “Mine, but better” was not saved.")).toBeVisible();
+  await accessible(h, "a lost edit");
+  await h.getByRole("button", { name: "Save it now" }).click();
+  await expect(h.locator("p[role=alert]")).toBeVisible();
+  await h.evaluate(() => dispatchEvent(new Event("roomy")));
+  await h.getByRole("button", { name: "Save it now" }).click();
+  await expect(h.getByRole("heading", { name: "Mine, but better" })).toBeVisible();
+  await expect(h.getByText("was not saved")).toBeHidden();
+
+  // A picture that is still on its way comes along too, and so does text that was not added yet.
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  await expect(h.getByLabel("Quiz title")).toHaveValue("Mine, but better");
+  await h.evaluate(() => {
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (async (...args: Parameters<typeof decode>) => {
+      await new Promise((done) => setTimeout(done, 1000));
+      return decode(...args);
+    }) as typeof window.createImageBitmap;
+  });
+  await h.getByRole("button", { name: "Paste questions" }).click();
+  await h.getByLabel("Questions as text").fill("Unfinished");
+  await h.getByRole("button", { name: "Cancel" }).click();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await expect(h.getByText("Shrinking…")).toBeVisible();
+  await h.goBack();
+  await expect(h.getByRole("heading", { name: "Your quizzes" })).toBeVisible();
+  await expect.poll(() => h.evaluate(() => localStorage.getItem("guyhoot:quizzes"))).toContain("data:image/");
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  await expect(h.getByAltText("Chosen for this question")).toBeVisible();
+  await h.getByRole("button", { name: "Paste questions" }).click();
+  await expect(h.getByLabel("Questions as text")).toHaveValue("Unfinished");
+});
+
+test("adding questions one by one on a phone", async ({ room }) => {
+  const h = await room.phone();
+  await h.goto("/library");
+  await h.getByRole("button", { name: "New quiz" }).click();
+  await expect(h.getByLabel("Quiz title")).toBeVisible();
+  // Going back and starting again does not pile up empty ones.
+  const url = h.url();
+  await h.goBack();
+  await h.getByRole("button", { name: "New quiz" }).click();
+  await expect(h).toHaveURL(url);
+  const field = h.getByRole("textbox", { name: "Question", exact: true });
+  await field.fill("One?");
+  await h.getByRole("button", { name: "New one after this" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toBeInViewport();
+  await field.fill("Two?");
+  await h.getByRole("button", { name: "Add question" }).click();
+  await field.fill("Three?");
+  const list = h.getByRole("navigation", { name: "Questions" }).locator("li");
+  await expect(list).toContainText(["One?", "Two?", "Three?"]);
+  // More than one can come back.
+  for (const left of [2, 1]) {
+    await h.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(list).toHaveCount(left);
+  }
+  for (const back of [2, 3]) {
+    await h.getByRole("button", { name: "Undo" }).click();
+    await expect(list).toHaveCount(back);
+  }
+  await expect(list).toContainText(["One?", "Two?", "Three?"]);
+});

@@ -85,7 +85,7 @@ test("time and double points", () => {
 test("names what it cannot read and keeps the rest", () => {
   const { questions, problems } = parseQuizText("Lonely?\n\nMixed?\n* a\n= b\n\nFine?\ntrue\n\nOdd?\nwhat\n\n- no question\n- at all");
   expect(questions).toHaveLength(1);
-  expect(problems).toHaveLength(4);
+  expect(problems).toHaveLength(3);
   expect(problems[0]).toBe("Question 1 (Lonely?): has no answers.");
 });
 
@@ -162,4 +162,56 @@ test("slides and units are written as they are read", () => {
 
 test("a dash that Word made longer is still a wrong answer", () => {
   expect(one("Q?\n* a\n– b\n—c").options.map((o) => o.text)).toEqual(["a", "b", "c"]);
+});
+
+const read = (text: string) => {
+  const { questions, problems } = parseQuizText(text);
+  expect(problems).toEqual([]);
+  return questions.map((q) => [q.prompt, ...q.options.map((o) => (q.correct.includes(o.id) ? "*" : "-") + o.text), ...q.accepted]);
+};
+
+test("reads the markdown an assistant writes", () => {
+  expect(read(`Zeker! Hier is je quiz:
+
+## **Ronde 2**
+
+---
+
+**1. Wat is de hoofdstad?**
+* **Brussel**
+- Gent
+
+**Vraag 2: Wie is dit?**
+
+- [x] Magritte
+- [ ] Ensor
+
+### Vraag 3
+Hoe heet de \\*rivier\\*?
+= Schelde
+
+Veel plezier!`)).toEqual([["Ronde 2"], ["Wat is de hoofdstad?", "*Brussel", "-Gent"], ["Wie is dit?", "*Magritte", "-Ensor"], ["Hoe heet de *rivier*?", "Schelde"]]);
+});
+
+test("reads options with letters, and the answer below them", () => {
+  const right = ["Capital?", "-Ghent", "*Brussels", "-Bruges"];
+  const options = "Capital?\nA) Ghent\nB) Brussels\nC) Bruges\n";
+  for (const answer of ["Answer: B", "**Correct answer:** B) Brussels", "Antwoord: brussels", "Juiste antwoord: B.", "\nHet juiste antwoord: (B)"])
+    expect(read(options + answer), answer).toEqual([right]);
+  expect(read("Capital?\nA. Ghent\nB. Brussels ✅\nC. Bruges")).toEqual([right]);
+  expect(read("Capital?\n- Ghent\n- Brussels (correct)\n- Bruges")).toEqual([right]);
+  expect(read("Capital?\n* Ghent\n* Brussels\n* Bruges\nAnswer: Brussels")).toEqual([right]);
+  expect(read("Both?\nA) One\nB) Two\nC) Three\nAnswer: A and C\n> Yes")).toEqual([["Both?", "*One", "-Two", "*Three"]]);
+  expect(read("Capital?\nAnswer: Brussels")).toEqual([["Capital?", "Brussels"]]);
+  expect(one("Is it?\nAnswer: true").type).toBe("boolean");
+  // Not sure is not right.
+  for (const doubt of [`${options}Answer: Namur`, options.trim()]) expect(parseQuizText(doubt).problems, doubt).toHaveLength(1);
+});
+
+test("puts a question over two lines together, and leaves our own format alone", () => {
+  expect(read("Look at this map.\nWhich country is it?\n* Peru\n- Chile")).toEqual([["Look at this map. Which country is it?", "*Peru", "-Chile"]]);
+  expect(parseQuizText("Which country?\nPeru\n- Chile\n- Cuba").problems).toHaveLength(1);
+  // A lonely question without answers is still one to repair.
+  expect(parseQuizText("Who?\n\nWhere?\n* Here\n- There").problems).toHaveLength(1);
+  expect(read("Which plan?\n* Plan A\n- A) or B)\n\n2 * 3 * 4 = ?\n= 24\n\nHier is het?\ntrue")).toEqual([["Which plan?", "*Plan A", "-A) or B)"], ["2 * 3 * 4 = ?", "24"], ["Hier is het?", "*True", "-False"]]);
 });

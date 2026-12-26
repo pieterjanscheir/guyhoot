@@ -1,25 +1,29 @@
 "use client";
 import { T, useLanguage, useMessage, useT } from "@/lib/i18n";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { copyText } from "@/lib/copy";
 import { AI_INSTRUCTIONS, EXAMPLE, EXAMPLE_NL, parseQuizText } from "@/lib/quiz-text";
 import type { Question } from "@/lib/types";
 
 const mark = (sign: string) => <strong className="text-ink">{sign}</strong>;
 
+/** What was not added yet, by quiz: the back button of a phone closes the whole page. */
+const unfinished = new Map<string, { text: string; leftover: boolean }>();
+
 /** Adds many questions at once from plain text. */
-export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (questions: Question[]) => void }) {
+export function PasteQuestions({ quizId, room, onAdd }: { quizId: string; room: number; onAdd: (questions: Question[]) => void }) {
   const t = useT();
   const language = useLanguage();
   const message = useMessage();
   const instructions = language === "nl" ? AI_INSTRUCTIONS.replace("[LANGUAGE]", "Dutch") : AI_INSTRUCTIONS;
   const dialog = useRef<HTMLDialogElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(unfinished.get(quizId)?.text ?? "");
   /** Whether the text is what stayed behind. */
-  const [leftover, setLeftover] = useState(false);
+  const [leftover, setLeftover] = useState(unfinished.get(quizId)?.leftover ?? false);
   /** How many went in while others stayed behind. */
   const [left, setLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
+  useEffect(() => { unfinished.set(quizId, { text, leftover }); }, [quizId, text, leftover]);
   const { questions, problems, notes, failed } = parseQuizText(text, leftover, language);
 
   const messages = [

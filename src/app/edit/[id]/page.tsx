@@ -10,6 +10,7 @@ import { RunningGame } from "@/components/RecentGames";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
+import { dropDraft, keepDraft } from "@/lib/drafts";
 import { CHANGED_ELSEWHERE, MAX_QUESTIONS, duplicateQuestion, isBlank, newQuestion } from "@/lib/quiz";
 import { newId } from "@/lib/ids";
 import type { Question, Quiz, QuestionType } from "@/lib/types";
@@ -46,6 +47,11 @@ function Editor({ initial }: { initial: Quiz }) {
   const version = useRef(initial.updatedAt);
   /** Done when no picture is being shrunk any more. */
   const picture = useRef<Promise<void>>(Promise.resolve());
+  /** How many pictures and sounds are still being made smaller. */
+  const [working, setWorking] = useState(0);
+  const pending = useRef(0);
+  /** One that failed after its question was left, where nobody sees the message. */
+  const [missed, setMissed] = useState<{ prompt: string; message: string } | null>(null);
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   /** Saves run one after another, always with the newest version. */
@@ -69,6 +75,11 @@ function Editor({ initial }: { initial: Quiz }) {
     saving.current = latestSave;
     return latestSave;
   }, []);
+  /** Also with the pictures that are still on their way. One that fails has said so. */
+  const finish = useCallback(async () => {
+    while (pending.current > 0) await picture.current.catch(() => {});
+    await flush();
+  }, [flush]);
 
   // Another device saved this quiz: follow it, unless there is an unsaved edit here.
   // In that case the save is refused and says so.
@@ -102,9 +113,13 @@ function Editor({ initial }: { initial: Quiz }) {
 
   useEffect(() => {
     const save = () => void flush().catch(() => {});
+    const rescue = () => {
+      if (!unsaved.current && pending.current === 0) return;
+      finish().catch(() => keepDraft({ quiz: latest.current, version: version.current }));
+    };
     // A reload is too fast for a save. While the browser asks, it gets done.
     const ask = (e: BeforeUnloadEvent) => {
-      if (!unsaved.current) return;
+      if (!unsaved.current && pending.current === 0) return;
       save();
       e.preventDefault();
     };
@@ -116,9 +131,10 @@ function Editor({ initial }: { initial: Quiz }) {
       window.removeEventListener("beforeunload", ask);
       document.removeEventListener("visibilitychange", save);
       window.removeEventListener("pagehide", save);
-      save();
+      // The back button does not ask. What cannot be saved waits in the library.
+      rescue();
     };
-  }, [flush]);
+  }, [flush, finish]);
 
   const problems = quizProblems(quiz);
   const at = quiz.questions.findIndex((q) => q.id === activeId);
@@ -160,9 +176,24 @@ function Editor({ initial }: { initial: Quiz }) {
     list.scrollLeft += Math.max(0, card.right - box.right + 8) + Math.min(0, card.left - box.left - 8);
     list.scrollTop += Math.max(0, card.bottom - box.bottom + 8) + Math.min(0, card.top - box.top - 8);
   }, [activeId, at]);
-  const [removed, setRemoved] = useState<{ question: Question; at: number } | null>(null);
+  /** On a phone the question itself is far below the list. */
+  const add = (position: number) => {
+    insert(newQuestion(), position);
+    fresh.current = true;
+  };
+  const activeNow = useRef(activeId);
+  useEffect(() => { activeNow.current = activeId; }, [activeId]);
+  const fresh = useRef(false);
+  useEffect(() => {
+    if (!fresh.current) return;
+    fresh.current = false;
+    editor.current!.scrollIntoView();
+    editor.current!.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [activeId]);
+  const [gone, setGone] = useState<{ question: Question; at: number }[]>([]);
+  const removed = gone.at(-1);
   const remove = () => {
-    setRemoved({ question: active!, at });
+    setGone([...gone, { question: active!, at }]);
     const rest = quiz.questions.filter((q) => q.id !== activeId);
     setQuestions(rest);
     setActiveId(rest[Math.min(at, rest.length - 1)]?.id ?? null);
@@ -179,6 +210,7 @@ function Editor({ initial }: { initial: Quiz }) {
     }
     dirty.current = false;
     unsaved.current = false;
+    dropDraft(quiz.id);
     router.push(`/edit/${id}`);
   });
   // The browser itself only asks when the page is left for good.
@@ -188,29 +220,34 @@ function Editor({ initial }: { initial: Quiz }) {
     const leave = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.("a[href]");
       const to = link?.getAttribute("href");
-      if (!to || to.startsWith("#") || !unsaved.current || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!to || to.startsWith("#") || (!unsaved.current && pending.current === 0) || e.ctrlKey || e.metaKey || e.shiftKey) return;
       // Whoever clicks again does not want to wait any longer.
-      if ((stuck || leaving.current) && confirm(t("Your last edit is not saved. Leave without it?"))) return;
+      if ((stuck || leaving.current) && confirm(t("Your last edit is not saved. Leave without it?"))) {
+        // Said out loud, so nothing is kept.
+        unsaved.current = false;
+        dirty.current = false;
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       if (stuck || leaving.current) return;
       leaving.current = true;
-      flush().then(() => router.push(to), (failed: Error) => setError(failed.message)).finally(() => { leaving.current = false; });
+      finish().then(() => router.push(to), (failed: Error) => setError(failed.message)).finally(() => { leaving.current = false; });
     };
     document.addEventListener("click", leave, true);
     return () => document.removeEventListener("click", leave, true);
-  }, [stuck, t, flush, router, setError]);
+  }, [stuck, t, finish, router, setError]);
 
   const undo = () => {
     insert(removed!.question, Math.min(removed!.at, quiz.questions.length));
-    setRemoved(null);
+    setGone(gone.slice(0, -1));
   };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-5">
       <header className="flex flex-wrap items-center gap-3">
         <Logo href="/library" />
-        <span className="mr-auto text-sm text-mist" aria-live="polite">{saved ? t("Saved") : t("Saving…")}</span>
+        <span className="mr-auto text-sm text-mist" aria-live="polite">{saved && working === 0 ? t("Saved") : t("Saving…")}</span>
         {problems.length > 0 && <a href="#to-do" className="py-2 underline underline-offset-4">{t("{n} to do", { n: problems.length })}</a>}
         <button
           className="btn btn-main" disabled={problems.length > 0 || busy}
@@ -223,10 +260,16 @@ function Editor({ initial }: { initial: Quiz }) {
           {refused && <button className="btn btn-main" disabled={busy} onClick={keepMine}>{t("Keep mine as a copy")}</button>}
         </div>
       )}
+      {missed && (
+        <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border-2 border-no bg-pine px-4 py-3">
+          <p className="min-w-0 flex-1 basis-60"><strong>{missed.prompt || t("Empty question")}</strong><br />{message(missed.message)}</p>
+          <button className="btn btn-quiet" aria-label={t("Hide this message")} onClick={() => setMissed(null)}>✕</button>
+        </div>
+      )}
       <RunningGame />
 
       <section className="mt-6 grid gap-3 sm:grid-cols-[5rem_1fr_1fr]" aria-label={t("Quiz details")}>
-        <input className="field text-center text-2xl" aria-label={t("Quiz emoji")} maxLength={8} value={quiz.emoji} onChange={(e) => change({ ...quiz, emoji: e.target.value })} />
+        <input className="field text-center text-2xl" aria-label={t("Quiz emoji")} maxLength={16} value={quiz.emoji} onChange={(e) => change({ ...quiz, emoji: e.target.value })} />
         <input className="field text-xl font-bold" aria-label={t("Quiz title")} placeholder={t("Quiz title")} maxLength={80} value={quiz.title} onChange={(e) => change({ ...quiz, title: e.target.value })} />
         <input className="field" aria-label={t("Description")} placeholder={t("Short description (optional)")} maxLength={200} value={quiz.description} onChange={(e) => change({ ...quiz, description: e.target.value })} />
       </section>
@@ -258,8 +301,8 @@ function Editor({ initial }: { initial: Quiz }) {
               </li>
             ))}
           </ol>
-          <button className="btn mt-3 w-full" disabled={full} onClick={() => insert(newQuestion(), at + 1)}>{full ? t("Full: {n} questions", { n: MAX_QUESTIONS }) : t("Add question")}</button>
-          <PasteQuestions room={MAX_QUESTIONS - written.length} onAdd={paste} />
+          <button className="btn mt-3 w-full" disabled={full} onClick={() => add(quiz.questions.length)}>{full ? t("Full: {n} questions", { n: MAX_QUESTIONS }) : t("Add question")}</button>
+          <PasteQuestions quizId={quiz.id} room={MAX_QUESTIONS - written.length} onAdd={paste} />
           <BorrowQuestions quizId={quiz.id} room={MAX_QUESTIONS - written.length} onAdd={paste} />
         </nav>
 
@@ -268,7 +311,7 @@ function Editor({ initial }: { initial: Quiz }) {
             <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 rounded-xl bg-moss px-4 py-2">
               <span className="min-w-0 flex-1 basis-60 truncate">{t("Deleted: {question}", { question: removed.question.prompt || t("Empty question") })}</span>
               <button className="btn btn-main" disabled={full} onClick={undo}>{t("Undo")}</button>
-              <button className="btn btn-quiet" aria-label={t("Hide this message")} onClick={() => setRemoved(null)}>✕</button>
+              <button className="btn btn-quiet" aria-label={t("Hide this message")} onClick={() => setGone([])}>✕</button>
             </div>
           )}
           {active ? (
@@ -282,6 +325,11 @@ function Editor({ initial }: { initial: Quiz }) {
                 ? () => setQuestions(quiz.questions.map((q) => (q.type === "slide" ? q : { ...q, seconds: active.seconds })))
                 : undefined}
               onPicture={(done) => {
+                pending.current++;
+                setWorking(pending.current);
+                const { id, prompt } = active;
+                done.catch((e: Error) => { if (activeNow.current !== id) setMissed({ prompt, message: e.message }); })
+                  .finally(() => setWorking(--pending.current));
                 // Several can be on their way at once.
                 const all = Promise.allSettled([picture.current, done]).then((results) => {
                   for (const one of results) if (one.status === "rejected") throw one.reason;
@@ -302,6 +350,7 @@ function Editor({ initial }: { initial: Quiz }) {
           ) : (
             <p className="card py-14 text-center text-mist">{t("Add a question to get going.")}</p>
           )}
+          {active && <button className="btn mt-4 w-full lg:w-auto" disabled={full} onClick={() => add(at + 1)}>{t("New one after this")}</button>}
           {problems.length > 0 && (
             <div id="to-do" className="mt-4 text-mist">
               <p className="font-semibold text-ink">{t("Before you can host")}</p>

@@ -59,6 +59,8 @@ The library offers ready-made quizzes (`src/lib/ready-made.ts`) that are not in 
 
 ## Questions as text
 
+Everything saves by itself. What could not be saved, because storage is full or another device was first, waits in the library after going back.
+
 *Paste questions* in the editor reads one question per block, with an empty line between:
 
 ```text
@@ -77,6 +79,8 @@ How tall is the Atomium?
 An owl can turn its head all the way round.
 false
 ```
+
+What an assistant writes in markdown works too: bold text, numbers, `A) B) C)` with `Answer: B`, `[x]` and ✅.
 
 `*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `!` seconds and double points, `# Round two` a slide (with `! 10` for a break of ten minutes). *Copy instructions for an AI* puts a prompt for this format on the clipboard.
 

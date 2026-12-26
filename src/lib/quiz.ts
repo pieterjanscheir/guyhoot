@@ -178,8 +178,8 @@ function parseSpot(raw: any): Spot | undefined {
 
 const NOT_OURS = "That file is not a quiz from this app.";
 
-/** One quiz, or all of a backup. Rebuilt from an untrusted JSON file, dropping anything unexpected. */
-export function parseQuizFile(json: string): Quiz[] {
+/** One quiz, or all of a backup that can be read. Rebuilt from an untrusted JSON file, dropping anything unexpected. */
+export function parseQuizFile(json: string, onBad: (title: string) => void = () => {}): Quiz[] {
   let raw: unknown;
   try {
     raw = JSON.parse(json);
@@ -187,8 +187,16 @@ export function parseQuizFile(json: string): Quiz[] {
     throw new Error(NOT_OURS, { cause });
   }
   const all = Array.isArray(raw) ? raw : [raw];
-  if (all.length === 0) throw new Error(NOT_OURS);
-  return all.map(parseQuiz);
+  const quizzes = all.flatMap((one) => {
+    try {
+      return [parseQuiz(one)];
+    } catch {
+      onBad(typeof one?.title === "string" ? one.title.slice(0, 80) : "");
+      return [];
+    }
+  });
+  if (quizzes.length === 0) throw new Error(NOT_OURS);
+  return quizzes;
 }
 
 /** What makes two quizzes the same: all but their ids and dates. */
@@ -257,7 +265,7 @@ function parseQuiz(raw: any): Quiz {
     id: newId(),
     title: str(raw.title, 80),
     description: str(raw.description, 200),
-    emoji: str(raw.emoji, 8) || "🐚",
+    emoji: str(raw.emoji, 16) || "🐚",
     questions,
     updatedAt: Date.now(),
   };
