@@ -335,7 +335,7 @@ export async function advanceGame(pin: string, from: { phase: string; index: num
     // A double click, or a click that raced the timer, must not skip a phase.
     if (g.phase !== from.phase || g.index !== from.index) return g;
     started = g.phase === "lobby";
-    return engine.advance(g, Date.now(), started ? engine.playedBefore(g.quiz.id, storedGames(), Date.now()) : []);
+    return engine.moveOn(g, Date.now(), started ? engine.playedBefore(g.quiz.id, storedGames(), Date.now()) : []);
   });
   if (started) await bringAlong(pin);
 }

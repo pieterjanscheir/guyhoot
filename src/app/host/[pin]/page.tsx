@@ -184,7 +184,8 @@ function Host({ game }: { game: Game }) {
         {phase === "lobby" && <ThemeButton small />}
         <FullScreen />
         <Icon name={muted ? t("Sound off") : t("Sound on")} on={!muted} onClick={toggleMuted}>{muted ? "🔇" : "🔊"}</Icon>
-        {phase !== "finished" && phase !== "lobby" && (
+        {/* At the last answer the main button does the same. */}
+        {phase !== "finished" && phase !== "lobby" && tie.length === 0 && (
           <ConfirmButton key={`${phase}:${index}`} className="btn-quiet" confirm={t("End it now?")} onConfirm={() => queue(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}
         {tie.length > 0 && <button className="btn" disabled={busy} title={t("{names} share first place. The closest guess wins.", { names: namesOf(tie, t) })} onClick={() => run(() => breakTie(pin, t("How many bubbles do you see?")))}>{t("Tie-breaker")}</button>}

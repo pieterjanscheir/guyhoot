@@ -356,7 +356,7 @@ it("extra time holds back the clock that was already running", async () => {
 });
 
 it("stores an answer that was right after all, and only for this game", async () => {
-  const { t } = await setup();
+  const { t, wait } = await setup();
   const quiz = readyMadeQuizzes.find((q) => q.id === "ready-christmas")!;
   const only = { ...quiz, id: "typed", questions: [{ ...quiz.questions[0]!, id: "t", type: "text" as const, options: [], correct: [], accepted: ["Oostende"], image: undefined }] };
   await t.mutation(api.quizzes.save, { owner, quiz: only });
@@ -365,6 +365,8 @@ it("stores an answer that was right after all, and only for this game", async ()
   for (const phase of ["lobby", "ready"]) await t.mutation(api.games.advance, { owner, pin, from: { phase, index: phase === "lobby" ? -1 : 0 } });
   await t.mutation(api.games.answer, { pin, playerId: ann, questionId: "t", choices: [], text: "Ostend", bigHoot: true });
   await t.mutation(api.games.advance, { owner, pin, from: { phase: "question", index: 0 } });
+  // Phones get a moment to send what was typed.
+  await wait(1400);
   const phone = "f".repeat(24);
   const code = "c".repeat(24);
   await t.mutation(api.games.inviteRemote, { owner, pin, code });

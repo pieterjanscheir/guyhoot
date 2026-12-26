@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { lastSeat, leaveSeat, offeredSeat, rememberedMe, rememberMe, remoteKey, seatInTab, takeSeat, thisBrowser } from "./seat";
+import { lastGame, lastSeat, leaveSeat, offeredSeat, rememberedMe, rememberMe, remoteKey, seatInTab, takeSeat, thisBrowser } from "./seat";
 
 const storage = (kept: Record<string, string> = {}) => ({
   kept,
@@ -23,7 +23,7 @@ it("keeps the names of what is stored, or every phone would forget who it is", (
   takeSeat("123456", "ann");
   rememberMe(me);
   const ids = [thisBrowser(), remoteKey()];
-  expect(browser.kept).toEqual({ "guyhoot:last-seat": "123456:ann", "guyhoot:me": JSON.stringify(me), "guyhoot:player": ids[0], "guyhoot:remote": ids[1] });
+  expect(browser.kept).toEqual({ "guyhoot:last-seat": expect.stringMatching(/^123456:ann:\d{13}$/), "guyhoot:me": JSON.stringify(me), "guyhoot:player": ids[0], "guyhoot:remote": ids[1] });
   expect(tab.kept).toEqual({ "guyhoot:seat:123456": "ann" });
   expect(ids[0]).toMatch(/^[0-9a-f]{24}$/);
   expect(ids[0]).not.toBe(ids[1]);
@@ -75,4 +75,13 @@ it("takes a seat from the address once, and wipes it out", () => {
   expect(offeredSeat()).toBe(id);
   // With the state of the page itself, or going back would break.
   expect(replaced).toEqual([[{ next: 1 }, "", "/play/123456"]]);
+});
+
+it("knows the way back to the game of this evening", () => {
+  leaveSeat("123456");
+  takeSeat("123456", "ann");
+  const now = Date.now();
+  expect([lastGame(now), lastGame(now + 5 * 3_600_000), lastGame(now + 7 * 3_600_000)]).toEqual(["123456", "123456", null]);
+  leaveSeat("123456");
+  expect(lastGame(now)).toBeNull();
 });

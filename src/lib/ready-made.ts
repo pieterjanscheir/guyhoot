@@ -78,7 +78,7 @@ export const readyMadeQuizzes: Quiz[] = [
       choice("o1", "Waar begint het nieuwe jaar het eerst?", ["Japan", "Kiribati", "Australië", "IJsland"], "b", { note: "Een deel van Kiribati loopt dertien uur voor op ons." }),
       bool("o2", "In Spanje eet men twaalf druiven bij de twaalf klokslagen van middernacht.", true, { note: "Eén per slag, voor geluk in elke maand." }),
       choice("o3", "Aan wie lezen Vlaamse kinderen vooral hun nieuwjaarsbrief voor?", ["De burgemeester", "De buren", "Hun meter en peter", "De bakker"], "c"),
-      text("o4", "Naar welke paus is oudejaarsavond in het Duits genoemd?", ["Silvester", "Sylvester"], { note: "Paus Silvester de Eerste stierf op 31 december 335." }),
+      text("o4", "Naar welke paus is oudejaarsavond in het Duits genoemd?", ["Silvester", "Sylvester", "Paus Silvester", "Sint-Silvester", "Silvester I", "Silvester de Eerste", "Paus Silvester de Eerste"], { note: "Paus Silvester de Eerste stierf op 31 december 335." }),
       estimate("o5", "Hoeveel seconden telt een dag?", 86400, "seconden"),
       bool("o6", "1 januari is altijd de eerste dag van het jaar geweest.", false, { note: "Het oudste Romeinse jaar begon in maart. Daarom zit er zeven in september." }),
       order("o7", "Waar is het als eerste middernacht? Zet ze op volgorde.", ["Sydney", "Tokio", "Brussel", "New York"], { double: true }),

@@ -18,7 +18,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
 import { answerQuestion, joinGame, moveSeat, pickTeam, removePlayer, useDoor, usePlayerGame, useTeamSizes } from "@/lib/backend";
 import { BreakClock } from "@/components/BubbleTimer";
-import { breakEnds, shortName, wearsCrown } from "@/lib/engine";
+import { breakEnds, isTyped, shortName, wearsCrown } from "@/lib/engine";
 import { randomName } from "@/lib/names";
 import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, offeredSeat, takeSeat } from "@/lib/seat";
 import { play } from "@/lib/sound";
@@ -186,17 +186,17 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
   }, [phase, view.index, answered]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col low:max-w-4xl">
       <Connection />
       {(phase === "lobby" || phase === "finished") && <NewVersion />}
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 low:py-1">
         <Otter look={me.look} className="size-11" />
         <span className="min-w-0 flex-1 basis-16 truncate text-lg font-bold">{me.name}</span>
         {me.team !== undefined && <Token index={me.team} className="size-8" />}
         {me.streak >= 2 && <span className="hidden shrink-0 rounded-full whitespace-nowrap min-[24rem]:inline bg-moss px-3 py-1 text-sm font-semibold">{t("{n} in a row", { n: me.streak })}</span>}
         <span className="shrink-0 rounded-full bg-paper px-3 py-1 font-bold whitespace-nowrap text-bark"><Counter value={me.score} /> 🐚</span>
       </header>
-      <main ref={main} className="flex flex-1 flex-col px-4 pb-6">
+      <main ref={main} className="flex flex-1 flex-col px-4 pb-6 low:pb-1">
         {phase === "lobby" && (
           <Centre>
             <Otter look={me.look} className="mx-auto size-44 max-w-full animate-bob" />
@@ -219,7 +219,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             {view.number && <p className="text-mist">{t("Question {n} of {total}", view.number)}</p>}
             <h1 className="mt-3 text-3xl font-bold break-words">{question.prompt}</h1>
             {question.double && <p className="mt-4 text-xl font-bold text-gold">{t("Double shells")}</p>}
-            <p className="mt-6 text-mist">{t("Options coming up…")}</p>
+            <p className="mt-6 text-mist">{t(isTyped(question) ? "Get ready…" : "Options coming up…")}</p>
           </Centre>
         )}
         {!watching && phase === "question" && question && (view.myAnswer

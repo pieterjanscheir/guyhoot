@@ -274,7 +274,7 @@ export const advance = mutation({
     const now = Date.now();
     // Only now, as this round may have been prepared before the others were played.
     const asked = game.phase === "lobby" && game.length ? engine.playedBefore(game.quiz.id, await tonight(ctx, game.owner), now) : [];
-    await change(ctx, game, (g) => engine.advance(g, now, asked));
+    await change(ctx, game, (g) => engine.moveOn(g, now, asked));
     if (from.phase === "lobby") await bringAlong(ctx, game.owner, pin);
   },
 });

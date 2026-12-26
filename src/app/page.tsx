@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import otter from "@/assets/otter.svg";
 import { Scene } from "@/components/Scene";
+import { lastGame } from "@/lib/seat";
 import { Logo } from "@/components/ui";
 
 export default function Home() {
@@ -17,6 +18,8 @@ export default function Home() {
   const type = (text: string) => setPin(text.replace(/\D/g, "").slice(0, 6));
   // On a slow connection people type before React is there to hear it.
   useEffect(() => type(input.current!.value), []);
+  const [game, setGame] = useState<string | null>(null);
+  useEffect(() => setGame(lastGame(Date.now())), []);
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 py-6">
       <Scene />
@@ -41,6 +44,7 @@ export default function Home() {
             onChange={(e) => type(e.target.value)}
           />
           <button className="btn btn-main w-full text-lg" disabled={pin.length !== 6}>{t("Join the game")}</button>
+          {game && <Link prefetch={false} className="btn w-full" href={`/play/${game}`}>{t("Back to game {pin}", { pin: game })}</Link>}
           <p className="text-center text-mist"><T text="or {link}" link={<Link prefetch={false} href="/library" className="inline-block py-2 font-semibold text-ink underline underline-offset-4">{t("host one yourself")}</Link>} /></p>
         </form>
       </div>

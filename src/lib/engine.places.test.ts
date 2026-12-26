@@ -145,3 +145,26 @@ it("gives those prizes to the best, not to who ranks first or has left", () => {
   const { Bo: _, ...left } = edge.players;
   expect(prize({ ...edge, players: left }, "Closest guess")).toEqual([]);
 });
+
+it("gives phones a moment to send what they have when the host closes early", () => {
+  const opened = (q: Question) => e.advance(e.advance(seat(quizOf(q), ["Ann", "Bo"]), 0), 1000);
+  const typed: Question = { ...base, id: "t", type: "text", accepted: ["owl"] };
+  const g = opened(typed);
+  expect(g.phase).toBe("question");
+  const closing = e.moveOn(g, 5000);
+  expect([closing.phase, closing.phaseEndsAt]).toEqual(["question", 6000]);
+  // A second click changes nothing; the clock closes it.
+  expect(e.moveOn(closing, 5500)).toBe(closing);
+  const late = e.submitAnswer(closing, "Ann", { questionId: typed.id, choices: [], text: "owl", bigHoot: false }, 5900);
+  expect(e.tick(late, 6399).phase).toBe("question");
+  expect(e.tick(late, 6400)).toMatchObject({ phase: "reveal", answers: { [typed.id]: { Ann: { correct: true } } } });
+  // Where nothing times it any more, a click still does.
+  expect(e.moveOn(closing, 6400).phase).toBe("reveal");
+  expect(e.moveOn({ ...g, phaseEndsAt: 5999 }, 5000).phaseEndsAt).toBe(5999);
+  expect(e.moveOn({ ...g, phaseEndsAt: null }, 5000).phase).toBe("reveal");
+  expect(e.moveOn(opened(order), 5000).phase).toBe("question");
+  const choice: Question = { ...base, id: "c", type: "choice", options: [{ id: "a", text: "A" }, { id: "b", text: "B" }], correct: ["a"] };
+  expect(e.moveOn(opened(choice), 5000).phase).toBe("reveal");
+  expect(e.moveOn(opened({ ...choice, correct: ["a", "b"] }), 5000).phase).toBe("question");
+  expect(e.moveOn(closing.phase === "question" ? e.advance(closing, 5000) : g, 5000).phase).toBe("finished");
+});

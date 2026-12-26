@@ -34,6 +34,9 @@ export function Finale({ game }: { game: Game }) {
     ? teams.filter((other) => other.rank === 1 && other.score > 0).map((winner) => t("Team {name}", { name: t(TOKENS[winner.team]!.name) }))
     : ranked.filter((r) => r.rank === 1 && r.player.score > 0).map((r) => r.player.name);
 
+  /** As good as who sits on the last rock. */
+  const beside = ranked.slice(3).filter((r) => r.rank === ranked[2]!.rank && r.player.score > 0);
+
   const crowned = winners.length > 0 && `${namesOf(winners, t)} ${winners.length > 1 ? t("share the crown") : t("takes the crown")}`;
 
   const given = (q: Question) => Object.values(game.answers[q.id] ?? {});
@@ -89,7 +92,10 @@ export function Finale({ game }: { game: Game }) {
       )}
       {!game.together && (
         <div className="flex flex-wrap items-center justify-center gap-x-8">
-          {ranked.some((r) => r.player.score > 0) && <Rocks teams={teams} ranked={ranked.slice(0, 3)} />}
+          {ranked.some((r) => r.player.score > 0) && <div className="min-w-0 max-w-2xl flex-1 basis-80">
+            <Rocks teams={teams} ranked={ranked.slice(0, 3)} />
+            {beside.length > 0 && <p className="mt-3 text-center text-lg font-semibold break-words">{t("Also place {n}: {names}", { n: beside[0]!.rank, names: namesOf(beside.map((r) => r.player.name), t) })}</p>}
+          </div>}
           <WholeEvening pin={game.pin} />
         </div>
       )}

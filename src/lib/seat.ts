@@ -20,7 +20,13 @@ export function lastSeat(pin: string): string | null {
 
 export function takeSeat(pin: string, id: string) {
   tab.setItem(key(pin), id);
-  device.setItem(LAST, `${pin}:${id}`);
+  device.setItem(LAST, `${pin}:${id}:${Date.now()}`);
+}
+
+/** The game this browser took a seat in this evening, for who ended up on the front page. */
+export function lastGame(now: number): string | null {
+  const [pin, , at] = (device.getItem(LAST) ?? "").split(":");
+  return pin && now - Number(at) < 6 * 3_600_000 ? pin : null;
 }
 
 /** The host can hand someone's seat to another phone. Its code comes in the address, which keeps no trace of it. */

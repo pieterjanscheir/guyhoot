@@ -40,7 +40,7 @@ const step = fc.oneof(
   { weight: 12, arbitrary: fc.record({ do: fc.constant("advance" as const) }) },
   { weight: 16, arbitrary: fc.record({ do: fc.constant("answer" as const), who, pick: fc.subarray(["a", "b", "c", "d"], { minLength: 1 }), turn: fc.nat(3), text: fc.constantFrom("owl", "Owls", "9", "12", "40"), hoot: fc.boolean() }) },
   // Never at the very moment a clock runs out: that may go either way.
-  { weight: 3, arbitrary: fc.record({ do: fc.constant("wait" as const), ms: fc.constantFrom(137, 5300, 33_300) }) },
+  { weight: 7, arbitrary: fc.record({ do: fc.constant("wait" as const), ms: fc.constantFrom(137, 5300, 33_300) }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("join" as const), who, team: fc.option(fc.integer({ min: -1, max: 4 }), { nil: undefined }) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("leave" as const), who }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("move" as const), who, to: who }) },
@@ -93,7 +93,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 + RUNS 
         const playerId = "who" in s ? phones[s.who]! : "";
         switch (s.do) {
           case "wait": return [() => wait(s.ms), () => twin];
-          case "advance": return [() => t.mutation(api.games.advance, { ...host, from: { phase: twin.phase, index: twin.index } }), () => engine.advance(twin, now)];
+          case "advance": return [() => t.mutation(api.games.advance, { ...host, from: { phase: twin.phase, index: twin.index } }), () => engine.moveOn(twin, now)];
           case "join": {
             const input = { id: playerId, name: `P${s.who}`, look, team: s.team };
             return [() => t.mutation(api.games.join, { pin, ...input }), () => (twin.players[playerId] ? twin : engine.join(twin, input, now))];

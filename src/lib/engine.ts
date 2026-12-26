@@ -536,6 +536,19 @@ export function advance(game: Game, now: number, before: string[] = []): Game {
   }
 }
 
+/** What a phone still sends when the time runs out: something typed, or several taps without Send. */
+const isCollected = (q: Question) => isTyped(q) || isMultiple(q) || q.type === "order";
+/** Long enough for every phone to hear that it is over and send what it has. */
+const LAST_CALL = 1000;
+
+/** The host moves on. Closing a question early first gives phones the moment they have at the end of the clock. */
+export function moveOn(game: Game, now: number, before: string[] = []): Game {
+  const q = currentQuestion(game);
+  if (game.phase !== "question" || !q || !isCollected(q) || game.phaseEndsAt === null || now >= game.phaseEndsAt + GRACE_MS) return advance(game, now, before);
+  // The clock closes it, also after a second click.
+  return game.phaseEndsAt <= now + LAST_CALL ? game : { ...game, phaseEndsAt: now + LAST_CALL };
+}
+
 /** Timed transitions. Safe to call at any moment, any number of times. */
 export function tick(game: Game, now: number): Game {
   if (game.phaseEndsAt === null) return game;

@@ -516,6 +516,7 @@ test("a long list on a small phone keeps the clock and the button in sight", asy
   await accessible(p, "a long list on a small phone");
   const late = await room.phone();
   await h.getByRole("button", { name: "Close question" }).click();
+  await expect(h.getByRole("button", { name: "Final results" })).toBeVisible();
   await late.goto(`/play/${pin}`);
   await late.getByLabel("Your name").fill("Bo");
   await late.getByRole("button", { name: "Take a seat" }).click();

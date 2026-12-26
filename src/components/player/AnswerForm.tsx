@@ -30,8 +30,8 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
   const message = useMessage();
   const typed = isTyped(question);
   const pictures = question.options.some((o) => o.image);
-  /** Below a picture there is little room left on a phone. */
-  const narrow = !pictures && !!question.image && question.options.length > 3;
+  /** Two next to each other: below a picture, or with many, there is little room on a phone. */
+  const narrow = !pictures && (question.image ? question.options.length > 3 : question.options.length > 4 && question.options.every((o) => o.text.length <= 40));
   const order = question.type === "order";
   /** Several taps and then Send, instead of one tap. */
   const collect = question.multiple || order;
@@ -55,14 +55,15 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       void run(() => onAnswer({ questionId: question.id, choices: picked, text, bigHoot: false }).catch(() => {}));
     };
   });
+  /** Seen before its end. Stays so when the host closes it early. */
+  const running = useRef(false);
   useEffect(() => {
     if (view.phaseEndsAt === null) return;
     const at = view.phaseEndsAt - 150;
     // Looks again and again: just after a reload the clock of a phone can still be off, and then it is put right.
-    let running = false;
     const timer = setInterval(() => {
-      if (serverNow() < at) running = true;
-      else if (running) {
+      if (serverNow() < at) running.current = true;
+      else if (running.current) {
         clearInterval(timer);
         last.current();
       }
@@ -89,20 +90,21 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
   }, []);
 
   return (
-    <form aria-labelledby="question" className="flex flex-1 animate-rise flex-col gap-4" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
+    <form aria-labelledby="question" className="flex flex-1 animate-rise flex-col gap-4 low:gap-2" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
       {/* Stays in sight when the options need scrolling. */}
       {view.phaseEndsAt !== null && <div className="sticky top-2 z-10 -mb-4 flex h-0 justify-end"><span className={`h-fit rounded-full px-3 py-1 text-xl font-extrabold tabular-nums shadow-md ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>{seconds}</span></div>}
-      <h1 id="question" className={`font-bold break-words hyphens-auto ${question.prompt.length > 120 ? "text-lg" : "text-2xl"}`}><span aria-hidden className="float-right h-9 w-16" />{question.prompt}</h1>
+      <h1 id="question" className={`font-bold break-words hyphens-auto ${question.prompt.length > 120 ? "text-lg" : "text-2xl low:text-xl"}`}><span aria-hidden className="float-right h-9 w-16" />{question.prompt}</h1>
       {question.clip && <ClipPlayer src={question.clip} playing className="mx-auto" />}
       {question.image && question.type !== "pin" && (question.slow
         ? <SlowPicture src={question.image} startedAt={view.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[26vh]" />
         : <img src={question.image} alt="" className="mx-auto max-h-[26vh] rounded-2xl object-contain" />)}
+      {question.among && !view.apart && <p className="text-mist">{t("Have a look at the big screen.")}</p>}
       {question.multiple && <p className="text-mist">{t("Pick every right answer, then send.")}</p>}
       {question.type === "pin" && <p className="text-mist">{t("Tap the right spot on the picture, then send.")}</p>}
       {order && <p className="text-mist">{t("Tap them in the right order, first one first. Tap again to take one back.")}</p>}
 
       {question.type === "pin" ? (
-        <PictureBoard src={question.image!} className="max-h-[58dvh]" picked={readPlace(text)} onPick={busy ? undefined : (at) => setText(placeText(at))} />
+        <PictureBoard src={question.image!} className="max-h-[58dvh] low:max-h-[42dvh]" picked={readPlace(text)} onPick={busy ? undefined : (at) => setText(placeText(at))} />
       ) : question.type === "estimate" ? (
         <div className="flex items-start gap-3 text-2xl font-bold">
           <NumberInput big unit={question.unit} label={t("Your estimate")} placeholder={t("Your guess")} onChange={(value) => setText(value === undefined ? "" : String(value))} />
@@ -111,14 +113,14 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       ) : typed ? (
         <input className="field text-2xl font-bold" aria-label={t("Your answer")} placeholder={question.type === "cloud" ? t("A word or two") : t("Type your answer")} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={question.type === "cloud" ? MAX_WORD : 80} value={text} onChange={(e) => setText(e.target.value)} />
       ) : (
-        <div className={pictures || narrow ? "grid flex-1 gap-3 min-[18rem]:grid-cols-2" : "flex flex-1 flex-col gap-3"}>
+        <div className={pictures || narrow ? "grid flex-1 gap-3 min-[18rem]:grid-cols-2 low:gap-2" : "flex flex-1 flex-col gap-3 low:grid low:grid-cols-2 low:gap-2"}>
           {question.options.map((option, i) => {
             const on = picked.includes(option.id);
             return (
               <button
                 key={option.id} type="button" disabled={busy} aria-pressed={collect ? on : undefined}
                 onClick={() => tap(option.id)}
-                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap content-end items-end gap-2" : `flex-1 items-center text-left ${option.text.length > (narrow ? 20 : 50) ? "" : "min-[18rem]:max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
+                className={`flex min-h-16 rounded-2xl p-3 font-bold low:min-h-12 low:py-1.5 transition active:scale-[.98] ${pictures ? "flex-wrap content-end items-end gap-2" : `flex-1 items-center text-left ${option.text.length > (narrow ? 20 : 50) ? "" : "min-[18rem]:max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
               >
                 {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${question.options.length > 4 ? "h-[8dvh]" : "h-[15dvh]"}`} />}
                 {/* In place of the sign: on the right the clock may cover it. */}
@@ -140,8 +142,8 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       )}
       {(collect || typed) && (
         // In its place from the start: one that comes up after the first tap gets the second one.
-        <div className="sticky bottom-0 z-10 -mx-4 bg-night px-4 py-2">
-          <button className="btn btn-main min-h-14 w-full text-xl shadow-md" disabled={busy || !ready}>{t("Send")}</button>
+        <div className="sticky bottom-0 z-10 -mx-4 bg-night px-4 py-2 low:py-1">
+          <button className="btn btn-main min-h-14 w-full low:min-h-11 text-xl shadow-md" disabled={busy || !ready}>{t("Send")}</button>
         </div>
       )}
       <ErrorText>{error}</ErrorText>

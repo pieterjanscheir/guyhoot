@@ -34,6 +34,47 @@ test("a game, the final screen and the next game", async ({ room }) => {
   await accessible(h, "the whole evening");
 });
 
+test("an answer that was not sent yet goes along when the host closes early", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Early", "Which two?\n* One\n* Two\n- Three\n\nWhich bird?\n= owl");
+  const pin = await room.host(h, "Early");
+  const ann = await room.join(pin, "Ann");
+  await room.join(pin, "Bo");
+  await start(h);
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await ann.getByRole("button", { name: "One" }).click();
+  await ann.getByRole("button", { name: "Two" }).click();
+  await h.getByRole("button", { name: "Close question" }).click();
+  await expect(ann.getByText("Right", { exact: false }).first()).toBeVisible();
+  await expect(ann.getByText(/^\+\d+/)).toBeVisible();
+  await h.getByRole("button", { name: "Standings" }).click();
+  await h.getByRole("button", { name: "Next question" }).click();
+  await expect(ann.getByText("Get ready…")).toBeVisible();
+  await h.getByRole("button", { name: "Skip ahead" }).click();
+  await ann.getByLabel("Your answer").fill("owl");
+  // Out of the game by accident, and back over the front page.
+  await h.getByRole("button", { name: "Close question" }).click();
+  await expect(ann.getByText(/^\+\d+/)).toBeVisible();
+  await ann.goto("/");
+  await ann.getByRole("link", { name: "Back to game" }).click();
+  await expect(ann.getByText(/^\+\d+/)).toBeVisible();
+});
+
+for (const [width, height, options] of [[740, 360, 4], [360, 640, 6], [667, 375, 6]] as const)
+  test(`${options} answers fit a phone of ${width} by ${height}`, async ({ room }) => {
+    const h = await room.open();
+    const answers = ["* Antwerpen", "- Brussel", "* Gent", "- Oostende", "- Leuven", "- Mechelen"].slice(0, options);
+    await write(h, "Fits", `Which cities have a real port?\n${answers.join("\n")}`);
+    const ann = await room.join(await room.host(h, "Fits"), "Ann");
+    await ann.setViewportSize({ width, height });
+    await start(h);
+    await h.getByRole("button", { name: "Skip ahead" }).click();
+    const send = (await ann.getByRole("button", { name: "Send" }).boundingBox())!;
+    const last = (await ann.getByRole("button", { name: answers.at(-1)!.slice(2) }).boundingBox())!;
+    expect(send.y + send.height).toBeLessThanOrEqual(height);
+    expect(last.y + last.height).toBeLessThanOrEqual(send.y);
+  });
+
 test("autopilot moves on without another click", async ({ room }) => {
   test.setTimeout(60_000);
   const h = await room.open();
