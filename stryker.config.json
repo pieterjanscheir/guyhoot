@@ -14,7 +14,8 @@
     "src/lib/seat.ts",
     "src/lib/sheet.ts",
     "src/lib/speech.ts",
-    "src/lib/spot.ts"
+    "src/lib/spot.ts",
+    "src/lib/tidy-text.ts"
   ],
   "reporters": [
     "clear-text"

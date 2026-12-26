@@ -236,7 +236,7 @@ async function open(ctx: MutationCtx, owner: string, quizId: string, before?: Ga
     return before ? engine.likeBefore(lobby, before, Math.random) : lobby;
   });
   await bringAlong(ctx, owner, pin);
-  const id = await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(await tonight(ctx, owner), Date.now()) });
+  const id = await ctx.db.insert("games", { owner, ...game, remote: before?.remote ?? engine.inheritedRemote(await tonight(ctx, owner), Date.now()) });
   await ctx.db.insert("hosts", { pin, owner, game: id });
   return pin;
 }

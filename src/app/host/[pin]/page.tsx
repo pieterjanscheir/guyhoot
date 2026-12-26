@@ -1,6 +1,7 @@
 "use client";
 import { T, useLanguage, useT } from "@/lib/i18n";
 import Link from "next/link";
+import { useZoom } from "@/components/host/use-zoom";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Finale } from "@/components/host/Finale";
@@ -117,6 +118,7 @@ function Host({ game }: { game: Game }) {
     return () => ticks.forEach(clearTimeout);
   }, [phase, index, phaseEndsAt, slide]);
 
+  useZoom();
   // Calls everyone back from the kitchen.
   useEffect(() => {
     const wait = rest === null ? 0 : rest - serverNow();

@@ -529,9 +529,17 @@ test("the back button loses nothing", async ({ room }) => {
   await accessible(h, "a lost edit");
   await h.getByRole("button", { name: "Save it now" }).click();
   await expect(h.locator("p[role=alert]")).toBeVisible();
+  // The editor goes on with that version, and still does not lose it.
+  await h.getByRole("link", { name: "Edit" }).first().click();
+  await expect(h.getByLabel("Quiz title")).toHaveValue("Mine, but better");
+  await h.getByLabel("Description").fill("By us");
+  await expect(h.locator("p[role=alert]")).toBeVisible();
+  await h.goBack();
+  await expect(h.getByText("Your last edit of “Mine, but better” was not saved.")).toBeVisible();
   await h.evaluate(() => dispatchEvent(new Event("roomy")));
   await h.getByRole("button", { name: "Save it now" }).click();
   await expect(h.getByRole("heading", { name: "Mine, but better" })).toBeVisible();
+  await expect(h.getByText("By us")).toBeVisible();
   await expect(h.getByText("was not saved")).toBeHidden();
 
   // A picture that is still on its way comes along too, and so does text that was not added yet.

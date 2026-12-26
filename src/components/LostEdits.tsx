@@ -1,5 +1,5 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { saveQuiz } from "@/lib/backend";
 import { download } from "@/lib/download";
 import { dropDraft, readDrafts, watchDrafts, type Draft } from "@/lib/drafts";
@@ -12,7 +12,16 @@ const NONE: Draft[] = [];
 
 /** Edits that could not be saved when their page was left, to save after all. */
 export function LostEdits() {
-  return useSyncExternalStore(watchDrafts, readDrafts, () => NONE).map((draft) => <LostEdit key={draft.quiz.id} draft={draft} />);
+  const drafts = useSyncExternalStore(watchDrafts, readDrafts, () => NONE);
+  const some = drafts.length > 0;
+  // They are gone after a reload.
+  useEffect(() => {
+    if (!some) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [some]);
+  return drafts.map((draft) => <LostEdit key={draft.quiz.id} draft={draft} />);
 }
 
 function LostEdit({ draft: { quiz, version } }: { draft: Draft }) {

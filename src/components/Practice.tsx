@@ -32,7 +32,7 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   }, [game.phase, game.index]);
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-6">
-      <header className="flex items-center gap-3 py-3">
+      <header className="flex flex-wrap items-center gap-x-3 py-3">
         <Logo href="/library" />
         <span className="ml-auto text-mist">{cards ? null : game.phase === "finished" ? t("Practice") : view.number && t("Question {n} of {total}", view.number)}</span>
         {quiz.questions.some(isScored) && <button className="btn btn-quiet" onClick={() => setCards(!cards)}>{cards ? t("Questions") : t("Flashcards")}</button>}

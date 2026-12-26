@@ -606,6 +606,8 @@ it("plays again when the remote control asks, once, by the same rules", async ()
   await t.mutation(api.games.claimRemote, { pin, code: "d".repeat(24), key });
   expect(await t.mutation(api.games.again, { owner: key, pin })).toBeNull();
   await t.mutation(api.games.end, { owner: key, pin });
+  // The lobby was opened this afternoon.
+  await t.run(async (ctx) => { const old = (await ctx.db.query("games").first())!; await ctx.db.patch(old._id, { createdAt: old.createdAt - 7 * 3_600_000 }); });
   const next = (await t.mutation(api.games.again, { owner: key, pin }))!;
   expect(next).toMatch(/^\d{6}$/);
   expect(await t.mutation(api.games.again, { owner, pin })).toBe(next);

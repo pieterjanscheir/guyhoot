@@ -10,7 +10,7 @@ import { RunningGame } from "@/components/RecentGames";
 import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
-import { dropDraft, keepDraft } from "@/lib/drafts";
+import { dropDraft, keepDraft, readDrafts } from "@/lib/drafts";
 import { CHANGED_ELSEWHERE, MAX_QUESTIONS, duplicateQuestion, isBlank, newQuestion } from "@/lib/quiz";
 import { newId } from "@/lib/ids";
 import type { Question, Quiz, QuestionType } from "@/lib/types";
@@ -31,20 +31,23 @@ function Editor({ initial }: { initial: Quiz }) {
   const t = useT();
   const message = useMessage();
   const router = useRouter();
-  const [quiz, setQuiz] = useState(initial);
-  const [activeId, setActiveId] = useState(initial.questions[0]?.id ?? null);
-  const [saved, setSaved] = useState(true);
+  // An edit that could not be saved the last time comes back.
+  const [draft] = useState(() => readDrafts().find((d) => d.quiz.id === initial.id));
+  useEffect(() => dropDraft(initial.id), [initial.id]);
+  const [quiz, setQuiz] = useState(draft?.quiz ?? initial);
+  const [activeId, setActiveId] = useState(quiz.questions[0]?.id ?? null);
+  const [saved, setSaved] = useState(!draft);
   /** Goes up when another device's version is taken over, so every field starts afresh. */
   const [takeovers, setTakeovers] = useState(0);
   const { run, error, busy, setError } = useAction();
   /** Another device was first, so this version has nowhere to go. */
   const [refused, setRefused] = useState(false);
-  const latest = useRef(initial);
-  const dirty = useRef(false);
+  const latest = useRef(quiz);
+  const dirty = useRef(!!draft);
   /** Also while a save is under way, unlike `dirty`. */
-  const unsaved = useRef(false);
+  const unsaved = useRef(!!draft);
   /** The stored version our edits build on. */
-  const version = useRef(initial.updatedAt);
+  const version = useRef(draft?.version ?? initial.updatedAt);
   /** Done when no picture is being shrunk any more. */
   const picture = useRef<Promise<void>>(Promise.resolve());
   /** How many pictures and sounds are still being made smaller. */
@@ -136,6 +139,13 @@ function Editor({ initial }: { initial: Quiz }) {
     };
   }, [flush, finish]);
 
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
+  /** A picture can take a while. Whoever is somewhere else by then stays there. */
+  const go = useCallback((to: string) => { if (here.current) router.push(to); }, [router]);
   const problems = quizProblems(quiz);
   const at = quiz.questions.findIndex((q) => q.id === activeId);
   const active = quiz.questions[at];
@@ -210,8 +220,7 @@ function Editor({ initial }: { initial: Quiz }) {
     }
     dirty.current = false;
     unsaved.current = false;
-    dropDraft(quiz.id);
-    router.push(`/edit/${id}`);
+    go(`/edit/${id}`);
   });
   // The browser itself only asks when the page is left for good.
   const stuck = refused || error !== null;
@@ -232,11 +241,11 @@ function Editor({ initial }: { initial: Quiz }) {
       e.stopPropagation();
       if (stuck || leaving.current) return;
       leaving.current = true;
-      finish().then(() => router.push(to), (failed: Error) => setError(failed.message)).finally(() => { leaving.current = false; });
+      finish().then(() => go(to), (failed: Error) => setError(failed.message)).finally(() => { leaving.current = false; });
     };
     document.addEventListener("click", leave, true);
     return () => document.removeEventListener("click", leave, true);
-  }, [stuck, t, finish, router, setError]);
+  }, [stuck, t, finish, go, setError]);
 
   const undo = () => {
     insert(removed!.question, Math.min(removed!.at, quiz.questions.length));
@@ -251,7 +260,7 @@ function Editor({ initial }: { initial: Quiz }) {
         {problems.length > 0 && <a href="#to-do" className="py-2 underline underline-offset-4">{t("{n} to do", { n: problems.length })}</a>}
         <button
           className="btn btn-main" disabled={problems.length > 0 || busy}
-          onClick={() => run(async () => { await picture.current; await flush(); router.push(`/host/${await createGame(quiz.id)}`); })}
+          onClick={() => run(async () => { await picture.current; await flush(); go(`/host/${await createGame(quiz.id)}`); })}
         >{t("Host this quiz")}</button>
       </header>
       {error && (
