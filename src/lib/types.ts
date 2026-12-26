@@ -135,14 +135,6 @@ export type Game = {
   createdAt: number;
 };
 
-type Standing = {
-  name: string;
-  look: Look;
-  score: number;
-  rank: number;
-  me: boolean;
-};
-
 /** One line in the list of games a host has run. */
 export type GameSummary = {
   pin: string;
@@ -197,6 +189,18 @@ export type TeamStanding = { team: number; score: number; players: number; rank:
 
 /** What a PIN leads to, for someone who is not in yet. */
 export type Door = { closed?: "over" | "locked"; dice?: boolean; nextPin?: string };
+
+/** What is the same on every phone. No secrets of others, and no answers before the reveal. */
+export type Stage = Omit<PlayerView, "me" | "myAnswer" | "result" | "ahead" | "late"> & {
+  solution: ({ scored: boolean } & Omit<NonNullable<PlayerView["result"]>, "correct" | "points">) | null;
+  /** When the question that is now revealed was over. */
+  closedAt?: number;
+  /** Best first, from the reveal on. */
+  scores: { name: string; score: number }[];
+};
+
+/** What a phone gets to know about its own player. */
+export type Seat = Pick<Player, "name" | "look" | "score" | "streak" | "correctCount" | "bigHootOn" | "team" | "joinedAt">;
 
 /** What a phone is allowed to know. Never contains answers before the reveal. */
 export type PlayerView = {
@@ -257,7 +261,6 @@ export type PlayerView = {
   apart?: boolean;
   /** The next player above this one, while results are on screen. */
   ahead: { name: string; gap: number } | null;
-  top: Standing[];
   /** In the lobby, the standings and at the end, when playing in teams. */
   teams: TeamStanding[];
   teamCount: number;

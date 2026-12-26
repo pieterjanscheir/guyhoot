@@ -147,17 +147,24 @@ describe("the ranking", () => {
     expect(e.ranking(g).map((r) => [r.player.name, r.rank])).toEqual([["Bo", 1], ["Cy", 1], ["Di", 3], ["Ann", 4]]);
     expect(g.players.Ann!.previousRank).toBe(1);
   });
-  it("phones see five names in the standings, and which one is theirs", () => {
-    const names = ["A", "B", "C", "D", "E", "F"];
-    const revealed = play(seat(quizOf(ask("1"), ask("2")), ...names), { F: { pick: "a" } });
-    expect(e.playerView(revealed, "F")!.top).toEqual([]);
-    const standing = e.playerView(next(revealed), "F")!;
-    expect(standing.top).toHaveLength(5);
-    expect(standing.top[0]).toMatchObject({ name: "F", rank: 1, score: 150, me: true });
-    expect(standing.top.filter((t) => t.me)).toHaveLength(1);
-    expect(standing.result).not.toBeNull();
-    expect(standing.me.rank).toBe(1);
-    expect(e.playerView(e.endGame(revealed, 0), "F")!.top).toHaveLength(5);
+  it("tells a phone its place, and who is just above", () => {
+    const names = ["A", "B", "C", "D"];
+    const revealed = play(seat(quizOf(ask("1"), ask("2")), ...names), { D: { pick: "a" }, C: { pick: "a", ms: 5000 } });
+    const view = (g: Game, id: string) => e.playerView(g, id)!;
+    expect(names.map((id) => view(revealed, id).me.rank)).toEqual([3, 3, 2, 1]);
+    expect(view(revealed, "A").ahead).toEqual({ name: "C", gap: 125 });
+    expect(view(next(revealed), "C").ahead).toEqual({ name: "D", gap: 25 });
+    expect(view(revealed, "D").ahead).toBeNull();
+    // At the end the place says enough.
+    expect(view(e.endGame(revealed, 0), "A")).toMatchObject({ ahead: null, me: { rank: 3 }, playerCount: 4 });
+  });
+  it("puts no secrets on the stage that all phones share", () => {
+    const g = seat(quizOf(ask("1", { note: "Because" })), "secret-ann", "secret-bo");
+    for (let now = g; now.phase !== "finished"; now = e.advance(now, 0)) {
+      const stage = JSON.stringify(e.stageOf(now));
+      expect(stage).not.toContain('"id":"secret');
+      if (now.phase !== "reveal" && now.phase !== "standings") expect(stage, now.phase).not.toMatch(/Because|solution":\{|"correct"/);
+    }
   });
 });
 

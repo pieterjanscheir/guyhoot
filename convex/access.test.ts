@@ -83,6 +83,9 @@ describe("a stranger", () => {
     expect(await t.query(api.games.exists, { pin })).toBe(true);
     expect(await t.query(api.games.exists, { pin: "nope" })).toBe(false);
     expect(await t.query(api.games.door, { pin })).toEqual({});
+    expect(await t.query(api.games.stage, { pin: "nope" })).toBeNull();
+    const stage = (await t.query(api.games.stage, { pin }))!;
+    expect(await t.query(api.games.seat, { game: stage.game, playerId: "f".repeat(24) })).toBeNull();
     expect(await t.query(api.games.door, { pin: "nope" })).toBeNull();
   });
 
@@ -102,6 +105,8 @@ describe("a phone before the reveal", () => {
     await t.mutation(api.games.advance, { owner, pin, from });
     for (const phase of ["ready", "question"]) {
       const view = (await t.query(api.games.play, { pin, playerId: ann }))!;
+      const stage = JSON.stringify(await t.query(api.games.stage, { pin }));
+      expect(stage).not.toContain(ann);
       expect(view.phase).toBe(phase);
       expect(view.result).toBeNull();
       for (const secret of ["correct", "accepted", "target", "note"]) expect(view.question).not.toHaveProperty(secret);

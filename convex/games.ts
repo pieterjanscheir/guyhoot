@@ -402,6 +402,30 @@ export const exists = query({
   handler: async (ctx, { pin }) => (await findGame(ctx, pin)) !== null,
 });
 
+/** What every phone sees, read once for all of them. The one thing that costs more with more players is the list of scores, from the reveal on. */
+export const stage = query({
+  args: { pin: v.string() },
+  handler: async (ctx, { pin }) => {
+    const game = await findGame(ctx, pin);
+    if (!game) return null;
+    const showsScores = game.phase === "reveal" || game.phase === "standings" || game.phase === "finished";
+    const { nextPin, ...rest } = engine.stageOf(toGame(game, showsScores ? await loadPlayers(ctx, game._id) : [], []));
+    return { ...rest, game: game._id, nextPin: nextPin && engine.canJoin(await findGame(ctx, nextPin)) ? nextPin : undefined };
+  },
+});
+
+/** What one phone knows besides: its own player and latest answer. Whether that was right is not decided before the question closes. */
+export const seat = query({
+  args: { game: v.id("games"), playerId: v.string() },
+  handler: async (ctx, { game, playerId }) => {
+    const player = await findPlayer(ctx, game, playerId);
+    if (!player) return null;
+    const mine = await ctx.db.query("answers").withIndex("by_player", (q) => q.eq("game", game).eq("player", playerId)).order("desc").first();
+    return { me: player, mine };
+  },
+});
+
+/** Both in one, for pages from before those two. */
 export const play = query({
   args: {
     pin: v.string(),

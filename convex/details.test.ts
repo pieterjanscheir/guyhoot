@@ -55,9 +55,9 @@ describe("a phone", () => {
     await settle();
     expect(await see(ann)).toMatchObject({ phase: "reveal", playerCount: 2, me: { rank: 2 }, ahead: { name: "Bo" } });
     await next();
-    expect(await see(ann)).toMatchObject({ phase: "standings", playerCount: 2, me: { rank: 2 }, top: [{ name: "Bo" }, { name: "Ann" }] });
+    expect(await see(ann)).toMatchObject({ phase: "standings", playerCount: 2, me: { rank: 2 } });
     await t.mutation(api.games.end, { owner, pin });
-    expect(await see(ann)).toMatchObject({ phase: "finished", playerCount: 2, me: { rank: 2 }, top: [{ name: "Bo" }, { name: "Ann" }] });
+    expect(await see(ann)).toMatchObject({ phase: "finished", playerCount: 2, me: { rank: 2 } });
     await expect(join("d".repeat(24), "Dee")).rejects.toThrow();
   });
 

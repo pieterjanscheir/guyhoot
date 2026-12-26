@@ -5,9 +5,10 @@ import { patiently } from "@/lib/patience";
 import type { Cheer } from "../cheers";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Score } from "../scores";
+import { seen } from "../engine";
 import { remoteKey, thisBrowser } from "../seat";
 import { newId } from "../ids";
 import type { Door, Evening, Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
@@ -330,8 +331,14 @@ export async function removePlayer(pin: string, playerId: string): Promise<void>
 
 export function usePlayerGame(pin: string, playerId: string | null): PlayerView | null | undefined {
   useSyncedClock();
-  const view = useQuery(api.games.play, playerId ? { pin, playerId, sizesApart: true } : "skip");
-  return playerId ? view : null;
+  const stage = useQuery(api.games.stage, playerId ? { pin } : "skip");
+  const seat = useQuery(api.games.seat, playerId && stage ? { game: stage.game, playerId } : "skip");
+  return useMemo(() => {
+    if (!playerId || stage === null || seat === null) return null;
+    if (!stage || !seat) return undefined;
+    const { game: _, ...rest } = stage;
+    return seen(rest, seat.me, seat.mine?.question === rest.question?.id ? seat.mine ?? undefined : undefined);
+  }, [playerId, stage, seat]);
 }
 
 /** How many are in each team, while people pick one. */

@@ -20,7 +20,7 @@ import type {
   Evening,
   RemoteView,
   ReviewLine,
-  Door, TeamStanding, TogetherScore,
+  Door, Seat, Stage, TeamStanding, TogetherScore,
 } from "./types";
 
 export const READY_MS = 4000;
@@ -183,9 +183,9 @@ const SEEN = /\p{RI}\p{RI}|\P{M}(?:[\p{M}\p{EMod}\u{E0020}-\u{E007F}]|\u200d.)*|
 export function shortName(name: string): string {
   if (name.length <= MAX_NAME) return name;
   let short = "";
-  for (const [seen] of name.matchAll(SEEN)) {
-    if (short.length + seen.length > MAX_NAME) break;
-    short += seen;
+  for (const [sign] of name.matchAll(SEEN)) {
+    if (short.length + sign.length > MAX_NAME) break;
+    short += sign;
   }
   return short;
 }
@@ -876,23 +876,14 @@ export function amount(value: number, unit?: string): string {
   return `${spaced}${decimals ? `.${decimals}` : ""}${unit ? ` ${unit}` : ""}`;
 }
 
-function nextAbove(ranked: { player: Player }[], me: Player): { name: string; gap: number } | null {
-  const above = ranked.findLast(({ player }) => player.score > me.score)?.player;
-  return above ? { name: above.name, gap: above.score - me.score } : null;
-}
-
 const rightPlace = (q: Question) => (q.type === "pin" && q.image && q.spot ? { image: q.image, spot: q.spot } : undefined);
 
-export function playerView(game: Game, playerId: string): PlayerView | null {
-  const me = game.players[playerId];
-  if (!me) return null;
+/** What is the same for every phone. A server reads this once for all of them. */
+export function stageOf(game: Game): Stage {
   const q = currentQuestion(game);
   const ranked = ranking(game);
-  const mine = q ? game.answers[q.id]?.[playerId] : undefined;
   const revealed = game.phase === "reveal" || game.phase === "standings";
-  const late = revealed && me.joinedAt > (game.closedAt?.[game.index] ?? Infinity);
   return {
-    late: late || undefined,
     apart: game.apart,
     pin: game.pin,
     title: game.quiz.title,
@@ -903,16 +894,6 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
     phaseStartedAt: game.phaseStartedAt,
     phaseEndsAt: game.phaseEndsAt,
     playerCount: ranked.length,
-    me: {
-      name: me.name,
-      look: me.look,
-      score: me.score,
-      rank: ranked.find((r) => r.player.id === playerId)!.rank,
-      streak: me.streak,
-      correctCount: me.correctCount,
-      bigHootAvailable: me.bigHootOn === null,
-      team: me.team,
-    },
     question: q && {
       id: q.id,
       type: q.type,
@@ -930,15 +911,11 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
       }),
       options: game.phase === "ready" ? [] : shownOptions(q, game.pin),
     },
-    myAnswer: mine
-      ? { choices: mine.choices, text: mine.text, bigHoot: mine.bigHoot }
-      : null,
-    result:
+    solution:
       q && revealed && q.type !== "slide"
         ? {
-            correct: !isScored(q) ? null : (mine?.correct ?? false),
+            scored: isScored(q),
             off: q.off,
-            points: q.off ? 0 : (mine?.points ?? 0),
             answers: correctLabels(q),
             note: q.note,
             picture: game.apart && q.type !== "pin" ? q.image : undefined,
@@ -946,17 +923,8 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
             pictures: q.options.flatMap((o) => (o.image && q.correct.includes(o.id) ? [o.image] : [])),
           }
         : null,
-    ahead: revealed && !game.together ? nextAbove(ranked, me) : null,
-    top:
-      game.phase === "standings" || game.phase === "finished"
-        ? ranked.slice(0, 5).map(({ player, rank }) => ({
-            name: player.name,
-            look: player.look,
-            score: player.score,
-            rank,
-            me: player.id === playerId,
-          }))
-        : [],
+    closedAt: revealed ? game.closedAt?.[game.index] : undefined,
+    scores: revealed || game.phase === "finished" ? ranked.map(({ player }) => ({ name: player.name, score: player.score })) : [],
     teams:
       game.phase === "lobby" || game.phase === "standings" || game.phase === "finished"
         ? teamRanking(game)
@@ -965,6 +933,41 @@ export function playerView(game: Game, playerId: string): PlayerView | null {
     together: game.together && (revealed || game.phase === "finished") ? together(game) : undefined,
     nextPin: game.phase === "finished" || game.phase === "lobby" ? game.nextPin : undefined,
   };
+}
+
+/** That, seen from one seat. `mine` is the answer to the question on stage. */
+export function seen({ solution, closedAt, scores, ...stage }: Stage, me: Seat, mine: Answer | undefined): PlayerView {
+  const above = scores.filter((other) => other.score > me.score);
+  const next = above.at(-1);
+  return {
+    ...stage,
+    late: (closedAt !== undefined && me.joinedAt > closedAt) || undefined,
+    me: {
+      name: me.name,
+      look: me.look,
+      score: me.score,
+      rank: above.length + 1,
+      streak: me.streak,
+      correctCount: me.correctCount,
+      bigHootAvailable: me.bigHootOn === null,
+      team: me.team,
+    },
+    myAnswer: mine
+      ? { choices: mine.choices, text: mine.text, bigHoot: mine.bigHoot }
+      : null,
+    result: solution && (({ scored, ...rest }) => ({
+      ...rest,
+      correct: scored ? (mine?.correct ?? false) : null,
+      points: rest.off ? 0 : (mine?.points ?? 0),
+    }))(solution),
+    ahead: next && stage.phase !== "finished" && !stage.together ? { name: next.name, gap: next.score - me.score } : null,
+  };
+}
+
+export function playerView(game: Game, playerId: string): PlayerView | null {
+  const me = game.players[playerId];
+  const q = currentQuestion(game);
+  return me ? seen(stageOf(game), me, q ? game.answers[q.id]?.[playerId] : undefined) : null;
 }
 
 /**

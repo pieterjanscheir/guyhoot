@@ -83,10 +83,10 @@ const shortQuiz = fc.constantFrom(...readyMadeQuizzes).chain((quiz) =>
 function checkSecrets(g: Game) {
   const q = e.currentQuestion(g);
   if (!q || (g.phase !== "ready" && g.phase !== "question")) return;
+  expect(e.stageOf(g)).toMatchObject({ solution: null, scores: [], closedAt: undefined });
   for (const player of Object.keys(g.players)) {
     const view = e.playerView(g, player)!;
     expect(view.result).toBeNull();
-    expect(view.top).toEqual([]);
     for (const secret of ["correct", "accepted", "target", "note"]) expect(view.question).not.toHaveProperty(secret);
     if (g.phase === "ready") expect(view.question!.options).toEqual([]);
   }

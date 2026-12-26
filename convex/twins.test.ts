@@ -141,16 +141,23 @@ it("is the same game on the server as in the browser", { timeout: 60_000 }, asyn
         const answers = twin.phase === "finished" ? twin.answers : twin.answers[current] ? { [current]: twin.answers[current] } : {};
         const given = Object.fromEntries(Object.entries(answers).filter(([, by]) => Object.keys(by).length));
         expect(still(real), `the big screen after ${s.do}`).toEqual(still({ ...twin, answers: given }));
+        const { game: stageGame, ...stage } = (await t.query(api.games.stage, { pin }))!;
         for (const id of phones) {
-          const { playerCount, teams, top, ...view } = (await t.query(api.games.play, { pin, playerId: id })) ?? { playerCount: 0 };
+          const seat = await t.query(api.games.seat, { game: stageGame, playerId: id });
+          const { playerCount, teams, ...view } = (await t.query(api.games.play, { pin, playerId: id })) ?? { playerCount: 0 };
           const whole = engine.playerView(twin, id);
           if (!whole) { expect(view).toEqual({}); continue; }
-          const { playerCount: count, teams: sides, top: best, ...own } = whole;
+          const { playerCount: count, teams: sides, ...own } = whole;
           // Nothing about the others where no screen shows it.
           const alone = twin.phase === "ready" || twin.phase === "question" || (twin.phase === "lobby" && !twin.teams);
           const strip = ({ me, ahead, ...rest }: Partial<typeof own>) => (alone ? { ...rest, me: { ...me, rank: 0 } } : { ...rest, me, ahead });
           expect(still(strip(view)), `a phone after ${s.do}`).toEqual(still(strip(own)));
-          if (!alone) expect(still({ playerCount, teams, top })).toEqual(still({ playerCount: count, teams: sides, top: best }));
+          if (!alone) expect(still({ playerCount, teams })).toEqual(still({ playerCount: count, teams: sides }));
+          // The same in two parts, the way phones ask it now.
+          const apart = engine.seen(stage, seat!.me, seat!.mine?.question === stage.question?.id ? seat!.mine ?? undefined : undefined);
+          expect(still({ ...strip(apart), playerCount: 0, teams: 0 })).toEqual(still({ ...strip(own), playerCount: 0, teams: 0 }));
+          if (!alone && twin.phase !== "lobby") expect(still([apart.playerCount, apart.teams])).toEqual(still([count, sides]));
+          if (twin.phase === "question") expect(seat!.mine?.question === current ? seat!.mine!.correct : null).toBeNull();
           expect(await t.query(api.games.review, { pin, playerId: id })).toEqual(still(twin.phase === "finished" ? engine.review(twin, id) : []));
         }
         if (s.do === "move" && twin !== earlier && Object.values(twin.answers).some((by) => by[phones[s.to]!])) seen.add("moved with an answer");
