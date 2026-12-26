@@ -439,6 +439,18 @@ test("questions come out of an Excel file, and typed text can come back", async 
   await expect(h.getByRole("navigation", { name: "Questions" }).getByRole("listitem")).toHaveCount(4);
 });
 
+test("answers that are always right in the same place get mixed", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Same", Array.from({ length: 5 }, (_, i) => `Question ${i}?\n* right ${i}\n- wrong\n- worse\n- worst`).join("\n\n"));
+  await expect(h.getByText("nearly always in the same place")).toBeVisible();
+  await h.getByRole("button", { name: "Mix the answers" }).click();
+  await expect(h.getByText("nearly always in the same place")).toHaveCount(0);
+  await expect(h.getByText("Saved")).toBeVisible();
+  await h.reload();
+  await expect(h.getByLabel("Quiz title")).toHaveValue("Same");
+  await expect(h.getByText("nearly always in the same place")).toHaveCount(0);
+});
+
 test("pasted questions that cannot be read stay to be repaired, and a backup of one quiz adds nothing twice", async ({ room }) => {
   const h = await room.open({ width: 390, height: 760 });
   await write(h, "Paste", "One?\n* yes\n- no");

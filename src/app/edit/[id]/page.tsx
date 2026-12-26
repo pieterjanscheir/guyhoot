@@ -10,6 +10,7 @@ import { RunningGame } from "@/components/RecentGames";
 import { TryQuestion } from "@/components/TryQuestion";
 import { ErrorText, Logo, Notice, opened, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
+import { mixAnswers, predictable } from "@/lib/answers-mix";
 import { quizProblems } from "@/lib/engine";
 import { dropDraft, keepDraft, readDrafts } from "@/lib/drafts";
 import { CHANGED_ELSEWHERE, MAX_QUESTIONS, duplicateQuestion, isBlank, newQuestion } from "@/lib/quiz";
@@ -56,6 +57,8 @@ function Editor({ initial }: { initial: Quiz }) {
   const pending = useRef(0);
   /** One that failed after its question was left, where nobody sees the message. */
   const [missed, setMissed] = useState<{ prompt: string; message: string } | null>(null);
+  /** Then what is left cannot be mixed. */
+  const [mixedOnce, setMixedOnce] = useState(false);
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   /** Saves run one after another, always with the newest version. */
@@ -369,6 +372,12 @@ function Editor({ initial }: { initial: Quiz }) {
             <p className="card py-14 text-center text-mist">{t("Add a question to get going.")}</p>
           )}
           {active && <button className="btn mt-4 w-full lg:w-auto" disabled={full} onClick={() => add(at + 1)}>{t("New one after this")}</button>}
+          {predictable(quiz.questions) && !mixedOnce && (
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-pine px-4 py-3">
+              <p className="min-w-0 flex-1 basis-60">{t("The right answer is nearly always in the same place. Players notice.")}</p>
+              <button className="btn" onClick={() => { update((now) => ({ ...now, questions: mixAnswers(now.questions, Math.random) })); setMixedOnce(true); }}>{t("Mix the answers")}</button>
+            </div>
+          )}
           {problems.length > 0 && (
             <div id="to-do" className="mt-4 text-mist">
               <p className="font-semibold text-ink">{t("Before you can host")}</p>

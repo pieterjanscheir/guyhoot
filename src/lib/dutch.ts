@@ -456,6 +456,8 @@ export const dutch = {
   "Only for {names}": "Alleen voor {names}",
   "{names} settle it. Look at the big screen.": "{names} beslissen het. Kijk naar het grote scherm.",
   "{n} shell": "{n} schelp",
+  "The right answer is nearly always in the same place. Players notice.": "Het juiste antwoord staat bijna altijd op dezelfde plaats. Spelers merken dat.",
+  "Mix the answers": "Meng de antwoorden",
   "Undo": "Ongedaan maken",
   "Hide this message": "Verberg dit bericht",
   "Move up": "Naar voren",
