@@ -15,6 +15,7 @@ const look = { body: 0, eyes: 0, hat: 0 };
 const [ann, bo] = ["a".repeat(24), "b".repeat(24)] as const;
 const key = "f".repeat(24);
 const code = "c".repeat(24);
+const HOUR = 60 * 60 * 1000;
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -266,6 +267,40 @@ it("clears a game with more answers than fit in one go", async () => {
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(await t.query(api.games.exists, { pin })).toBe(false);
   expect(await t.run((ctx) => ctx.db.query("answers").collect())).toEqual([]);
+});
+
+it("does not clear a game that waited for a week and is played now", async () => {
+  const { t, pin, create, next, settle } = await setup();
+  const other = await create();
+  await settle(8 * 24 * HOUR);
+  await next();
+  await t.mutation(internal.games.cleanUp, {});
+  await t.finishInProgressScheduledFunctions();
+  expect(await t.query(api.games.exists, { pin })).toBe(true);
+  await settle(1);
+  await t.finishInProgressScheduledFunctions();
+  expect(await t.query(api.games.exists, { pin: other })).toBe(false);
+});
+
+it("counts rounds made in the afternoon to the evening they are played", async () => {
+  const { t, pin, create, join, next, settle, game } = await setup();
+  const second = await create();
+  await settle(7 * HOUR);
+  await t.mutation(api.games.inviteRemote, { owner, pin, code });
+  await t.mutation(api.games.claimRemote, { pin, code, key });
+  await next();
+  await t.mutation(api.games.end, { owner, pin });
+  expect((await game()).nextPin).toBe(second);
+  expect((await t.query(api.games.remote, { pin: second, key }))?.pin).toBe(second);
+  await join(ann, "Ann", second);
+  await next(second);
+  await t.mutation(api.games.end, { owner, pin: second });
+  const rounds = async () => (await t.query(api.games.evening, { owner, pin: second }))!.rounds;
+  expect(await rounds()).toBe(2);
+  // Looked at much later, after many others.
+  await settle(24 * HOUR);
+  for (let i = 0; i < 21; i++) await create();
+  expect(await rounds()).toBe(2);
 });
 
 describe("the library", () => {

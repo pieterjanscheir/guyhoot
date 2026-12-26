@@ -432,7 +432,7 @@ export async function claimRemote(pin: string, code: string): Promise<void> {
   });
   if (!fresh) return;
   for (const other of storedGames())
-    if (engine.sameEvening(other, Date.now())) await mutateGame(other.pin, (g) => ({ ...g, remote }));
+    if (engine.isTonight(other, Date.now())) await mutateGame(other.pin, (g) => ({ ...g, remote }));
 }
 
 export function useRemoteGame(pin: string): RemoteView | null | undefined {

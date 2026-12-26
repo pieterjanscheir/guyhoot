@@ -380,3 +380,31 @@ it("does not seat two names that look the same", () => {
   expect(() => start("Zo\u00EB", "Zoe\u0308")).toThrow("already");
   expect(() => start("\u2800")).toThrow("Pick a name");
 });
+
+it("gives equally close guesses the same, whatever a computer makes of 1.8 - 1.7", () => {
+  for (const [target, low, high] of [[1.7, "1.6", "1.8"], [0.3, "0.2", "0.4"], [9.8, "9.7", "9.9"], [10, "9.9", "10.1"], [1_000_000.1, "1000000", "1000000.2"], [0, "-3", "3"]] as const) {
+    const guess = { ...quiz, questions: [{ ...base, id: "1", type: "estimate" as const, prompt: "p", target }] };
+    let g = open(["Ann", "Bo"].reduce((all, n) => e.join(all, { id: n, name: n, look }, 0), e.createGame(guess, "123456", 0)));
+    for (const [id, text] of [["Ann", low], ["Bo", high]] as const) g = e.answer(g, id, { questionId: "1", choices: [], text, bigHoot: false }, 11_000);
+    expect(g.players.Ann!.score, String(target)).toBeGreaterThan(0);
+    expect(g.players.Bo!.score, String(target)).toBe(g.players.Ann!.score);
+  }
+  expect([e.distance(0, 0), e.distance(5, 5), e.distance(1e30, 0), e.distance(3, 1)]).toEqual([0, 0, 1e30, 2]);
+});
+
+it("keeps slides that follow each other together in a short game", () => {
+  const line = (id: string) => (id.startsWith("s") ? { ...base, id, type: "slide" as const, prompt: id } : { ...quiz.questions[0]!, id });
+  const short = (ids: string[], pin = "123456") => {
+    const lobby = e.join(e.createGame({ ...quiz, questions: ids.map(line) }, pin, 0), { id: "x", name: "X", look }, 0);
+    return e.advance(e.setLength(lobby, 5), 0).quiz.questions.map((q) => q.id);
+  };
+  const seven = short(["s1", "s2", "1", "2", "3", "4", "5", "6", "s3", "s4"]);
+  expect(seven).toHaveLength(9);
+  expect([...seven.slice(0, 2), ...seven.slice(-2)]).toEqual(["s1", "s2", "s3", "s4"]);
+  // Only one question is left out, so the slides before it stay or go together.
+  for (let pin = 100000; pin < 100030; pin++) {
+    const left = short(["1", "2", "3", "4", "s1", "s2", "5", "s3", "6"], String(pin));
+    expect([left.includes("s1"), left.includes("s2")], String(pin)).toEqual([left.includes("5"), left.includes("5")]);
+    expect(left.includes("s3"), String(pin)).toBe(left.includes("6"));
+  }
+});

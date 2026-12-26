@@ -1,5 +1,5 @@
 /** The list under a shared quiz, for people who play it alone. Pure rules, shared with the server. */
-import { shortName } from "./engine";
+import { readable, shortName } from "./engine";
 import type { Look } from "./types";
 
 export type Score = { name: string; look: Look; right: number; total: number };
@@ -29,7 +29,7 @@ const byRank = (a: ScoreEntry, b: ScoreEntry) => share(b) - share(a) || a.at - b
 export function cleanScore({ name, look, right, total }: Score): Score | null {
   const short = shortName(name.trim());
   const whole = Number.isInteger(right) && Number.isInteger(total) && right >= 0 && right <= total && total >= 1 && total <= 100;
-  return short && whole ? { name: short, look, right, total } : null;
+  return readable(short) && whole ? { name: short, look, right, total } : null;
 }
 
 /** What the owner of the list sees of a line, which is all there is to point at it. */

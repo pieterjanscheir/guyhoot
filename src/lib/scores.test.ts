@@ -37,7 +37,7 @@ it("refuses what cannot be a score", () => {
   expect(cleanScore(ok)).toEqual({ ...ok, name: "Ann of the very " });
   expect(cleanScore({ ...ok, right: 0, total: 1 })).not.toBeNull();
   expect(cleanScore({ ...ok, right: 100, total: 100 })).not.toBeNull();
-  for (const bad of [{ name: " " }, { right: 4 }, { right: -1 }, { right: 1.5 }, { right: NaN }, { right: 0, total: 0 }, { total: 101 }, { total: 3.5 }])
+  for (const bad of [{ name: " " }, { name: "\u200b" }, { right: 4 }, { right: -1 }, { right: 1.5 }, { right: NaN }, { right: 0, total: 0 }, { total: 101 }, { total: 3.5 }])
     expect(cleanScore({ ...ok, ...bad }), JSON.stringify(bad)).toBeNull();
 });
 

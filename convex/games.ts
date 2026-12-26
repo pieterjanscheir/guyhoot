@@ -144,11 +144,11 @@ async function hostedId(ctx: QueryCtx, pin: string, owner: string): Promise<Id<"
   return game?.owner === owner ? game._id : null;
 }
 
-/** The host's games since a moment, newest first. */
-const latestGames = (ctx: QueryCtx, owner: string, since = 0) =>
-  ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner).gt("createdAt", since)).order("desc").take(NEARBY_GAMES);
+/** The host's games of a while, newest first. */
+const latestGames = (ctx: QueryCtx, owner: string, since = 0, until = Infinity) =>
+  ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner).gt("createdAt", since).lte("createdAt", until)).order("desc").take(NEARBY_GAMES);
 
-const tonight = (ctx: QueryCtx, owner: string) => latestGames(ctx, owner, Date.now() - engine.SAME_EVENING_MS);
+const tonight = (ctx: QueryCtx, owner: string) => latestGames(ctx, owner, Date.now() - 2 * engine.SAME_EVENING_MS);
 
 /** Points everyone who is waiting elsewhere with this host to this game. */
 async function bringAlong(ctx: MutationCtx, owner: string, pin: string) {
@@ -217,7 +217,7 @@ export const evening = query({
     const game = await findGame(ctx, pin);
     if (!game || game.owner !== owner) return null;
     // Rounds may be made in the afternoon, and played in another order.
-    const before = await latestGames(ctx, owner, game.phaseStartedAt - 2 * engine.SAME_EVENING_MS);
+    const before = await latestGames(ctx, owner, game.phaseStartedAt - 2 * engine.SAME_EVENING_MS, game.phaseStartedAt);
     const finished = before.filter((g) => g.phase === "finished" && game.phaseStartedAt - g.phaseStartedAt < engine.SAME_EVENING_MS);
     return engine.evening(game, await Promise.all(finished.map(async (g) => ({ ...g, players: await loadPlayers(ctx, g._id) }))));
   },
@@ -407,7 +407,7 @@ export const dropRemote = mutation({
   },
 });
 
-/** Also for the rounds that are ready for later this evening. */
+/** Also for the other rounds of this evening: ready for later, or over, so that no older phone comes back from those. */
 export const claimRemote = mutation({
   args: { pin: v.string(), code: v.string(), key: v.string() },
   handler: async (ctx, { pin, code, key }) => {
@@ -415,7 +415,7 @@ export const claimRemote = mutation({
     if (!rule(() => engine.claims(game, code, key, Date.now()))) return;
     await ctx.db.patch(game._id, { remote: key, remoteCode: undefined });
     for (const other of await tonight(ctx, game.owner))
-      if (other._id !== game._id && engine.sameEvening(other, Date.now())) await ctx.db.patch(other._id, { remote: key });
+      if (other._id !== game._id && engine.isTonight(other, Date.now())) await ctx.db.patch(other._id, { remote: key });
   },
 });
 
@@ -713,10 +713,13 @@ export const tick = internalMutation({
 export const cleanUp = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const old = await ctx.db
-      .query("games")
-      .withIndex("by_created", (q) => q.lt("createdAt", Date.now() - 7 * DAY))
-      .first();
+    let old: Doc<"games"> | undefined;
+    for await (const game of ctx.db.query("games").withIndex("by_created", (q) => q.lt("createdAt", Date.now() - 7 * DAY))) {
+      // A lobby can wait for a week, and be in use now.
+      if (Date.now() - game.phaseStartedAt < DAY) continue;
+      old = game;
+      break;
+    }
     if (!old) return;
     // Not more at a time than one transaction may read, whatever is in there: the rest of the games wait behind this one.
     let [rows, size] = [0, 0];

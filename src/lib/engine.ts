@@ -89,13 +89,18 @@ export function leftBehind<G extends Pick<Game, "phase" | "index" | "phaseStarte
   return games.filter((g) => (g.phase === "lobby" || (g.phase === "finished" && g.index >= 0)) && now - g.phaseStartedAt < SAME_EVENING_MS);
 }
 
+type When = Pick<Game, "phase" | "createdAt" | "phaseStartedAt">;
+/** Rounds may be made in the afternoon and played at night, so a lobby counts for longer than a game. */
+export const isTonight = (game: When, now: number): boolean =>
+  game.phase === "lobby" ? now - game.createdAt < 2 * SAME_EVENING_MS : now - game.phaseStartedAt < SAME_EVENING_MS;
+
 /**
  * Where to go when this game ends: the later game its host is running already,
  * otherwise the first lobby that was prepared after it.
  */
-export function preparedNext(game: Pick<Game, "createdAt">, others: Pick<Game, "pin" | "phase" | "createdAt">[], now: number): string | undefined {
+export function preparedNext(game: Pick<Game, "createdAt">, others: (When & Pick<Game, "pin">)[], now: number): string | undefined {
   const later = others
-    .filter((g) => canJoin(g) && g.createdAt > game.createdAt && now - g.createdAt < SAME_EVENING_MS)
+    .filter((g) => canJoin(g) && g.createdAt > game.createdAt && isTonight(g, now))
     .sort((a, b) => a.createdAt - b.createdAt);
   return (later.findLast((g) => g.phase !== "lobby") ?? later[0])?.pin;
 }
@@ -194,7 +199,7 @@ export function shortName(name: string): string {
 }
 
 /** What others see of a name. Some characters show nothing at all. */
-const readable = (name: string) => name.normalize("NFC").replace(/\p{Default_Ignorable_Code_Point}|\u2800/gu, "").trim().toLowerCase();
+export const readable = (name: string) => name.normalize("NFC").replace(/\p{Default_Ignorable_Code_Point}|\u2800/gu, "").trim().toLowerCase();
 
 export function join(
   game: Game,
@@ -311,8 +316,8 @@ export function likeBefore(lobby: Game, before: Game, random: () => number): Gam
 }
 
 /** Which questions of a quiz were asked in the other games of this evening, each as often as it was. */
-export const playedBefore = (quizId: string, games: Pick<Game, "quiz" | "phase" | "index" | "createdAt">[], now: number): string[] =>
-  games.filter((g) => g.quiz.id === quizId && g.phase !== "lobby" && now - g.createdAt < SAME_EVENING_MS).flatMap((g) => g.quiz.questions.slice(0, g.index + 1).map((q) => q.id));
+export const playedBefore = (quizId: string, games: (When & Pick<Game, "quiz" | "index">)[], now: number): string[] =>
+  games.filter((g) => g.quiz.id === quizId && g.phase !== "lobby" && isTonight(g, now)).flatMap((g) => g.quiz.questions.slice(0, g.index + 1).map((q) => q.id));
 
 /** Of a long quiz only some questions. 0 is all of them. */
 export function setLength(game: Game, length: number): Game {
@@ -324,7 +329,7 @@ export function setLength(game: Game, length: number): Game {
 /**
  * Leaves the number of questions the host asked for, in the order they had. The
  * PIN decides which, after those that were not asked yet this evening. A slide stays when something
- * of what it introduces does, and so does one that ends the quiz.
+ * of what it introduces does, and so do those that end the quiz.
  */
 function shorten(game: Game, before: string[]): Game {
   const { questions } = game.quiz;
@@ -335,9 +340,11 @@ function shorten(game: Game, before: string[]): Game {
   const picked = new Set(asked.toSorted((a, b) => times(a) - times(b) || chance(a) - chance(b)).slice(0, game.length));
   const stays = (q: Question, i: number) => {
     if (q.type !== "slide") return picked.has(q);
-    const next = questions.slice(i + 1).findIndex((other) => other.type === "slide");
-    const part = questions.slice(i + 1, next < 0 ? undefined : i + 1 + next);
-    return i === questions.length - 1 || part.some((other) => picked.has(other));
+    // Slides right after each other introduce the same.
+    const rest = questions.slice(i + 1);
+    const part = rest.slice(rest.findIndex((other) => other.type !== "slide"));
+    const next = part.findIndex((other) => other.type === "slide");
+    return rest.every((other) => other.type === "slide") || part.slice(0, next < 0 ? undefined : next).some((other) => picked.has(other));
   };
   return { ...game, quiz: { ...game.quiz, questions: questions.filter(stays) } };
 }
@@ -696,6 +703,12 @@ function speedBonus(seconds: number, ms: number): number {
 
 const basePoints = (game: Game, q: Question, a: Answer) => BASE_POINTS + (game.calm ? 0 : speedBonus(secondsFor(game, q), a.ms));
 
+/** How far a guess is from the truth. Without what a computer adds: 1.8 and 1.6 are equally far from 1.7. */
+export function distance(guess: number, target: number): number {
+  const size = Math.log10(Math.max(Math.abs(guess), Math.abs(target)));
+  return Number(Math.abs(guess - target).toFixed(Math.min(100, Math.max(0, 12 - Math.ceil(size)))));
+}
+
 type Verdict = { correct: boolean | null; base?: number };
 
 /**
@@ -706,7 +719,7 @@ function judge(q: Question, given: Record<string, Answer>, solo = false): Record
   const entries = Object.entries(given);
   if (q.type !== "estimate")
     return Object.fromEntries(entries.map(([id, a]) => [id, { correct: isCorrect(q, a) }]));
-  const off = (a: Answer) => Math.abs(Number(a.text) - (q.target ?? 0));
+  const off = (a: Answer) => distance(Number(a.text), q.target ?? 0);
   if (solo) {
     const target = q.target ?? 0;
     // Without a unit this is most likely a year, and a tenth of a year is two centuries.
@@ -1058,14 +1071,10 @@ export function review(game: Game, playerId: string): ReviewLine[] {
 
 /* ---------- the host's phone ---------- */
 
-/** One phone serves the whole evening, so also the rounds that are prepared or come later. */
-export const sameEvening = (game: Pick<Game, "phase" | "createdAt">, now: number): boolean =>
-  game.phase !== "finished" && now - game.createdAt < SAME_EVENING_MS;
-
 /** The phone the host used last this evening, whatever was opened without one in between. */
-export const inheritedRemote = (games: Pick<Game, "remote" | "createdAt">[], now: number): string | undefined =>
+export const inheritedRemote = (games: (When & Pick<Game, "remote">)[], now: number): string | undefined =>
   games
-    .filter((g) => g.remote && now - g.createdAt < SAME_EVENING_MS)
+    .filter((g) => g.remote && isTonight(g, now))
     .sort((a, b) => b.createdAt - a.createdAt)[0]?.remote;
 
 const CODE_MS = 10 * 60 * 1000;
@@ -1085,10 +1094,10 @@ export function claims(game: Pick<Game, "phase" | "remote" | "remoteCode" | "rem
 /** Where the host went on with this phone: the round that follows, or else the newest lobby or game made after this one. */
 export function remoteNext(
   game: Pick<Game, "pin" | "phase" | "remote" | "nextPin" | "createdAt">,
-  others: Pick<Game, "pin" | "phase" | "remote" | "createdAt">[],
+  others: (When & Pick<Game, "pin" | "remote">)[],
   now: number,
 ): string | undefined {
-  const mine = others.filter((o) => o.pin !== game.pin && o.remote !== undefined && o.remote === game.remote && sameEvening(o, now));
+  const mine = others.filter((o) => o.pin !== game.pin && o.remote !== undefined && o.remote === game.remote && o.phase !== "finished" && isTonight(o, now));
   const later = mine.filter((o) => o.createdAt > game.createdAt).sort((a, b) => b.createdAt - a.createdAt);
   // In a lobby the host may have started an earlier round instead.
   const running = game.phase === "lobby" ? mine.find((o) => o.phase !== "lobby") : undefined;

@@ -73,17 +73,19 @@ it("lets one phone in per code, for ten minutes", () => {
 });
 
 it("keeps the phone for one evening", () => {
-  expect(e.inheritedRemote([{ remote: key, createdAt: 0 }], 6 * HOUR - 1)).toBe(key);
-  expect(e.inheritedRemote([{ remote: key, createdAt: 0 }], 6 * HOUR)).toBeUndefined();
+  const lobby = { phase: "lobby" as const, createdAt: 0, phaseStartedAt: 0 };
+  const over = { phase: "finished" as const, createdAt: 0, phaseStartedAt: 10 * HOUR };
+  expect(e.inheritedRemote([{ ...lobby, remote: key }], 12 * HOUR - 1)).toBe(key);
+  expect(e.inheritedRemote([{ ...lobby, remote: key }], 12 * HOUR)).toBeUndefined();
+  // Made in the afternoon, played at night.
+  expect(e.inheritedRemote([{ ...over, remote: key }], 16 * HOUR - 1)).toBe(key);
+  expect(e.inheritedRemote([{ ...over, remote: key }], 16 * HOUR)).toBeUndefined();
   expect(e.inheritedRemote([], 0)).toBeUndefined();
-  expect(e.inheritedRemote([{ remote: "old", createdAt: 1 }, { remote: key, createdAt: 2 }, { createdAt: 3 }], 9)).toBe(key);
-  expect(e.sameEvening({ phase: "lobby", createdAt: 0 }, 6 * HOUR - 1)).toBe(true);
-  expect(e.sameEvening({ phase: "lobby", createdAt: 0 }, 6 * HOUR)).toBe(false);
-  expect(e.sameEvening({ phase: "finished", createdAt: 0 }, 1)).toBe(false);
+  expect(e.inheritedRemote([{ ...lobby, remote: "old", createdAt: 1 }, { ...lobby, remote: key, createdAt: 2 }, { ...lobby, createdAt: 3 }], 9)).toBe(key);
 });
 
 it("follows the host to the next game", () => {
-  const at = (pin: string, createdAt: number, extra: Partial<Game> = {}) => ({ pin, createdAt, phase: "lobby" as const, remote: key, ...extra });
+  const at = (pin: string, createdAt: number, extra: Partial<Game> = {}) => ({ pin, createdAt, phaseStartedAt: createdAt, phase: "lobby" as const, remote: key, ...extra });
   const here = { pin: "0", phase: "finished" as Game["phase"], remote: key, createdAt: 10 };
   const next = (others: ReturnType<typeof at>[], from: Partial<Game> = {}) => e.remoteNext({ ...here, ...from }, others, 100);
   expect(next([at("1", 5), at("2", 20), at("3", 30), at("4", 25)])).toBe("3");

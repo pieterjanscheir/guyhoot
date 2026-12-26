@@ -11,7 +11,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer, voteOn } from "@/lib/backend";
-import { amount, average, breakEnds, currentQuestion, fastest, grouped, isMultiple, secondsFor, shownOptions, stragglers } from "@/lib/engine";
+import { amount, average, breakEnds, currentQuestion, distance, fastest, grouped, isMultiple, secondsFor, shownOptions, stragglers } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
@@ -273,7 +273,7 @@ function Estimates({ q, game, reveal }: { q: Question; game: Game; reveal: boole
   if (!reveal) return <p className="text-center text-3xl text-mist">{q.unit ? t("Type your best guess in {unit}", { unit: q.unit }) : t("Type your best guess")}</p>;
   const target = q.target ?? 0;
   const guesses = Object.entries(game.answers[q.id] ?? {})
-    .map(([id, a]) => ({ player: game.players[id], answer: a, value: Number(a.text), off: Math.abs(Number(a.text) - target) }))
+    .map(([id, a]) => ({ player: game.players[id], answer: a, value: Number(a.text), off: distance(Number(a.text), target) }))
     .filter((g) => g.player)
     .sort((a, b) => a.off - b.off);
   // One wild guess must not squash everyone else: scale to the middle of the pack.
