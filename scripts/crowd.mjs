@@ -53,4 +53,8 @@ while ((await game()).phase === "question" && Date.now() < patience) await new P
 const over = await game();
 assert.equal(over.phase, "reveal");
 assert.equal(Object.keys(over.answers[question.id]).length, size);
-await together("looking at the result", async ({ id, client }) => assert.equal((await client.query(games.play, { pin, playerId: id })).playerCount, size));
+await together("looking at the result", async ({ id, client }) => {
+  const stage = await client.query(games.stage, { pin });
+  assert.equal(stage.playerCount, size);
+  assert.ok((await client.query(games.seat, { game: stage.game, playerId: id })).me);
+});
