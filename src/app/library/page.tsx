@@ -142,7 +142,7 @@ export default function Library() {
       {missing.length > 0 && (
         <section className="mt-10">
           <h2 className="mb-3 text-2xl font-bold">{t("Ready-made quizzes")}</h2>
-          <ul className="space-y-2">
+          <ul data-alike className="space-y-2">
             {missing.map((quiz) => (
               <li key={quiz.id} className="flex items-center gap-4 rounded-xl bg-pine px-4 py-3">
                 <span className="text-2xl" aria-hidden>{quiz.emoji}</span>

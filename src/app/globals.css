@@ -63,7 +63,7 @@
   button:not(:disabled), select, summary { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; }
   /* Only read out, nothing to press. */
-  h1:focus-visible, main:focus-visible { outline: none; }
+  h1:focus-visible, main:focus-visible, dialog:focus-visible { outline: none; }
   h1, h2, h3 { text-wrap: balance; }
 }
 

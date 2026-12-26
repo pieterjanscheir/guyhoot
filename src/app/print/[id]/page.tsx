@@ -20,7 +20,7 @@ export default function PrintPage() {
   // Blank spellings left in the editor are no answer.
   const questions = quiz.questions.map((q) => ({ ...q, accepted: q.accepted.filter((a) => a.trim()) }));
   const numbers = new Map(questions.filter((q) => q.type !== "slide").map((q, i) => [q.id, i + 1]));
-  const answered = questions.filter((q) => q.type !== "slide" && (correctLabels(q).length > 0 || q.type === "pin" || q.note || q.cue));
+  const answered = questions.filter((q) => (q.type !== "slide" && (correctLabels(q).length > 0 || q.type === "pin" || q.note)) || q.cue);
   return (
     <main className="min-h-dvh bg-white text-black print:min-h-0">
       <div className="mx-auto max-w-3xl p-6 print:max-w-none print:p-0">
@@ -32,7 +32,7 @@ export default function PrintPage() {
         <p className="mt-4 border-b border-black pb-1">{t("Name")}:</p>
         <div className="mt-6 space-y-6">
           {questions.map((q) => (
-            <section key={q.id} className="break-inside-avoid">
+            <section key={q.id} className={`break-inside-avoid ${q.type === "slide" ? "break-after-avoid" : ""}`}>
               {q.type === "slide"
                 ? <h2 className="text-2xl font-extrabold break-words">{q.prompt}</h2>
                 : <h2 className="text-lg font-bold break-words">{numbers.get(q.id)}. {q.prompt}</h2>}
@@ -48,10 +48,10 @@ export default function PrintPage() {
           <ul className="mt-4 space-y-2">
             {answered.map((q) => (
               <li key={q.id} className="break-inside-avoid break-words">
-                {numbers.get(q.id)}. {q.type === "pin"
+                {q.type === "slide" ? q.prompt : `${numbers.get(q.id)}.`} {q.type === "pin"
                   ? <PictureBoard src={q.image!} spot={q.spot} className="max-h-48" />
                   : <strong>{correctLabels(q).map((text) => answerText(language, q.type, text)).join(q.type === "order" ? " → " : ", ")}</strong>}
-                {q.note && <span> {q.note}</span>}{q.cue && <span> 📝 {q.cue}</span>}
+                {q.type !== "slide" && q.note && <span> {q.note}</span>}{q.cue && <span> 📝 {q.cue}</span>}
               </li>
             ))}
           </ul>

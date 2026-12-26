@@ -46,7 +46,7 @@ export function Room({ game }: { game: Game }) {
             </div>}</div>
             <JoinCode pin={pin} seat={moving} />
           </div>
-          <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] max-h-[40vh] gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+          <ul data-alike className="mt-4 grid grid-cols-[minmax(0,1fr)] max-h-[40vh] gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-[repeat(2,minmax(0,1fr))]">
             {players.map((p) => (
               <li key={p.id} className="flex items-center gap-3">
                 <Otter look={p.look} className="size-9 shrink-0" />

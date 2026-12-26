@@ -10,7 +10,7 @@ import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, same
 import { remoteKey, thisBrowser } from "../seat";
 import { currentLanguage, useLanguage } from "../i18n";
 import { startQuizzes } from "../ready-made";
-import { device, isBlocked, parsed } from "../storage";
+import { Damaged, device, isBlocked, parsed } from "../storage";
 import type { Door, Evening, Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
 
 // Then next.config.ts should have put remote.ts here. Better no build than one that forgets every quiz.
@@ -106,7 +106,7 @@ function mutateGame(pin: string, change: (game: Game) => Game): Promise<void> {
 function writtenQuizzes(raw: string | null): Quiz[] | null {
   if (isBlocked()) throw new Error(BLOCKED);
   const quizzes = parsed<Quiz[]>(raw);
-  if (raw !== null && !Array.isArray(quizzes)) throw new Error("The quizzes in this browser are damaged.");
+  if (raw !== null && !Array.isArray(quizzes)) throw new Damaged(QUIZZES);
   return quizzes;
 }
 const loadQuizzes = () => writtenQuizzes(device.getItem(QUIZZES)) ?? startQuizzes(currentLanguage());
@@ -129,8 +129,14 @@ export function useQuizzes(): Quiz[] | undefined {
 }
 
 export function useQuiz(id: string): Quiz | null | undefined {
-  const all = useQuizzes();
-  return all && (all.find((q) => q.id === id) ?? null);
+  const raw = useSyncExternalStore<string | null | undefined>(subscribe, () => device.getItem(QUIZZES), () => undefined);
+  const language = useLanguage();
+  // Null for a damaged library too: the final screen of a game asks this, and can do without.
+  return useMemo(() => {
+    if (raw === undefined) return undefined;
+    const all = raw === null ? startQuizzes(language) : parsed<Quiz[]>(raw);
+    return (Array.isArray(all) && all.find((q) => q.id === id)) || null;
+  }, [raw, language, id]);
 }
 
 export function saveQuiz(quiz: Quiz, base?: number): Promise<number> {

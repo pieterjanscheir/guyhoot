@@ -1,4 +1,5 @@
-import { accessible, expect, fits, rules, start, test, write } from "./room";
+import { readFile } from "node:fs/promises";
+import { accessible, end, expect, fits, rules, start, test, write } from "./room";
 
 test("writing a quiz and hosting it", async ({ room }) => {
   const h = await room.open();
@@ -262,12 +263,13 @@ test("questions from another quiz", async ({ room }) => {
 
 test("a quiz on paper keeps the answers on another page", async ({ room, browserName }) => {
   const h = await room.phone();
-  await write(h, "Paper", "Bird?\n* owl\n- ant\n\nHow far?\n~ 12 km\n\nSort\n+ one\n+ two\n+ three");
+  await write(h, "Paper", "Bird?\n* owl\n- ant\n\nHow far?\n~ 12 km\n\nSort\n+ one\n+ two\n+ three\n\n# Round two\n% Bring the microphone");
   await h.goto("/library");
   await h.getByRole("button", { name: "More: Paper" }).click();
   await h.getByRole("link", { name: "Print" }).click();
   await expect(h.getByRole("heading", { name: "3. Sort" })).toBeVisible();
   await expect(h.getByText("one → two → three")).toBeVisible();
+  await expect(h.getByText("Round two 📝 Bring the microphone")).toBeVisible();
   await accessible(h, "on paper");
   if (browserName !== "chromium") return;
   await h.emulateMedia({ media: "print" });
@@ -640,6 +642,48 @@ test("without any storage someone can still play along, and is told why there ar
   await expect(p.getByRole("link", { name: /./ }).first()).toBeVisible();
   await p.goto("/library");
   await expect(p.getByRole("heading", { name: "This browser may not remember anything" })).toBeVisible();
+});
+
+test("a damaged library is not written over, and can be saved before starting again", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Alive", "One?\n* yes\n- no");
+  const pin = await room.host(h, "Alive");
+  await room.join(pin, "Ann");
+  await start(h);
+  await end(h);
+  await expect(h.getByRole("button", { name: "Download results" })).toBeVisible();
+  await h.evaluate(() => localStorage.setItem("guyhoot:quizzes", '[{"id":"mine","ti'));
+  await h.reload();
+  // The result of the game is still there.
+  await expect(h.getByRole("button", { name: "Download results" })).toBeVisible();
+  await h.goto("/library");
+  await expect(h.getByRole("heading", { name: "Your quizzes cannot be read" })).toBeVisible();
+  await accessible(h, "damaged library");
+  const saving = h.waitForEvent("download");
+  await h.getByRole("button", { name: "Save what is left" }).click();
+  expect(await readFile(await (await saving).path(), "utf8")).toBe('[{"id":"mine","ti');
+  await h.getByRole("button", { name: "Start again without them" }).click();
+  await h.getByRole("button", { name: "Erase it and start again?" }).click();
+  await expect(h.getByRole("button", { name: "New quiz" })).toBeVisible();
+});
+
+test("removing with the keyboard goes on to the next one, also in a dialog", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Next one", "One?\n* a\n- b\n- c\n- d");
+  const press = async (name: string) => { await h.getByRole("button", { name, exact: true }).focus(); await h.keyboard.press("Enter"); };
+  await press("Remove option 4");
+  await expect(h.getByRole("button", { name: "Remove option 3" })).toBeFocused();
+  const pin = await room.host(h, "Next one");
+  for (const name of ["Ann", "Bo"]) await room.join(pin, name);
+  await start(h);
+  await h.getByRole("button", { name: "let someone in, or out" }).click();
+  // A button that asks twice ignores what comes too soon.
+  await h.waitForTimeout(700);
+  await press("Remove Ann");
+  await h.waitForTimeout(700);
+  await h.keyboard.press("Enter");
+  await expect(h.getByRole("dialog").getByRole("listitem")).toHaveCount(1);
+  await expect(h.getByRole("button", { name: "Remove Bo" })).toBeFocused();
 });
 
 test("one damaged game does not take the library along", async ({ room }) => {

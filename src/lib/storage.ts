@@ -44,6 +44,13 @@ export function isBlocked(): boolean {
   }
 }
 
+/** Something under this key cannot be read, and is too dear to write over. */
+export class Damaged extends Error {
+  constructor(readonly key: string) {
+    super("The quizzes in this browser are damaged.");
+  }
+}
+
 /** Null for what is not there, and for what got damaged. */
 export function parsed<T>(raw: string | null): T | null {
   try {

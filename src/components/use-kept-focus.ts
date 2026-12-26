@@ -14,7 +14,8 @@ export const focused = () => (lost() ? held : document.activeElement as HTMLElem
 
 const CONTROLS = "button, select";
 const controls = (within: Element) => [...within.querySelectorAll<HTMLElement>(CONTROLS)].filter((el) => !el.matches("[data-next]"));
-const named = (el: Element) => el.getAttribute("aria-label") ?? el.textContent;
+/** Without the numbers: "Remove option 3" does the same as "Remove option 4". */
+const named = (el: Element) => (el.getAttribute("aria-label") ?? el.textContent).replace(/\d+/g, "");
 
 /** Everything around a page: a button there has nothing to do with one that went away. */
 const PAGE = "main, dialog, [data-host]";
@@ -61,10 +62,11 @@ export function useKeptFocus() {
           // Enter again may not leave the game, or open another quiz.
           const beside = i === 0 && !around.matches(PAGE);
           const fits = beside ? all : all.filter((el) => (alike ? el.closest("[data-alike]") : named(el) === name));
-          if (fits.length > 0) return fits[Math.min(Math.max(at, 0), fits.length - 1)]!;
+          const far = (el: HTMLElement) => Math.abs(all.indexOf(el) - at);
+          if (fits.length > 0) return fits.reduce((best, el) => (far(el) < far(best) ? el : best));
         }
         const page = where.at(-1)?.around;
-        if (!page?.isConnected || !page.matches("main")) return null;
+        if (!page?.isConnected || !page.matches("main, dialog")) return null;
         // Nothing to press by accident, and Tab goes on from here.
         page.setAttribute("tabindex", "-1");
         return page as HTMLElement;

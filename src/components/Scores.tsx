@@ -18,7 +18,7 @@ export function Scores({ share, mine }: { share: string; mine?: boolean }) {
   return (
     <section className="mt-6 text-left" aria-label={t("Who played it")}>
       <h2 className="mb-2 text-xl font-bold">{t("Who played it")}</h2>
-      <ol className="max-h-80 space-y-1.5 overflow-y-auto">
+      <ol data-alike className="max-h-80 space-y-1.5 overflow-y-auto">
         {scores.map((s, i) => (
           // Not just its place: a better score may push it down between two taps.
           <li key={`${s.name} ${s.right} ${s.total} ${scores.slice(0, i).filter((o) => sameLine(o, s)).length}`} className={`flex items-center gap-x-3 ${mine ? "flex-wrap" : ""}`}>
