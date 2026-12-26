@@ -37,7 +37,7 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
         <div className="min-w-0 text-center sm:text-left">
           <p className="text-xl"><T text="Go to {site} and enter" site={<strong>{location.host}</strong>} /></p>
           <p className="text-7xl font-extrabold tracking-wider tabular-nums sm:text-8xl">{game.pin.slice(0, 3)} {game.pin.slice(3)}</p>
-          <p className="mt-1 text-lg break-words">{game.quiz.emoji} {game.quiz.title}, {t(minutes === 1 ? "about {n} minute" : "about {n} minutes", { n: minutes })}</p>
+          <p className="mt-1 text-lg break-words">{game.quiz.emoji} <bdi>{game.quiz.title}</bdi>, {t(minutes === 1 ? "about {n} minute" : "about {n} minutes", { n: minutes })}</p>
           {!libraryLink() && <p className="mt-1">{t("Without a server only this browser can join.")}</p>}
         </div>
         <JoinCode pin={game.pin} className="size-52" />

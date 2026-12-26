@@ -80,7 +80,7 @@ export function Finale({ game }: { game: Game }) {
       {game.together && ranked.length > 0 ? <Together score={together(game)} over /> : <h1 className="text-center text-4xl font-extrabold sm:text-5xl">
         {winners.length === 0
           ? t(ranked.length === 0 ? "Nobody stayed for the end" : "That was it")
-          : <>{namesOf(winners, t)} <span className="text-gold">{winners.length > 1 ? t("share the crown") : t("takes the crown")}</span></>}
+          : <><bdi>{namesOf(winners, t)}</bdi> <span className="text-gold">{winners.length > 1 ? t("share the crown") : t("takes the crown")}</span></>}
       </h1>}
       {teams.length > 0 && winners.length > 0 && (
         <div className="mx-auto mt-8 max-w-4xl">

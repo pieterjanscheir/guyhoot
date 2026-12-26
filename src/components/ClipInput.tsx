@@ -31,31 +31,51 @@ export function ClipInput({ clip, onChange, onBusy }: {
   /** A song longer than a clip, of which another part can still be chosen, and what was there before. */
   const [song, setSong] = useState<{ channels: Float32Array[]; before?: string } | null>(null);
   const [from, setFrom] = useState(0);
-  const latest = useRef(onChange);
-  useEffect(() => { latest.current = onChange; });
   const length = song ? song.channels[0]!.length / CLIP_RATE : 0;
-  const keep = async (channels: Float32Array[], start: number) => onChange(await toDataUrl(wav(cut(channels, start))));
+  /** Goes up when what is still being made is not wanted any more. */
+  const turn = useRef(0);
+  const keep = async (channels: Float32Array[], start: number) => {
+    const mine = turn.current;
+    const part = await toDataUrl(wav(cut(channels, start)));
+    if (mine === turn.current) onChange(part);
+  };
+
+  /** A move of the slider that is not kept yet. */
+  const moved = useRef<{ keep: () => void; drop: () => void } | null>(null);
+  const drop = () => {
+    turn.current++;
+    moved.current?.drop();
+  };
+  /** Kept once it lies still, as each version is uploaded. Hosting waits for that. */
+  const slide = (channels: Float32Array[], to: number) => {
+    setFrom(to);
+    const before = moved.current;
+    onBusy(new Promise((resolve, reject) => {
+      const timer = setTimeout(() => mine.keep(), 1000);
+      const mine = {
+        keep: () => { over(); keep(channels, to).then(resolve, reject); },
+        drop: () => { over(); resolve(); },
+      };
+      const over = () => {
+        clearTimeout(timer);
+        if (moved.current === mine) moved.current = null;
+      };
+      moved.current = mine;
+    }));
+    // After the new one is known, so nobody thinks for a moment that all is done.
+    before?.drop();
+  };
+  // Another question or page: then at once.
+  useEffect(() => () => moved.current?.keep(), []);
 
   const pick = async (file: File) => {
     const channels = await readSong(file);
+    drop();
     // Its start is kept at once, so nothing is lost for who starts the game before choosing.
     await keep(channels, 0);
     setFrom(0);
     setSong(channels[0]!.length > CLIP_SECONDS * CLIP_RATE ? { channels, before: song ? song.before : clip } : null);
   };
-  /** Follows the slider, also for who never presses the button. */
-  useEffect(() => {
-    if (!song) return;
-    let old = false;
-    const timer = setTimeout(async () => {
-      const part = await toDataUrl(wav(cut(song.channels, from)));
-      if (!old) latest.current(part);
-    }, 400);
-    return () => {
-      old = true;
-      clearTimeout(timer);
-    };
-  }, [song, from]);
   const start = (work: Promise<void>) => {
     onBusy(work);
     void run(() => work);
@@ -82,12 +102,12 @@ export function ClipInput({ clip, onChange, onBusy }: {
         <div className="space-y-3 rounded-2xl bg-moss p-4">
           <label className="block font-semibold">
             {t("Which {n} seconds? Now {from} to {to}.", { n: CLIP_SECONDS, from: minutes(from), to: minutes(from + CLIP_SECONDS) })}
-            <input type="range" className="mt-2 block w-full accent-amber" min={0} max={Math.floor(length - CLIP_SECONDS)} step={1} value={from} onChange={(e) => setFrom(e.target.valueAsNumber)} />
+            <input type="range" className="mt-2 block w-full accent-amber" min={0} max={Math.floor(length - CLIP_SECONDS)} step={1} value={from} onChange={(e) => slide(song.channels, e.target.valueAsNumber)} />
           </label>
           <Preview song={song.channels} from={from} />
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-main" disabled={busy} onClick={() => start(keep(song.channels, from).then(() => setSong(null)))}>{t("Use this part")}</button>
-            <button className="btn btn-quiet" disabled={busy} onClick={() => { onChange(song.before); setSong(null); }}>{t("Cancel")}</button>
+            <button className="btn btn-main" disabled={busy} onClick={() => { drop(); start(keep(song.channels, from).then(() => setSong(null))); }}>{t("Use this part")}</button>
+            <button className="btn btn-quiet" disabled={busy} onClick={() => { drop(); onChange(song.before); setSong(null); }}>{t("Cancel")}</button>
           </div>
         </div>
       )}

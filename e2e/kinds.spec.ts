@@ -394,11 +394,12 @@ test("a music round: a part of a song on the big screen alone", async ({ room })
   // Its start is already in the quiz; another part takes its place.
   const chosen = h.getByLabel("Sound clip");
   /** Away to another question without a word about the part, and back. */
-  const kept = async () => {
+  const kept = async (before = "") => {
     await expect(h.getByRole("slider")).toBeVisible();
     await h.getByRole("button", { name: "Add question" }).click();
     await expect(h.getByRole("slider")).toHaveCount(0);
     await h.getByRole("navigation", { name: "Questions" }).getByRole("listitem").first().getByRole("button").first().click();
+    await expect(chosen).not.toHaveAttribute("src", before);
     const src = await chosen.getAttribute("src");
     await h.getByRole("navigation", { name: "Questions" }).getByRole("listitem").nth(1).getByRole("button").first().click();
     await h.getByRole("button", { name: "Delete", exact: true }).click();
@@ -410,8 +411,8 @@ test("a music round: a part of a song on the big screen alone", async ({ room })
   const start0 = await kept();
   await h.getByLabel("Replace sound").setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: tone(45) });
   await h.getByRole("slider").fill("10");
-  await h.waitForTimeout(1000);
-  expect(await kept()).not.toBe(start0);
+  // At once, while the slider has hardly stopped.
+  await kept(start0!);
   await h.getByLabel("Replace sound").setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: tone(45) });
   await h.getByRole("slider").fill("10");
   await h.getByRole("button", { name: "Use this part" }).click();

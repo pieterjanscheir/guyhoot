@@ -210,7 +210,8 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
         {watching && (
           <Centre key={question.id}>
             <Otter look={me.look} className="mx-auto size-40 max-w-full animate-bob" />
-            <h1 className="mt-5 text-2xl font-bold break-words">{t("{names} settle it. Look at the big screen.", { names: question.among!.join(" & ") })}</h1>
+            <h1 className="mt-5 text-2xl font-bold break-words">{t(view.apart ? "{names} settle it." : "{names} settle it. Look at the big screen.", { names: question.among!.join(" & ") })}</h1>
+            {view.apart && phase === "question" && question.image && <img src={question.image} alt="" className="mx-auto mt-5 max-h-72 rounded-2xl" />}
           </Centre>
         )}
         {!watching && phase === "ready" && question && (

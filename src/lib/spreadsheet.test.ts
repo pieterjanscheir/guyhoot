@@ -110,3 +110,31 @@ describe("a .csv file", () => {
     expect((await read(new Uint8Array([...'Caf\u00e9?;ja;nee;20;1'].map((c) => c.charCodeAt(0))))).questions).toEqual([["Café?", 20, "*ja", "nee"]]);
   });
 });
+
+describe("cells that show something else than the file keeps", () => {
+  const show = async (code: string, value: string, { id = 164, late = false } = {}) => (await rowsOf(file(zip({
+    "xl/workbook.xml": `<workbook><workbookPr${late ? ' date1904="1"' : ""}/></workbook>`,
+    "xl/styles.xml": `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="${code}"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="${id}" fontId="0"><alignment/></xf></cellXfs></styleSheet>`,
+    "xl/worksheets/sheet1.xml": `<sheetData><row r="1"><c r="A1" s="1"><v>${value}</v></c><c r="B1" s="0" t="n"><v>7</v></c><c r="C1" t="b"><v>1</v></c><c r="D1" t="b"><v>0</v></c></row></sheetData>`,
+  })))).split("\t");
+  it("reads true and false", async () => expect(await show("0", "5")).toEqual(["5", "7", "True", "False"]));
+  it.each([
+    ["dd/mm/yyyy", "45292", "01/01/2024"], ["[Red]0", "45292", "45292"], ["0&quot; dagen&quot;", "3", "3"], ["General", "1830", "1830"],
+    ["yyyy", "11160", "1930"], ["d mmm yyyy h:mm", "45292.5", "01/01/2024"], ["h:mm", "0.75", "18:00"], ["0.0%", "0.07", "7%"], ["dd/mm/yyyy", "1e300", "1e+300"],
+  ])("shows %s of %s as %s", async (code, value, text) => expect((await show(code, value))[0]).toBe(text));
+  it.each([[14, "45292", "01/01/2024"], [22, "45292.5", "01/01/2024"], [20, "0.5", "12:00"], [46, "0.5", "12:00"], [9, "0.5", "50%"], [2, "0.5", "0.5"]])("knows its own style %i", async (id, value, text) => expect((await show("x", value, { id }))[0]).toBe(text));
+  it("counts from 1904 where an old Mac did", async () => expect((await show("d/m/yy", "43830", { late: true }))[0]).toBe("01/01/2024"));
+});
+
+describe("commas that are part of the answers", () => {
+  it("leaves a text with questions as it is", async () => {
+    const text = "Which list is right?\n* red, white, blue, green\n- red, white, blue, black";
+    expect(await rowsOf(new File([text], "quiz.TXT"))).toBe(text);
+    expect(await rowsOf(new File(["a\tb, c\td"], "quiz.txt"))).toBe("a\tb, c\td");
+  });
+  it("splits on the semicolon that makes equal rows", async () => {
+    expect(await read("Welke steden?;Gent, Brugge, Aalst, Ronse;Luik, Namen, Hoei, Dinant;20;1\nEn welke, zeg eens?;Gent, Brugge;Luik;20;2\n")).toEqual({
+      problems: [], questions: [["Welke steden?", 20, "*Gent, Brugge, Aalst, Ronse", "Luik, Namen, Hoei, Dinant"], ["En welke, zeg eens?", 20, "Gent, Brugge", "*Luik"]],
+    });
+  });
+});

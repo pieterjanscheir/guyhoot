@@ -10,6 +10,8 @@ export async function rowsOf(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   // Every zip starts like this, and an .xlsx is one.
   const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b;
+  // Questions as a text, with commas in the answers. Only tabs make it a sheet.
+  if (/\.txt$/i.test(file.name) && !zipped && !bytes.includes(0) && !bytes.includes(9)) return decode(bytes);
   const rows = zipped ? await workbook(bytes).catch(() => null) : bytes.includes(0) ? null : separated(decode(bytes));
   if (!rows) throw new Error(NOT_READ);
   return rows.map((row) => row.map(cell).join("\t")).join("\n").replace(/\n+$/, "");
@@ -28,12 +30,20 @@ function decode(bytes: Uint8Array): string {
 
 function separated(text: string): string[][] {
   const clean = text.replace(/\r\n?/g, "\n").replace(/^sep=.\n/, "");
-  const outside = clean.replace(/"(?:[^"]|"")*"/g, "");
-  const often = (sign: string) => outside.split(sign).length;
-  const by = ["\t", ";", ","].reduce((best, sign) => (often(sign) > often(best) ? sign : best));
+  // The sign that gives the most rows of the same length: a question with answers has three cells or more.
+  const [best] = ["\t", ";", ","].map((sign) => {
+    const rows = cut(clean, sign);
+    const lengths = rows.map((row) => row.length).filter((n) => n > 2);
+    return { rows, alike: Math.max(0, ...lengths.map((n) => lengths.filter((other) => other === n).length)) };
+  }).sort((a, b) => b.alike - a.alike);
+  return best!.rows;
+}
+
+function cut(clean: string, by: string): string[][] {
   const rows: string[][] = [[]];
   for (const [, quoted, plain, end] of clean.matchAll(new RegExp(`(?:"((?:[^"]|"")*)"(?=[${by}\\n]|$)|([^${by}\\n]*))([${by}\\n]|$)`, "g"))) {
     rows.at(-1)!.push(quoted?.replaceAll('""', '"') ?? plain!);
+    if (!end) break;
     if (end === "\n") rows.push([]);
   }
   return rows;
@@ -45,11 +55,13 @@ async function workbook(bytes: Uint8Array): Promise<string[][] | null> {
   const files = directory(bytes);
   const text = async (name: string) => (files.has(name) ? decode(await inflate(bytes, files.get(name)!)) : "");
   const shared = inside(await text("xl/sharedStrings.xml"), "si").map(written);
+  const formats = shownAs(await text("xl/styles.xml"));
+  const late = /\sdate1904="(1|true)"/.test(await text("xl/workbook.xml"));
   const number = (name: string) => Number(/\d+/.exec(name)?.[0]);
   const sheets = [...files.keys()].filter((name) => /^xl\/worksheets\/[^/]+\.xml$/.test(name)).sort((a, b) => number(a) - number(b));
   // The first one with something in it: some start with an empty one.
   for (const name of sheets) {
-    const rows = sheet(await text(name), shared);
+    const rows = sheet(await text(name), shared, formats, late ? 1462 : 0);
     if (rows.some((row) => row.some(Boolean))) return rows;
   }
   return null;
@@ -107,7 +119,37 @@ const plain = (xml: string) =>
 /** A text in pieces, one for each style. How to pronounce it is another thing. */
 const written = (xml: string) => inside(xml.replace(tag("rPh"), ""), "t").map(plain).join("");
 
-function sheet(xml: string, shared: string[]): string[][] {
+type Shown = "date" | "year" | "time" | "percent" | "number";
+
+/** How each style shows a number: in the file a date is a count of days. */
+function shownAs(xml: string): Shown[] {
+  const attribute = (text: string, name: string) => plain(new RegExp(`\\s${name}="([^"]*)"`).exec(text)?.[1] ?? "");
+  const own = new Map([...xml.matchAll(tag("numFmt"))].map(([, at]) => [Number(attribute(at!, "numFmtId")), attribute(at!, "formatCode")]));
+  const shown = (id: number): Shown => {
+    if ((id >= 14 && id <= 17) || id === 22) return "date";
+    if ((id >= 18 && id <= 21) || (id >= 45 && id <= 47)) return "time";
+    if (id === 9 || id === 10) return "percent";
+    // Without colours, fixed words and signs that stand for themselves.
+    const code = (own.get(id) ?? "").replace(/"[^"]*"|\[[^\]]*\]|\\.|general/gi, "").toLowerCase();
+    if (/^y+$/.test(code)) return "year";
+    return /[dy]/.test(code) ? "date" : /h|s/.test(code) ? "time" : code.includes("%") ? "percent" : "number";
+  };
+  return [...(inside(xml, "cellXfs")[0] ?? "").matchAll(tag("xf"))].map(([, at]) => shown(Number(attribute(at!, "numFmtId"))));
+}
+
+/** A number as Excel shows it. */
+function amount(value: number, shown: Shown | undefined, late: number): string {
+  // 0.1 + 0.2 is kept as 0.30000000000000004, and shown as 0.3.
+  const tidy = (n: number) => String(Number(n.toPrecision(15)));
+  if (shown === "percent") return `${tidy(value * 100)}%`;
+  if (shown === undefined || shown === "number") return tidy(value);
+  const at = new Date(Date.UTC(1899, 11, 30) + Math.round((value + late) * 86400) * 1000);
+  if (Number.isNaN(at.getTime())) return tidy(value);
+  const [year, month, day, hour, minute] = at.toISOString().split(/[-T:]/);
+  return shown === "time" ? `${hour}:${minute}` : shown === "year" ? year! : `${day}/${month}/${year}`;
+}
+
+function sheet(xml: string, shared: string[], formats: Shown[], late: number): string[][] {
   const rows: string[][] = [];
   for (const [, place, row = ""] of xml.matchAll(tag("row"))) {
     // Empty rows are left out of the file. With them, "Row 9" is row 9 in Excel too.
@@ -123,9 +165,9 @@ function sheet(xml: string, shared: string[]): string[][] {
       while (cells.length < column) cells.push("");
       cells[column] = type === "s" ? (shared[Number(value)] ?? "")
         : type === "inlineStr" ? written(inner)
-        : type || value === "" ? plain(value)
-        // 0.1 + 0.2 is kept as 0.30000000000000004, and shown as 0.3.
-        : String(Number(Number(value).toPrecision(15)));
+        : type === "b" ? (value === "1" ? "True" : "False")
+        : (type && type !== "n") || value === "" ? plain(value)
+        : amount(Number(value), formats[Number(/\ss="(\d+)"/.exec(attributes!)?.[1])], late);
     }
     rows.push(cells);
   }
