@@ -103,6 +103,7 @@ it("forgets games after a week", async () => {
   expect(await t.query(api.games.exists, { pin })).toBe(false);
 });
 
+// The database of convex-test walks through all rows for each read, so this takes a while on a slow machine.
 it("handles sixty players answering at the same moment, through to the end", async () => {
   const t = convexTest(schema, modules);
   await t.mutation(api.quizzes.seed, { owner });
@@ -146,7 +147,7 @@ it("handles sixty players answering at the same moment, through to the end", asy
   // Of every question, not only the last.
   expect(Object.values(done.answers).map((a) => Object.keys(a).length)).toEqual(Array(total).fill(60));
   expect(done.players[ids[0]!]!.correctCount).toBe(total - 1);
-});
+}, 30_000);
 
 it("stores teams, and forgets them when switched off", async () => {
   const { t, pin, game } = await setup();
