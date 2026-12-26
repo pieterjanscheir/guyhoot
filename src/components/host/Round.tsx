@@ -134,7 +134,7 @@ function Options({ q, answers, reveal }: { q: Question; answers: Answer[]; revea
               <Token index={i} className={tight ? "size-10" : "size-13"} />
               <span className="min-w-0 flex-1 break-words">{q.type === "boolean" ? message(option.text) : option.text}</span>
               {reveal && right && <span className="rounded-full bg-[#2f6b45] px-4 py-1 text-lg text-white">{t("✓ Right")}</span>}
-              {reveal && <span className="tabular-nums" aria-label={t("{n} votes", { n: votes })}>{votes}</span>}
+              {reveal && <span className="tabular-nums" aria-label={t(votes === 1 ? "{n} vote" : "{n} votes", { n: votes })}>{votes}</span>}
             </div>
           </li>
         );
@@ -165,7 +165,7 @@ function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]
               <Token index={i} className="size-10" />
               <span className="min-w-0 flex-1 break-words">{option.text}</span>
               {reveal && right && <span className={`rounded-full bg-[#2f6b45] px-3 py-0.5 text-lg text-white ${option.image ? "absolute top-2 right-2" : ""}`}>{t("✓ Right")}</span>}
-              {reveal && <span className="tabular-nums" aria-label={t("{n} votes", { n: votes })}>{votes}</span>}
+              {reveal && <span className="tabular-nums" aria-label={t(votes === 1 ? "{n} vote" : "{n} votes", { n: votes })}>{votes}</span>}
             </div>
           </li>
         );

@@ -4,6 +4,7 @@ import { T, useT } from "@/lib/i18n";
 import { Otter } from "@/components/Otter";
 import { RunningGame } from "@/components/RecentGames";
 import { Token, TOKENS } from "@/components/Token";
+import { byKeyboard } from "@/components/use-kept-focus";
 import { useAsking, type Action } from "@/components/ui";
 import { libraryLink, pickTeam, removePlayer, setApart, setCalm, setDice, setLength, setLocked, setRoomy, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
@@ -43,11 +44,11 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
 
       <div className="flex flex-wrap items-center justify-center gap-3">
         <p className="text-xl font-bold" aria-live="polite">{t("{otters} in the water", { otters: t(players.length === 1 ? "{n} otter" : "{n} otters", { n: players.length }) })}</p>
-        <button className="btn" aria-pressed={game.locked} onClick={() => queue(() => setLocked(game.pin, !game.locked))}>{game.locked ? t("Reopen the door") : t("Close the door")}</button>
+        <button className="btn" onClick={() => queue(() => setLocked(game.pin, !game.locked))}>{game.locked ? t("Reopen the door") : t("Close the door")}</button>
         <button className="btn" disabled={busy || game.locked} onClick={() => run(() => addBot(game))}>{t("Add practice otter")}</button>
         <label className="flex items-center gap-2">
           <span className="sr-only">{t("Play in teams")}</span>
-          <select className="btn" value={game.together ? TOGETHER : (game.teams ?? 0)} onChange={(e) => { const teams = Number(e.target.value); e.target.blur(); queue(() => setTeams(game.pin, teams)); }}>
+          <select className="btn" value={game.together ? TOGETHER : (game.teams ?? 0)} onChange={(e) => { const teams = Number(e.target.value); letGo(e.target); queue(() => setTeams(game.pin, teams)); }}>
             <option value={0}>{t("Everyone for themselves")}</option>
             <option value={TOGETHER}>{t("All together")}</option>
             {TEAM_CHOICES.map((n) => <option key={n} value={n}>{t("{n} teams", { n })}</option>)}
@@ -67,7 +68,7 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
               {lengths.length > 0 && (
                 <label>
                   <span className="sr-only">{t("How many questions")}</span>
-                  <select className="btn" value={game.length ?? 0} onChange={(e) => { const length = Number(e.target.value); e.target.blur(); queue(() => setLength(game.pin, length)); }}>
+                  <select className="btn" value={game.length ?? 0} onChange={(e) => { const length = Number(e.target.value); letGo(e.target); queue(() => setLength(game.pin, length)); }}>
                     <option value={0}>{t("All {n} questions", { n: asked })}</option>
                     {lengths.map((n) => <option key={n} value={n}>{t("{n} of the {total} questions", { n, total: asked })}</option>)}
                   </select>
@@ -93,6 +94,9 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
   );
 }
 
+/** After a mouse the arrows of a clicker have to start the game. With the arrow keys someone may still be choosing. */
+const letGo = (list: HTMLSelectElement) => { if (!byKeyboard()) list.blur(); };
+
 type Moves = { teams?: number; onMove?: (id: string, team: number) => void };
 
 function Branch({ players, crowded, onRemove, ...moves }: { players: Player[]; crowded: boolean; onRemove: (id: string) => void } & Moves) {
@@ -107,7 +111,7 @@ function Seat({ player: { id, name, look, team }, crowded, onRemove, teams = 0, 
   const t = useT();
   // A finger lands on an otter easily, and there is no way back.
   const [sure, setSure, settled] = useAsking(teams ? 8000 : 3000);
-  const label = sure ? t("Remove {name}?", { name }) : t("Remove {name}", { name });
+  const label = t(sure ? "Remove {name}?" : teams > 0 ? "{name}: remove, or change team" : "Remove {name}", { name });
   return (
     <li className="animate-pop">
       <button className={`group rounded-xl p-1 text-center ${crowded ? "w-22" : "w-28"} align-top ${sure ? "bg-bad text-bark" : ""}`} title={label} aria-label={label} aria-disabled={!settled || undefined} onClick={() => { if (!settled) return; if (sure) onRemove(); setSure(!sure); }}>

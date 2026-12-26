@@ -5,14 +5,14 @@ import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, showModal, useAction } from "@/components/ui";
 import { removePlayer, setLocked } from "@/lib/backend";
 import { T, useT } from "@/lib/i18n";
-import type { Game } from "@/lib/types";
+import type { Game, Player } from "@/lib/types";
 
 /** With a `seat` whoever scans it carries on as that player. */
-export function JoinCode({ pin, seat, className = "size-38" }: { pin: string; seat?: string; className?: string }) {
+export function JoinCode({ pin, seat, className = "size-38" }: { pin: string; seat?: Pick<Player, "id" | "name">; className?: string }) {
   const t = useT();
-  const url = `${location.origin}/play/${pin}${seat ? `#${seat}` : ""}`;
+  const url = `${location.origin}/play/${pin}${seat ? `#${seat.id}` : ""}`;
   return (
-    <a href={url} target="_blank" rel="noreferrer" aria-label={t("Open the join page in a new tab")}>
+    <a href={url} target="_blank" rel="noreferrer" aria-label={seat ? t("Other phone for {name}", { name: seat.name }) : t("Open the join page in a new tab")}>
       <QRCodeSVG className={`${className} low:size-28`} aria-label={t("QR code to join")} value={url} bgColor="#fff3e0" fgColor="#4a2f26" />
     </a>
   );
@@ -33,8 +33,8 @@ export function Room({ game }: { game: Game }) {
       {open && (
         <dialog ref={showModal} onClose={() => { setOpen(false); setMover(null); }} aria-label={t("Who is in")} className="m-auto w-[min(44rem,94vw)] rounded-2xl bg-pine p-5 whitespace-normal text-ink backdrop:bg-black/60">
           <div className="flex flex-wrap items-center justify-center gap-6 rounded-2xl bg-paper p-5 text-bark">
-            {moving ? (
-              <div className="min-w-0 flex-1 basis-60">
+            <div aria-live="polite" className={moving ? "min-w-0 flex-1 basis-60" : ""}>{moving ? (
+              <div>
                 <p className="text-2xl font-bold break-words">{moving.name}</p>
                 <p className="mt-1 text-lg">{t("Scan this with the other phone. The shells come along, and the old phone is out.")}</p>
                 <button className="mt-2 cursor-pointer py-1 font-bold underline underline-offset-4" onClick={() => setMover(null)}>{t("Back to the PIN")}</button>
@@ -43,8 +43,8 @@ export function Room({ game }: { game: Game }) {
               <p className="text-lg"><T text="Go to {site} and enter" site={<strong>{location.host}</strong>} /></p>
               <p className="text-6xl font-extrabold tracking-wider tabular-nums">{pin.slice(0, 3)} {pin.slice(3)}</p>
               {locked && <p className="mt-1 font-bold">{t("The door is closed: nobody new can come in.")}</p>}
-            </div>}
-            <JoinCode pin={pin} seat={moving?.id} />
+            </div>}</div>
+            <JoinCode pin={pin} seat={moving} />
           </div>
           <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] max-h-[40vh] gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-[repeat(2,minmax(0,1fr))]">
             {players.map((p) => (
@@ -59,7 +59,7 @@ export function Room({ game }: { game: Game }) {
           <ErrorText>{error}</ErrorText>
           <div className="mt-4 flex flex-wrap gap-2">
             <button className="btn btn-main" onClick={() => setOpen(false)}>{t("Done")}</button>
-            <button className="btn" aria-pressed={locked} disabled={busy} onClick={() => run(() => setLocked(pin, !locked))}>{locked ? t("Reopen the door") : t("Close the door")}</button>
+            <button className="btn" disabled={busy} onClick={() => run(() => setLocked(pin, !locked))}>{locked ? t("Reopen the door") : t("Close the door")}</button>
           </div>
         </dialog>
       )}

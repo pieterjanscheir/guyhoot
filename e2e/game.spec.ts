@@ -173,7 +173,7 @@ test("teams and shuffle", async ({ room }) => {
   await ann.getByRole("button", { name: /Starfish/ }).click();
   await expect(ann.locator("[aria-pressed=true]", { hasText: "Starfish" })).toBeVisible();
   // The big screen can do that too, for a child who does not find it.
-  await h.getByRole("button", { name: "Remove Ann" }).dblclick();
+  await h.getByRole("button", { name: "Ann: remove, or change team" }).dblclick();
   await accessible(h, "moving someone to another team");
   await h.getByRole("button", { name: "Move Ann to team Shell" }).click();
   await expect(ann.locator("[aria-pressed=true]", { hasText: "Shell" })).toBeVisible();
@@ -599,11 +599,11 @@ test("a key held down moves on once, and a clicker starts the game after choosin
   await write(h, "Held", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no");
   const pin = await room.host(h, "Held");
   await room.join(pin, "Ann");
-  // The arrow of a clicker, after the list was used with the keyboard.
+  // The arrow of a clicker, after the list was used with the mouse.
   const teams = h.getByLabel("Play in teams");
-  await teams.focus();
-  await h.keyboard.press("ArrowDown");
-  await expect(teams).not.toHaveValue("0");
+  await h.getByText("1 otter in the water").click();
+  await teams.selectOption("2");
+  await expect(teams).toHaveValue("2");
   await h.keyboard.press("ArrowRight");
   const main = h.locator("[data-next]");
   await expect(main).toHaveText("Skip ahead");
@@ -616,6 +616,42 @@ test("a key held down moves on once, and a clicker starts the game after choosin
   await h.keyboard.up("Enter");
   await expect(main).toHaveText("Close question");
   await expect(main).toBeFocused();
+});
+
+test("with only a keyboard the focus stays where something was, and nothing skips ahead", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Keys", "One?\n= owl\n\nTwo?\n= owl");
+  const pin = await room.host(h, "Keys");
+  const ann = await room.join(pin, "Ann");
+  await room.join(pin, "Bo");
+  const press = async (name: string) => {
+    const button = h.getByRole("button", { name, exact: true });
+    await expect(button).toBeEnabled();
+    await button.focus();
+    await h.keyboard.press("Enter");
+  };
+  // The arrows choose in the list, and do not leave it halfway.
+  const teams = h.getByLabel("Play in teams");
+  await teams.focus();
+  await h.keyboard.press("ArrowDown");
+  await expect(teams).toHaveValue("1");
+  await h.keyboard.press("ArrowDown");
+  await expect(teams).toHaveValue("2");
+  await expect(teams).toBeFocused();
+  await press("Bo: remove, or change team");
+  await press("Remove Bo?");
+  await expect(h.getByText("1 otter in the water")).toBeVisible();
+  await expect(h.getByRole("button", { name: "Ann: remove, or change team" })).toBeFocused();
+  await press("Start");
+  await press("Skip ahead");
+  await ann.getByLabel("Your answer").fill("oehoe");
+  await ann.getByRole("button", { name: "Send" }).click();
+  await press("Does not count");
+  await press("Take it out?");
+  await expect(h.getByRole("button", { name: "Count it after all" })).toBeFocused();
+  await h.keyboard.press("Enter");
+  await expect(h.getByRole("button", { name: "Does not count" })).toBeFocused();
+  await expect(h.getByRole("heading", { name: "One?" })).toBeVisible();
 });
 
 test("a tap that was meant for the previous step does not skip the answer", async ({ room }) => {

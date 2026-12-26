@@ -158,7 +158,7 @@ function Host({ game }: { game: Game }) {
   const label = phase === "lobby" ? null : nextStep({ phase, index, total: game.quiz.questions.length, scored: !!question && isScored({ type: question.type }) });
 
   return (
-    <div data-host className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4 low:py-1">
+    <div data-host data-step={`${phase}:${index}`} className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4 low:py-1">
       <Scene />
       <Cheers game={game} />
       <Connection />

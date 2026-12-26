@@ -186,6 +186,7 @@ function Editor({ initial }: { initial: Quiz }) {
     list.scrollLeft += Math.max(0, card.right - box.right + 8) + Math.min(0, card.left - box.left - 8);
     list.scrollTop += Math.max(0, card.bottom - box.bottom + 8) + Math.min(0, card.top - box.top - 8);
   }, [activeId, at]);
+  const fresh = useRef(false);
   /** On a phone the question itself is far below the list. */
   const add = (position: number) => {
     insert(newQuestion(), position);
@@ -193,13 +194,19 @@ function Editor({ initial }: { initial: Quiz }) {
   };
   const activeNow = useRef(activeId);
   useEffect(() => { activeNow.current = activeId; }, [activeId]);
-  const fresh = useRef(false);
-  useEffect(() => {
-    if (!fresh.current) return;
-    fresh.current = false;
+  const goTo = useCallback(() => {
     editor.current!.scrollIntoView();
     editor.current!.querySelector("textarea")?.focus({ preventScroll: true });
-  }, [activeId]);
+  }, []);
+  useEffect(() => {
+    if (fresh.current) goTo();
+    fresh.current = false;
+  }, [activeId, goTo]);
+  const show = (id: string) => {
+    if (id === activeId) return goTo();
+    fresh.current = true;
+    setActiveId(id);
+  };
   const [gone, setGone] = useState<{ question: Question; at: number }[]>([]);
   const removed = gone.at(-1);
   const remove = () => {
@@ -367,7 +374,7 @@ function Editor({ initial }: { initial: Quiz }) {
                 {problems.map((p, i) => (
                   <li key={i}>
                     {p.questionId
-                      ? <button className="py-0.5 text-left underline underline-offset-4" onClick={() => { setActiveId(p.questionId); editor.current!.scrollIntoView(); }}>{message(p.message)}</button>
+                      ? <button className="py-0.5 text-left underline underline-offset-4" onClick={() => show(p.questionId!)}>{message(p.message)}</button>
                       : message(p.message)}
                   </li>
                 ))}

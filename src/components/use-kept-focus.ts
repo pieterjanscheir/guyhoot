@@ -4,14 +4,30 @@ import { useEffect } from "react";
 let keys = false;
 export const byKeyboard = () => keys;
 
+/** What a key was last used on. Null after a mouse or a finger. */
+let held: HTMLElement | null = null;
+
 const lost = () => document.activeElement === null || document.activeElement === document.body;
 
-/** Where to go on when the button itself is gone. Elsewhere the browser remembers where it was, and Tab goes on from there. */
-function nearest(): HTMLElement | null {
-  const dialog = document.querySelector("dialog[open]");
-  if (dialog) return dialog.querySelector("button");
-  return document.querySelector<HTMLElement>("[data-next]");
+/** What has the focus, or had it until it was switched off for a moment. */
+export const focused = () => (lost() ? held : document.activeElement as HTMLElement | null);
+
+const CONTROLS = "button, select";
+const controls = (within: Element) => [...within.querySelectorAll<HTMLElement>(CONTROLS)].filter((el) => !el.matches("[data-next]"));
+
+/** Where a button stands in everything around it, from near to far, to find what takes its place. */
+function places(el: HTMLElement): { around: Element; at: number }[] {
+  const found = [];
+  for (let around = el.parentElement; around && around !== document.body; around = around.parentElement) {
+    found.push({ around, at: controls(around).indexOf(el) });
+    // Not further, or it would go to a button of another page.
+    if (around.matches("main, dialog, [data-host]")) break;
+  }
+  return found;
 }
+
+/** Where the game is, on the screens that lead it. */
+const step = () => document.querySelector<HTMLElement>("[data-step]")?.dataset.step;
 
 /**
  * A browser drops the focus when a button is switched off for a moment or goes away.
@@ -20,9 +36,28 @@ function nearest(): HTMLElement | null {
  */
 export function useKeptFocus() {
   useEffect(() => {
-    let held: HTMLElement | null = null;
-    // Only buttons. The lobby lets go of a list on purpose, so that a clicker starts the game.
-    const take = () => { held = keys ? document.activeElement!.closest<HTMLElement>("button") : null; };
+    let where: ReturnType<typeof places> = [];
+    let during: string | undefined;
+    const take = () => {
+      held = keys ? document.activeElement!.closest<HTMLElement>(CONTROLS) : null;
+      where = held ? places(held) : [];
+      during = step();
+    };
+    /** Where to go on when the button itself is gone. */
+    const instead = (): HTMLElement | null => {
+      const near = () => {
+        for (const { around, at } of where) {
+          const all = around.isConnected ? controls(around) : [];
+          if (all.length > 0) return all[Math.min(Math.max(at, 0), all.length - 1)]!;
+        }
+        return null;
+      };
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog && !where.some(({ around }) => around === dialog)) return dialog.querySelector("button");
+      // The game moved on: to the button that belongs to it now.
+      if (!dialog && step() !== during) return document.querySelector<HTMLElement>("[data-next]") ?? near();
+      return near();
+    };
     const key = (e: KeyboardEvent) => {
       keys = true;
       // While a button is switched off, a key must not make us forget it.
@@ -37,7 +72,7 @@ export function useKeptFocus() {
     });
     const watch = new MutationObserver(() => {
       if (!held || !lost()) return;
-      const to = held.isConnected ? held : nearest();
+      const to = held.isConnected ? held : instead();
       if (to && !to.matches(":disabled")) to.focus({ preventScroll: to !== held });
     });
     document.addEventListener("keydown", key, true);

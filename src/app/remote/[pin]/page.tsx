@@ -88,7 +88,7 @@ function Remote({ view }: { view: RemoteView }) {
   const label = nextStep({ phase, index, total, scored: !!question?.scored });
   const { next, held } = useNext(`${phase}:${index}`, () => run(() => advanceGame(pin, { phase, index }, remoteKey())));
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-5">
+    <main data-step={`${phase}:${index}`} className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-5">
       <Connection />
       <header className="flex items-baseline justify-between gap-3 text-mist">
         <span className="min-w-0 truncate">{view.title}</span>
@@ -99,6 +99,8 @@ function Remote({ view }: { view: RemoteView }) {
         <p className="card text-xl">{t(view.players === 1 ? "{n} otter" : "{n} otters", { n: view.players })}. {view.players === 0 ? t("Start as soon as someone is in.") : t("Start when everyone is in.")}</p>
       )}
       {phase === "lobby" && nextPin && <Link className="btn" href={`/remote/${nextPin}`}>{t("Go to the other game")}</Link>}
+      {/* Read out: whoever hosts without seeing hears each question, with its answer. */}
+      <div aria-live="polite" className="contents">
       {phase === "finished" && <h1 className="card text-2xl font-bold">{t("That was it. The results are on the big screen.")}</h1>}
       {question && phase !== "finished" && (
         <section className="card">
@@ -107,11 +109,12 @@ function Remote({ view }: { view: RemoteView }) {
             <p className="mt-3 text-xl font-bold break-words text-gold">{question.answers.map((text) => answerText(language, question.type, text)).join(question.type === "order" ? " → " : ", ")}</p>
           )}
           {question.place && <div className="mt-3"><PictureBoard src={question.place.image} spot={question.place.spot} className="max-h-[30dvh]" /></div>}
-          {view.breakEndsAt && <BreakClock endsAt={view.breakEndsAt} className="mt-3 text-5xl" />}
           {question.cue && <p className="mt-3 rounded-xl bg-moss px-3 py-2 break-words">📝 {question.cue}</p>}
           {question.note && <p className="mt-3 break-words">{question.note}</p>}
         </section>
       )}
+      </div>
+      {view.breakEndsAt && <BreakClock endsAt={view.breakEndsAt} className="text-center text-5xl" />}
       {phase === "question" && question?.type !== "slide" && (
         <p className="flex justify-between text-lg"><span>{t("{n} of {total} answered", { n: view.answered, total: view.players })}</span><span className="font-bold tabular-nums">{t("{n} s", { n: seconds })}</span></p>
       )}
@@ -131,7 +134,7 @@ function Remote({ view }: { view: RemoteView }) {
       )}
       {question && <Vote key={question.id} words={view.words} disabled={busy} onVote={(words) => void run(() => voteOn(pin, question.id, words, remoteKey()))} />}
       {question && <Accepted answers={view.accepted} disabled={busy} onUndo={(text) => void run(() => acceptAnswer(pin, question.id, text, true, remoteKey()))} />}
-      {phase === "reveal" && question?.scored && <div className="flex flex-wrap items-center gap-3">{question.off && <p className="font-bold text-gold">{t("This question does not count")}</p>}<Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts, remoteKey()))} /></div>}
+      {phase === "reveal" && question?.scored && <div className="flex flex-wrap items-center gap-3">{question.off && <p role="status" className="font-bold text-gold">{t("This question does not count")}</p>}<Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts, remoteKey()))} /></div>}
       {view.upNext && <p className="break-words text-mist">{t("After this: {question}", { question: view.upNext })}</p>}
 
       <div className="sticky bottom-0 mt-auto space-y-3 bg-night pt-3 pb-2">
@@ -139,8 +142,8 @@ function Remote({ view }: { view: RemoteView }) {
         {phase !== "finished" && (
           <div className="flex justify-between gap-2">
             {phase === "question" || view.breakEndsAt
-              ? <button className="btn" disabled={busy} onClick={() => run(() => extendQuestion(pin, index, remoteKey()))}>{view.breakEndsAt ? t("+1 minute") : t("+10 seconds")}</button>
-              : <button className="btn btn-quiet" aria-pressed={!!view.auto} disabled={busy} onClick={() => run(() => setAuto(pin, !view.auto, remoteKey()))}>{view.auto ? t("Autopilot on") : t("Autopilot off")}</button>}
+              ? <button key="more" className="btn" disabled={busy} onClick={() => run(() => extendQuestion(pin, index, remoteKey()))}>{view.breakEndsAt ? t("+1 minute") : t("+10 seconds")}</button>
+              : <button key="auto" className="btn btn-quiet" aria-pressed={!!view.auto} disabled={busy} onClick={() => run(() => setAuto(pin, !view.auto, remoteKey()))}>{view.auto ? t("Autopilot on") : t("Autopilot off")}</button>}
             {phase !== "lobby" && <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => run(() => endGame(pin, remoteKey()))}>{t("End game")}</ConfirmButton>}
           </div>
         )}
