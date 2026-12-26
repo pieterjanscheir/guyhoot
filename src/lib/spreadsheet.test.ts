@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { parseQuizText } from "./quiz-text";
 import { rowsOf } from "./spreadsheet";
@@ -24,6 +25,78 @@ describe("an .xlsx file in the layout of most quiz templates", () => {
   it("says so when it is damaged, or something else", async () => {
     const whole = new Uint8Array(readFileSync(new URL("fixtures/openpyxl.xlsx", import.meta.url)));
     for (const bad of [whole.slice(0, 2000), whole.slice(0, 3), new Uint8Array([0xd0, 0xcf, 0, 0])]) await expect(rowsOf(file(bad))).rejects.toThrow(/could not be read/);
+  });
+});
+
+/** A zip as some program might write it: with a comment, extra fields, and files that are not packed. */
+function zip(files: Record<string, string>, { packed = true, extra = "extra" } = {}) {
+  const local: Buffer[] = [];
+  const list: Buffer[] = [];
+  let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const data = packed ? deflateRawSync(text) : Buffer.from(text);
+    const head = Buffer.alloc(30);
+    head.writeUInt32LE(0x04034b50);
+    head.writeUInt16LE(name.length, 26);
+    head.writeUInt16LE(extra.length, 28);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50);
+    entry.writeUInt16LE(packed ? 8 : 0, 10);
+    entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt16LE(extra.length, 30);
+    entry.writeUInt16LE(7, 32);
+    entry.writeUInt32LE(at, 42);
+    const part = Buffer.concat([head, Buffer.from(name + extra), data]);
+    local.push(part);
+    list.push(Buffer.concat([entry, Buffer.from(`${name + extra}comment`)]));
+    at += part.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(list.length, 10);
+  end.writeUInt32LE(at, 16);
+  return new Uint8Array(Buffer.concat([...local, ...list, end, Buffer.from("a comment at the end")]));
+}
+
+describe("an .xlsx file with things a tidy one does not have", () => {
+  const sheet = (rows: string) => ({ "xl/worksheets/sheet1.xml": `<worksheet><sheetData>${rows}</sheetData></worksheet>` });
+  const rows = async (files: Record<string, string>, how?: Parameters<typeof zip>[1]) => (await rowsOf(file(zip(files, how)))).split("\n");
+
+  it.each([true, false])("finds the files in the zip, packed: %s", async (packed) => {
+    expect(await rows(sheet('<row r="1"><c r="A1"><v>7</v></c></row>'), { packed })).toEqual(["7"]);
+  });
+  it("puts every cell in its own column and row, also far to the right", async () => {
+    expect(await rows(sheet('<row r="3" spans="1:30"><c r="B3"><v>1</v></c><c r="D3" s="4"/><c r="AB3"><v>2</v></c></row>')))
+      .toEqual(["", "", `\t1${"\t".repeat(26)}2`]);
+    expect(await rows(sheet("<row><c><v>1</v></c><c><v>2</v></c></row>"))).toEqual(["1\t2"]);
+  });
+  it("is not kept busy by a damaged address", async () => {
+    expect(await rows(sheet('<row r="1"><c r="A1"><v>1</v></c><c r="ZZZZZZZ1"><v>2</v></c></row>'))).toEqual(["1"]);
+    expect(await rows(sheet('<row r="99999999999"><c r="A1"><v>1</v></c></row>'))).toHaveLength(1000);
+  });
+  it("reads texts in pieces, with signs, breaks and how to pronounce them", async () => {
+    const text = "<x:si><x:r><x:t>A &amp;lt; </x:t></x:r><x:r><x:rPr/><x:t xml:space=\"preserve\">&#x1F9A6;&#233;&apos;&unknown;</x:t></x:r><x:rPh><x:t>no</x:t></x:rPh></x:si><x:si/><x:si><x:t>one_x000D_\ntwo_x000D_three</x:t></x:si>";
+    expect(await rowsOf(file(zip({
+      "xl/sharedStrings.xml": `<x:sst>${text}</x:sst>`,
+      ...sheet('<x:row r="1"><x:c r="A1" t="s"><x:v>0</x:v></x:c><x:c r="B1" t="s"><x:v>1</x:v></x:c><x:c r="C1" t="s"><x:v>2</x:v></x:c><x:c r="D1" t="s"><x:v>9</x:v></x:c></x:row>'),
+    })))).toBe("A &lt; 🦦é'&unknown;\t\t\"one\ntwo\nthree\"\t");
+  });
+  it("reads numbers, formulas and texts inside the cell", async () => {
+    expect(await rows(sheet('<row r="1"><c r="A1"><v>0.30000000000000004</v></c><c r="B1"><v>1.9E3</v></c><c r="C1" t="str"><f>A1</f><v>1.90</v></c><c r="D1" t="inlineStr"><is><t>in</t></is></c><c r="E1"><f>A9</f></c><c r="F1"><v>0</v></c></row>')))
+      .toEqual(["0.3\t1900\t1.90\tin\t\t0"]);
+  });
+  it("takes the first sheet with something in it, in their order", async () => {
+    const one = (n: string) => `<row r="1"><c r="A1"><v>${n}</v></c></row>`;
+    expect(await rows({ "xl/worksheets/sheet10.xml": one("10"), "xl/worksheets/_rels/sheet1.xml.rels": one("9"), "xl/worksheets/sheet2.xml": one("2"), "xl/worksheets/sheet1.xml": '<row r="1"><c r="A1" s="1"/></row>' })).toEqual(["2"]);
+    await expect(rows(sheet(""))).rejects.toThrow(/could not be read/);
+  });
+  it("stops at a file that unpacks to far too much", async () => {
+    await expect(rows(sheet(" ".repeat(20_000_001)))).rejects.toThrow(/could not be read/);
+  });
+  it("names the row as Excel does", async () => {
+    const whole = new Uint8Array(readFileSync(new URL("fixtures/openpyxl.xlsx", import.meta.url)));
+    expect((await rowsOf(file(whole))).split("\n")[8]).toMatch(/^1\tWat is/);
   });
 });
 

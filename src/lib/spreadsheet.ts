@@ -2,6 +2,8 @@
 
 /** Far more than a hundred questions, and little enough for a phone. */
 const MOST = 20_000_000;
+/** Further than this no quiz goes, and a damaged address would fill the memory. */
+const FAR = 1000;
 const NOT_READ = "That file could not be read. Save it as .xlsx or .csv, or copy its rows.";
 
 export async function rowsOf(file: File): Promise<string> {
@@ -10,7 +12,7 @@ export async function rowsOf(file: File): Promise<string> {
   const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b;
   const rows = zipped ? await workbook(bytes).catch(() => null) : bytes.includes(0) ? null : separated(decode(bytes));
   if (!rows) throw new Error(NOT_READ);
-  return rows.map((row) => row.map(cell).join("\t")).join("\n").trimEnd();
+  return rows.map((row) => row.map(cell).join("\t")).join("\n").replace(/\n+$/, "");
 }
 
 const cell = (text: string) => (/["\t\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
@@ -42,7 +44,7 @@ function separated(text: string): string[][] {
 async function workbook(bytes: Uint8Array): Promise<string[][] | null> {
   const files = directory(bytes);
   const text = async (name: string) => (files.has(name) ? decode(await inflate(bytes, files.get(name)!)) : "");
-  const shared = [...(await text("xl/sharedStrings.xml")).matchAll(tag("si"))].map(([, , inner]) => written(inner!));
+  const shared = inside(await text("xl/sharedStrings.xml"), "si").map(written);
   const number = (name: string) => Number(/\d+/.exec(name)?.[0]);
   const sheets = [...files.keys()].filter((name) => /^xl\/worksheets\/[^/]+\.xml$/.test(name)).sort((a, b) => number(a) - number(b));
   // The first one with something in it: some start with an empty one.
@@ -106,13 +108,18 @@ const plain = (xml: string) =>
 const written = (xml: string) => inside(xml.replace(tag("rPh"), ""), "t").map(plain).join("");
 
 function sheet(xml: string, shared: string[]): string[][] {
-  return inside(xml, "row").map((row) => {
+  const rows: string[][] = [];
+  for (const [, place, row = ""] of xml.matchAll(tag("row"))) {
+    // Empty rows are left out of the file. With them, "Row 9" is row 9 in Excel too.
+    const number = Math.min(FAR, Number(/\sr="(\d+)"/.exec(place!)?.[1]));
+    while (rows.length < number - 1) rows.push([]);
     const cells: string[] = [];
     for (const [, attributes, inner = ""] of row.matchAll(tag("c"))) {
       const letters = /\sr="([A-Z]+)/.exec(attributes!)?.[1];
       const column = letters ? [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) - 1 : cells.length;
       const type = /\st="(\w+)"/.exec(attributes!)?.[1];
       const value = inside(inner, "v")[0] ?? "";
+      if (column >= FAR) continue;
       while (cells.length < column) cells.push("");
       cells[column] = type === "s" ? (shared[Number(value)] ?? "")
         : type === "inlineStr" ? written(inner)
@@ -120,6 +127,7 @@ function sheet(xml: string, shared: string[]): string[][] {
         // 0.1 + 0.2 is kept as 0.30000000000000004, and shown as 0.3.
         : String(Number(Number(value).toPrecision(15)));
     }
-    return cells;
-  });
+    rows.push(cells);
+  }
+  return rows;
 }
