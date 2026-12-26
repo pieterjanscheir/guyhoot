@@ -408,6 +408,30 @@ test("a brainstorm: words first, then a vote on them", async ({ room }) => {
   await expect(h.getByText("crown")).toHaveCount(0);
 });
 
+test("a vote on the words, started from the remote control", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Trip", "Where shall we go?\n?");
+  const pin = await room.host(h, "Trip");
+  await h.getByRole("button", { name: "Remote control" }).click();
+  const link = (await h.getByRole("link", { name: "Open the remote control" }).getAttribute("href"))!;
+  const remote = await room.phone();
+  await remote.goto(link);
+  await h.getByRole("button", { name: "Done" }).click();
+  const [ann, bo, cas] = [await room.join(pin, "Ann"), await room.join(pin, "Bo"), await room.join(pin, "Cas")];
+  await start(h);
+  for (const [p, word] of [[ann, "Beach"], [bo, "Zoo"], [cas, "Rude"]] as const) {
+    await p.getByLabel("Your answer").fill(word);
+    await p.getByRole("button", { name: "Send" }).click();
+  }
+  const rude = remote.getByRole("button", { name: "Rude" });
+  await rude.click();
+  await expect(rude).toHaveAttribute("aria-pressed", "false");
+  await accessible(remote, "words on the remote control");
+  await remote.getByRole("button", { name: "Vote on these" }).click();
+  await expect(ann.getByRole("button", { name: "Zoo" })).toBeVisible();
+  await expect(ann.getByRole("button", { name: "Rude" })).toHaveCount(0);
+});
+
 test("a full screen at the answer fits a small projector, and phones and the remote show the picture too", async ({ room }) => {
   const h = await room.open();
   await h.goto("/library");

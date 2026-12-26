@@ -178,6 +178,8 @@ export type RemoteView = {
   others: { key: string; text: string; count: number }[];
   /** The ones the host did count as right. */
   accepted: { key: string; text: string; count: number }[];
+  /** What a cloud holds, to vote on. */
+  words: { key: string; text: string; count: number }[];
   /** The question after this one. */
   upNext?: string;
   nextPin?: string;

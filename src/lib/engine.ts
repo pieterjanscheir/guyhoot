@@ -841,7 +841,7 @@ export function setCounts(game: Game, questionId: string, counts: boolean): Game
 }
 
 /** As many as a phone has tokens for. */
-const MAX_VOTE = 6;
+export const MAX_VOTE = 6;
 
 /** Of a brainstorm: the words of the room become a poll, and that is the next question. */
 export function voteOn(game: Game, questionId: string, words: string[], now: number): Game {
@@ -1121,6 +1121,7 @@ export function remoteView(game: Game): RemoteView {
     waitingFor: stragglers(game),
     others: phase === "reveal" && q?.type === "text" && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
     accepted: phase === "reveal" && q && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],
+    words: phase === "reveal" && q?.type === "cloud" ? grouped(Object.values(game.answers[q.id] ?? {})).slice(0, 12) : [],
     upNext: phase === "finished" ? undefined : (phase === "lobby" ? shorten(game) : game).quiz.questions[index + 1]?.prompt,
   };
 }

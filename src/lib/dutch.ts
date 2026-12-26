@@ -288,6 +288,7 @@ export const dutch = {
   "{n} got it": "{n} juist",
   "Type a word on your phone": "Typ een woord op je telefoon",
   "Nobody found a word": "Niemand vond een woord",
+  "Tap what should not be in the vote": "Tik weg wat niet in de stemming hoort",
   "Vote on these": "Stem hierop",
   "The words given most become the options of a poll": "De meest gegeven woorden worden de keuzes van een poll",
   "Everyone's words": "De woorden van iedereen",

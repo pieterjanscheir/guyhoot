@@ -9,7 +9,8 @@ import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
 import { Accepted } from "@/components/Accepted";
 import { PictureBoard } from "@/components/PictureBoard";
 import { Counts } from "@/components/Counts";
-import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, setCounts, useRemoteGame } from "@/lib/backend";
+import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, setCounts, useRemoteGame, voteOn } from "@/lib/backend";
+import { MAX_VOTE } from "@/lib/engine";
 import { answerText, useLanguage, useMessage, useT } from "@/lib/i18n";
 import { remoteKey } from "@/lib/seat";
 import type { RemoteView } from "@/lib/types";
@@ -47,6 +48,28 @@ export default function RemotePage() {
       <p className="mb-5">{refused ? message(refused) : t("Press 📱 on the big screen and scan the code there.")}</p>
       <Link className="btn btn-main" href="/">{t("Home")}</Link>
     </Notice>
+  );
+}
+
+/** The words of a cloud, to make a poll of. This phone cannot tell which ones the big screen hides, so the host picks again. */
+function Vote({ words, disabled, onVote }: { words: RemoteView["words"]; disabled: boolean; onVote: (words: string[]) => void }) {
+  const t = useT();
+  const [out, setOut] = useState<string[]>([]);
+  const chosen = words.map((w) => w.key).filter((key) => !out.includes(key)).slice(0, MAX_VOTE);
+  if (words.length < 2) return null;
+  return (
+    <section>
+      <h2 className="font-bold">{t("Tap what should not be in the vote")}</h2>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {/* For one that goes out, the next comes in. */}
+        {words.filter((w) => chosen.includes(w.key) || out.includes(w.key)).map((w) => (
+          <li key={w.key} className="max-w-full">
+            <button className={`btn btn-quiet !min-h-11 max-w-full !rounded-full !px-4 break-words ${chosen.includes(w.key) ? "" : "text-mist line-through"}`} aria-pressed={chosen.includes(w.key)} onClick={() => setOut(out.includes(w.key) ? out.filter((key) => key !== w.key) : [...out, w.key])}>{w.text}{w.count > 1 && ` ×${w.count}`}</button>
+          </li>
+        ))}
+      </ul>
+      <button className="btn mt-3" disabled={disabled || chosen.length < 2} onClick={() => onVote(chosen)}>{t("Vote on these")}</button>
+    </section>
   );
 }
 
@@ -104,6 +127,7 @@ function Remote({ view }: { view: RemoteView }) {
           </ul>
         </section>
       )}
+      {question && <Vote key={question.id} words={view.words} disabled={busy} onVote={(words) => void run(() => voteOn(pin, question.id, words, remoteKey()))} />}
       {question && <Accepted answers={view.accepted} disabled={busy} onUndo={(text) => void run(() => acceptAnswer(pin, question.id, text, true, remoteKey()))} />}
       {phase === "reveal" && question?.scored && <div className="flex flex-wrap items-center gap-3">{question.off && <p className="font-bold text-gold">{t("This question does not count")}</p>}<Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts, remoteKey()))} /></div>}
       {view.upNext && <p className="break-words text-mist">{t("After this: {question}", { question: view.upNext })}</p>}

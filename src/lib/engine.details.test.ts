@@ -767,6 +767,9 @@ it("spells an answer like the first who gave it", () => {
 it("offers the remote no words to count as right in a word cloud", () => {
   const g = round(seat(quizOf(ask("1", { type: "cloud", options: [], correct: [] })), "Ann"), { Ann: { text: "nice" } });
   expect(e.remoteView(g).others).toEqual([]);
+  // But to vote on.
+  expect(e.remoteView(g).words).toEqual([{ key: "nice", text: "nice", count: 1 }]);
+  expect(e.remoteView(next(g)).words).toEqual([]);
 });
 
 it("only lets in names from the dice when the host wants that", () => {

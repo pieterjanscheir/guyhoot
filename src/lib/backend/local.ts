@@ -320,7 +320,7 @@ export const shuffleGame = (pin: string) =>
   mutateGame(pin, (g) => engine.shuffle(g, Math.random));
 export const setAuto = (pin: string, auto: boolean) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
-export const voteOn = (pin: string, questionId: string, words: string[]) =>
+export const voteOn = (pin: string, questionId: string, words: string[], _key?: string) =>
   mutateGame(pin, (g) => engine.voteOn(g, questionId, words, Date.now()));
 export const setCounts = (pin: string, questionId: string, counts: boolean, _key?: string) =>
   mutateGame(pin, (g) => engine.setCounts(g, questionId, counts));

@@ -18,7 +18,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
 - **Rules:** what not every game needs is behind *Rules* in the lobby; what you chose there stays in sight.
 - **Only a part:** of a long quiz, choose there how many questions to play. A next round that evening first picks those not asked yet, in the order they had.
-- **Brainstorm:** after a word cloud, *Vote on these* turns the words given most into a poll, as the next question. Hide a word first and it is left out.
+- **Brainstorm:** after a word cloud, *Vote on these* turns the words given most into a poll, as the next question. Hide a word first and it is left out. It works from the remote control too.
 - **A wrong question:** press "Does not count" at the answer. Shells, streaks and a used Big Splash go back to what they were; one more press undoes it.
 - **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
 - **Speed:** *Rules* can switch the speed bonus off, so a right answer always earns the same, and can give twice the time for every question.
