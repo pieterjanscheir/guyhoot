@@ -1298,7 +1298,43 @@ export function awards(
       player: brave.p,
       detail: `${brave.points} shells from one Big Splash`,
     });
+  const climber = comeback(game);
+  if (climber) list.push({ title: "Biggest comeback", player: climber.player, detail: `from place ${climber.from} to place ${climber.to}` });
+  const guesser = closestGuess(game);
+  if (guesser) list.push({ title: "Closest guess", player: guesser.player, detail: `${amount(guesser.guess)}, and it was ${amount(guesser.target)}` });
   return list;
+}
+
+/** Less than this happens to everyone. */
+const CLIMB = 3;
+
+/** Who rose most from their lowest place, counting from the third question. Not where places mean nothing. */
+function comeback(game: Game): { player: Player; from: number; to: number } | null {
+  if (game.together || game.teams) return null;
+  const final = ranking(game);
+  const scores = new Map(final.map(({ player }) => [player.id, 0]));
+  const lowest = new Map<string, number>();
+  game.quiz.questions.filter((q) => isScored(q) && game.answers[q.id]).forEach((q, n) => {
+    for (const [id, score] of scores) scores.set(id, Math.max(0, score + (game.answers[q.id]![id]?.points ?? 0)));
+    if (n < 2) return;
+    for (const [id, score] of scores) lowest.set(id, Math.max(lowest.get(id) ?? 0, 1 + [...scores.values()].filter((other) => other > score).length));
+  });
+  const [best] = final.map(({ player, rank }) => ({ player, from: lowest.get(player.id) ?? 0, to: rank })).sort((a, b) => b.from - b.to - (a.from - a.to));
+  return best && best.from - best.to >= CLIMB ? best : null;
+}
+
+/** Of all estimates the one that came nearest, for its size. */
+function closestGuess(game: Game): { player: Player; guess: number; target: number } | null {
+  const [best] = game.quiz.questions
+    .filter((q) => q.type === "estimate" && isScored(q) && !q.among)
+    .flatMap((q) => Object.entries(game.answers[q.id] ?? {}).flatMap(([id, a]) => {
+      const player = game.players[id];
+      const guess = Number(a.text);
+      const target = q.target ?? 0;
+      return player ? [{ player, guess, target, off: distance(guess, target) / Math.max(1, Math.abs(target)) }] : [];
+    }))
+    .sort((a, b) => a.off - b.off);
+  return best && best.off <= 0.1 ? best : null;
 }
 
 export function summary(game: Game): GameSummary {

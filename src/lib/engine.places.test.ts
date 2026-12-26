@@ -100,3 +100,36 @@ it("gives a long question before a sound the time to be read out", () => {
   expect(e.readyFor({ prompt: long, clip: "c" })).toBe(8000);
   expect(e.readyFor({ prompt: long.repeat(2), clip: "c" })).toBe(12_000);
 });
+
+/** Every name with its points for each question, as if they were played. */
+function played(questions: Question[], points: Record<string, number[]>, texts: Record<string, string[]> = {}): Game {
+  const names = Object.keys(points);
+  const g = seat(quizOf(...questions), names);
+  const answers = Object.fromEntries(questions.map((q, i) => [q.id, Object.fromEntries(names.map((n) => [n, { choices: [], text: texts[n]?.[i] ?? "", bigHoot: false, ms: 1, correct: false, points: points[n]![i]! }]))]));
+  const players = Object.fromEntries(names.map((n) => [n, { ...g.players[n]!, score: points[n]!.reduce((a, b) => Math.max(0, a + b), 0) }]));
+  return { ...g, phase: "finished", index: questions.length - 1, players, answers };
+}
+const prize = (g: Game, title: string) => e.awards(g).filter((a) => a.title === title).map((a) => [a.player.name, a.detail]);
+
+it("has a prize for who came from far behind", () => {
+  const five = Array.from({ length: 5 }, (_, i): Question => ({ ...order, id: `q${i}` }));
+  const points = { Ann: [100, 100, 100, 0, 0], Bo: [90, 90, 90, 0, 0], Cas: [80, 80, 80, 0, 0], Dee: [-50, 0, 10, 100, 150] };
+  const g = played(five, points);
+  expect(prize(g, "Biggest comeback")).toEqual([]);
+  const far = played(five, { ...points, Dee: [-50, 0, 10, 150, 150] });
+  expect(prize(far, "Biggest comeback")).toEqual([["Dee", "from place 4 to place 1"]]);
+  expect(prize({ ...far, together: true }, "Biggest comeback")).toEqual([]);
+  expect(prize({ ...far, teams: 2 }, "Biggest comeback")).toEqual([]);
+  // The places after one or two questions say little, and one that does not count says nothing.
+  expect(prize(played(five.slice(0, 3), { ...points, Dee: [0, 0, 400] }), "Biggest comeback")).toEqual([]);
+  const off = { ...far, quiz: quizOf(...five.map((q, i) => (i === 2 ? { ...q, off: true } : q))) };
+  expect(prize(off, "Biggest comeback")).toEqual([["Dee", "from place 4 to place 1"]]);
+});
+
+it("has a prize for the best guess, for its size", () => {
+  const guess = (id: string, target: number): Question => ({ ...base, id, type: "estimate", target });
+  const none = { Ann: [0, 0], Bo: [0, 0] };
+  expect(prize(played([guess("a", 100), guess("b", 20000)], none, { Ann: ["97", "9"], Bo: ["9", "20200"] }), "Closest guess")).toEqual([["Bo", "20\u202f200, and it was 20\u202f000"]]);
+  expect(prize(played([guess("a", 100), guess("b", 2)], none, { Ann: ["89", "9"], Bo: ["112", "3"] }), "Closest guess")).toEqual([]);
+  expect(prize(played([{ ...guess("a", 100), among: ["Ann", "Bo"] }, guess("b", 2)], none, { Ann: ["100", "9"], Bo: ["1", "30"] }), "Closest guess")).toEqual([]);
+});

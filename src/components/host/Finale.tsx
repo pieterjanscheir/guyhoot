@@ -115,9 +115,9 @@ export function Finale({ game }: { game: Game }) {
 
       <Opinions pin={game.pin} />
       {prizes.length > 0 && (
-        <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
+        <ul className="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-4">
           {prizes.map((p) => (
-            <li key={p.title} className="card flex items-center gap-3">
+            <li key={p.title} className="card flex w-full items-center gap-3 sm:w-[calc((100%-2rem)/3)]">
               <Otter look={p.player.look} className="size-14 shrink-0" />
               <div className="min-w-0"><p className="font-bold text-gold">{message(p.title)}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{message(p.detail)}</p></div>
             </li>

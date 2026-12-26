@@ -62,7 +62,7 @@ export function translateMessage(language: Language, message: string): string {
     const names = parts.filter((_, i) => i % 2);
     return nl.replace(new RegExp(HOLE, "g"), (_, name: string) => {
       const value = found[names.indexOf(name) + 1]!;
-      return name === "message" ? translateMessage(language, value) : name === "s" ? value.replace(".", ",") : value;
+      return name === "message" ? translateMessage(language, value) : /^s\d?$/.test(name) ? value.replace(".", ",") : value;
     });
   }
   return message;

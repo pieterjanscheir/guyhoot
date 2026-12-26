@@ -47,6 +47,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
 - **Tie-breaker:** when several people share first place at the last answer, the host can have them guess how many bubbles there are in a picture. The closest wins by one shell; everyone else watches.
 - **Right answer always first:** the editor notices, as in many lists from a file or an AI, and mixes the answers with one tap.
+- **Prizes:** besides the winners, the final screen names the longest streak, the quickest, the biggest splash, the biggest comeback and the closest guess.
 - **How long:** the library and the lobby say about how many minutes a quiz takes, also for a part of it or with double time.
 - **Try it:** in the editor, answers one question as a phone shows it, before anyone else sees it.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. *Flashcards* turns the same quiz into cards to learn by heart. Runs entirely in the browser.
