@@ -1,0 +1,81 @@
+import { expect, it } from "vitest";
+import * as e from "./engine";
+import type { Game, Question, Quiz } from "./types";
+
+const look = { body: 0, eyes: 0, hat: 0 };
+const things = ["a", "b", "c", "d"].map((id) => ({ id, text: id.toUpperCase() }));
+const base = { double: false, accepted: [], correct: [], options: [], seconds: 10, prompt: "p" };
+const quizOf = (...questions: Question[]): Quiz => ({ id: "q", title: "T", description: "", emoji: "", updatedAt: 0, questions });
+const order: Question = { ...base, id: "1", type: "order", options: things };
+const words: Question = { ...base, id: "2", type: "cloud" };
+const seat = (quiz: Quiz, names: string[]) => names.reduce((g, name, i) => e.join(g, { id: name, name, look }, i), e.createGame(quiz, "123456", 0));
+const open = (g: Game) => e.tick(e.advance(g, 6000), 10000);
+const say = (g: Game, id: string, input: { choices?: string[]; text?: string }, now = 10000) =>
+  e.answer(g, id, { questionId: g.quiz.questions[g.index]!.id, choices: [], text: "", bigHoot: false, ...input }, now);
+
+it("pays for each thing in the right place, and not for the others", () => {
+  let g = open(seat(quizOf(order), ["one", "two", "none"]));
+  g = say(g, "one", { choices: ["a", "c", "d", "b"] });
+  g = say(g, "two", { choices: ["a", "b", "d", "c"] });
+  g = say(g, "none", { choices: ["b", "a", "d", "c"] });
+  expect(["one", "two", "none"].map((id) => g.players[id]!.score)).toEqual([25, 50, 0]);
+});
+
+it("does not open a question before its time", () => {
+  const ready = e.advance(seat(quizOf(order), ["Ann"]), 6000);
+  expect(e.tick(ready, ready.phaseEndsAt! - 1).phase).toBe("ready");
+  expect(e.tick(ready, ready.phaseEndsAt!).phase).toBe("question");
+});
+
+it("deals the teams in the order people came in, whatever order the server gives them", () => {
+  const g = seat(quizOf(order), ["Ann", "Bo", "Cas"]);
+  const mixed = { ...g, players: { Bo: g.players.Bo!, Ann: g.players.Ann!, Cas: g.players.Cas! } };
+  const teams = e.setTeams(mixed, 2).players;
+  expect([teams.Ann!.team, teams.Bo!.team, teams.Cas!.team]).toEqual([0, 1, 0]);
+});
+
+it("plays every question when the part asked for is as long as the quiz", () => {
+  const eleven = Array.from({ length: 11 }, (_, i): Question => ({ ...order, id: String(i) }));
+  const length = e.setLength(seat(quizOf(...eleven), ["Ann"]), 10);
+  expect(e.advance(length, 1).quiz.questions).toHaveLength(10);
+  const ten = e.setLength(seat(quizOf(...eleven.slice(0, 10)), ["Ann"]), 10);
+  expect(e.advance(ten, 1).quiz.questions.map((q) => q.id)).toEqual(eleven.slice(0, 10).map((q) => q.id));
+});
+
+it("calls two in a row a roll, and one not", () => {
+  const g = seat(quizOf(order), ["Ann"]);
+  const roll = (bestStreak: number) => e.awards({ ...g, players: { Ann: { ...g.players.Ann!, bestStreak } } }).some((a) => a.title === "On a roll");
+  expect([roll(1), roll(2)]).toEqual([false, true]);
+});
+
+it("shows the remote twelve words of a cloud at most, and only after a cloud", () => {
+  const names = Array.from({ length: 14 }, (_, i) => `p${i}`);
+  let g = open(seat(quizOf(words, order), names));
+  names.forEach((name, i) => { g = say(g, name, { text: `word${String.fromCharCode(97 + i)}` }); });
+  expect(g.phase).toBe("reveal");
+  expect(e.remoteView(g).words).toHaveLength(12);
+  while (g.phase !== "question") g = e.advance(g, 40000);
+  expect(g.phase).toBe("question");
+  g = names.reduce((now, name) => say(now, name, { choices: ["a", "b", "c", "d"] }, 40000), g);
+  expect([g.phase, e.remoteView(g).words]).toEqual(["reveal", []]);
+});
+
+it("takes an answer until the very last moment it allows for", () => {
+  const g = open(seat(quizOf(order), ["Ann", "Bo"]));
+  const last = g.phaseEndsAt! + e.GRACE_MS;
+  expect(say(g, "Ann", { choices: ["a", "b", "c", "d"] }, last).players.Ann!.score).toBeGreaterThanOrEqual(0);
+  expect(() => say(g, "Ann", { choices: ["a", "b", "c", "d"] }, last + 1)).toThrow();
+});
+
+it("lists people with the same total by name", () => {
+  const g = seat(quizOf(order), ["Zoe", "Ann", "Bo"]);
+  const over = { ...g, index: 0, phase: "finished" as const, players: Object.fromEntries(Object.entries(g.players).map(([id, p]) => [id, { ...p, score: 100 }])) };
+  const round = { ...over, players: Object.values(over.players) };
+  const total = e.evening(over, [round, { ...round, pin: "654321" }]);
+  expect(total.standings.map((r) => r.name)).toEqual(["Ann", "Bo", "Zoe"]);
+});
+
+it("sees no difference that only a computer makes, also far from zero", () => {
+  expect(1024.3 - 1024).not.toBe(0.3);
+  expect(e.distance(1024.3, 1024)).toBe(0.3);
+});
