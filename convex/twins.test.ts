@@ -64,7 +64,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 }, asyn
       const quiz = { id: "all", title: "All", description: "", emoji: "x", updatedAt: 0, questions };
       await t.mutation(api.quizzes.save, { owner, quiz });
       const pin = await t.mutation(api.games.create, { owner, quizId: "all" });
-      let twin: Game = engine.createGame(quiz, pin, Date.now());
+      let twin: Game = { ...engine.createGame(quiz, pin, Date.now()), played: [] };
 
       const settle = async (ms: number) => {
         await vi.advanceTimersByTimeAsync(ms);

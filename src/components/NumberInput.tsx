@@ -1,5 +1,5 @@
 "use client";
-import { useAnswerText, useT } from "@/lib/i18n";
+import { useAnswerText, useLanguage, useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { amount } from "@/lib/engine";
 import { readNumber } from "@/lib/number";
@@ -20,25 +20,26 @@ export function NumberInput({ label, placeholder, unit, initial, onChange, big =
   big?: boolean;
 }) {
   const t = useT();
+  const language = useLanguage();
   const say = useAnswerText("estimate");
   const [text, setText] = useState(initial === undefined ? "" : say(String(initial)));
   /** 1.609 means what it says, and not 1609. */
   const [exact, setExact] = useState(true);
-  const read = readNumber(text, unit);
+  const read = readNumber(text, unit, language);
   const type = (next: string) => {
     setText(next);
     setExact(false);
-    onChange(readNumber(next, unit)?.value);
+    onChange(readNumber(next, unit, language)?.value);
   };
   // Another unit may turn "102 m" into a number, or into none. What was a number stays that number.
   const before = useRef(unit);
   useEffect(() => {
-    const old = readNumber(text, before.current);
+    const old = readNumber(text, before.current, language);
     before.current = unit;
-    if (exact || readNumber(text, unit)?.value === old?.value) return;
+    if (exact || readNumber(text, unit, language)?.value === old?.value) return;
     if (old) setText(say(String(old.value)));
-    else onChange(readNumber(text, unit)?.value);
-  }, [unit, text, exact, say, onChange]);
+    else onChange(readNumber(text, unit, language)?.value);
+  }, [unit, text, exact, language, say, onChange]);
   return (
     <div className="min-w-0 flex-1">
       <div className="flex gap-2">

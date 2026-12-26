@@ -103,7 +103,7 @@ export type ParsedText = {
 };
 
 /** `leftover` is what an earlier read handed back: a row without a header, and maybe too short to look like one. */
-export function parseQuizText(source: string, leftover = false): ParsedText {
+export function parseQuizText(source: string, leftover = false, language: "en" | "nl" = "en"): ParsedText {
   if (isSheet(source) || (leftover && source.includes("\t"))) return parseSheet(source, leftover);
   const blocks = source
     .replace(/\r\n?/g, "\n")
@@ -125,7 +125,7 @@ export function parseQuizText(source: string, leftover = false): ParsedText {
     const n = numbers[i]!;
     if (listed[i] && (n === 1 || (isList && (numbers.slice(0, i).includes(n - 1) || numbers.slice(i + 1).includes(n + 1))))) lines[0] = lines[0]!.slice(listed[i]![0].length);
     const name = `Question ${i + 1} (${lines[0]!.slice(0, 40)})`;
-    const result = parseBlock(lines, (note) => notes.push(`${name}: ${note}`));
+    const result = parseBlock(lines, language, (note) => notes.push(`${name}: ${note}`));
     if (typeof result === "string") {
       problems.push(`${name}: ${result}`);
       failed.push(lines.join("\n"));
@@ -134,7 +134,7 @@ export function parseQuizText(source: string, leftover = false): ParsedText {
   return { questions, problems, notes, failed: failed.join("\n\n") };
 }
 
-function parseBlock([first, ...rest]: string[], remark: (note: string) => void): Question | string {
+function parseBlock([first, ...rest]: string[], language: "en" | "nl", remark: (note: string) => void): Question | string {
   const prompt = first!;
   if (prompt.length > 240) return "is longer than 240 characters.";
   if (/^[*\-=~>!+]\s/.test(prompt)) return "starts without a question.";
@@ -148,7 +148,8 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
   let seconds = 20;
   let double = false;
 
-  for (const line of rest) {
+  // Word makes a longer dash of a hyphen.
+  for (const line of rest.map((typed) => typed.replace(/^[–—]\s*/, "- "))) {
     const [, mark, text] = /^([*\-•=~>!+])\s*(.*)$/.exec(line) ?? [];
     if (mark && !text) return `has nothing after "${mark}".`;
     const limit = mark === ">" ? 240 : mark === "=" ? 80 : 120;
@@ -166,7 +167,7 @@ function parseBlock([first, ...rest]: string[], remark: (note: string) => void):
     }
     else if (mark === "~") {
       if (estimate) return "has two numbers.";
-      const parsed = parseAmount(text!);
+      const parsed = parseAmount(text!, language);
       if (!parsed) return `"${text}" is not one plain number with a unit, like 102 m.`;
       const { unsure, ...value } = parsed;
       estimate = value;
@@ -235,10 +236,11 @@ function answerLines(q: Question): string[] | null {
   switch (q.type) {
     case "slide": case "pin": return null;
     case "cloud": return ["?"];
-    case "boolean": return [String(q.correct[0] === q.options[0]?.id)];
-    case "text": return q.accepted.map((text) => `= ${line(text)}`);
-    case "estimate": return [`~ ${q.target ?? 0}${q.unit ? ` ${line(q.unit)}` : ""}`];
+    case "text": return q.accepted.map(line).filter(Boolean).map((text) => `= ${text}`);
+    // Three decimals would look like thousands.
+    case "estimate": return [`~ ${String(q.target ?? 0).replace(/\.\d{3}$/, "$&0")}${q.unit ? ` ${line(q.unit)}` : ""}`];
     default:
+      if (q.type === "boolean" && texts.join() === "True,False") return [String(q.correct[0] === q.options[0]!.id)];
       if (texts.some((text) => !text)) return null;
       return q.options.map((o, i) => `${q.type === "order" ? "+" : q.correct.includes(o.id) ? "*" : "-"} ${texts[i]}`);
   }

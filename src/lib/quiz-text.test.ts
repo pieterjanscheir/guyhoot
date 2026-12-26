@@ -150,5 +150,16 @@ test("slides and units are written as they are read", () => {
     { ...newQuestion("estimate"), prompt: "- *  How many?", target: 7, seconds: 30 },
     { ...newQuestion("slide"), prompt: "Bye" },
   ]);
+  expect(asText([
+    { ...newQuestion("text"), prompt: "Capital?", accepted: ["Paris", " "] },
+    { ...newQuestion("estimate"), prompt: "A mile?", target: 1.609, unit: "km" },
+    { ...newQuestion("boolean"), prompt: "Agree?", options: [{ id: "t", text: "Agreed" }, { id: "f", text: "No way" }], correct: ["f"] },
+  ]).text).toBe("Capital?\n= Paris\n\nA mile?\n~ 1.6090 km\n\nAgree?\n- Agreed\n* No way");
+  expect(parseQuizText("A mile?\n~ 1.6090 km", false, "nl")).toMatchObject({ notes: [], questions: [{ target: 1.609 }] });
+  expect(parseQuizText("A mile?\n~ 1,609 km", false, "nl")).toMatchObject({ notes: [], questions: [{ target: 1.609 }] });
   expect({ text, left }).toEqual({ text: "# Round two\n> Get a drink\n\nHow many?\n~ 7\n! 30\n\n# Bye", left: 0 });
+});
+
+test("a dash that Word made longer is still a wrong answer", () => {
+  expect(one("Q?\n* a\n– b\n—c").options.map((o) => o.text)).toEqual(["a", "b", "c"]);
 });

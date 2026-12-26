@@ -31,3 +31,14 @@ it("takes no number with a word it does not know, and says what else it could be
   expect(readNumber(" -1,609")).toEqual({ value: -1609, other: -1.609 });
   expect(readNumber("1609")).toEqual({ value: 1609 });
 });
+
+it("reads a comma as Dutch does: never thousands", () => {
+  const nl = (text: string) => { const { target, unit, unsure } = parseAmount(text, "nl")!; return [target, unit, unsure]; };
+  expect(nl("1,609 km")).toEqual([1.609, "km", false]);
+  expect(nl("-1,609")).toEqual([-1.609, undefined, false]);
+  expect(nl("+12,500")).toEqual([12.5, undefined, false]);
+  // Only this is still a question.
+  expect(nl("1.609")).toEqual([1609, undefined, true]);
+  expect([nl("12,500.5")[0], nl("1,234,567")[0], nl("1.234,5")[0], nl("1,6")[0]]).toEqual([12500.5, 1234567, 1234.5, 1.6]);
+  expect(readNumber("1,609", "", "nl")).toEqual({ value: 1.609 });
+});

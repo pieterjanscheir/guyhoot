@@ -779,3 +779,29 @@ it("only lets in names from the dice when the host wants that", () => {
   expect(e.setDice(g, false).dice).toBeUndefined();
   expect(() => e.setDice(e.advance(join("Brave Fox"), 0), false)).toThrow("rules are fixed");
 });
+
+it("puts a shuffled quiz back as it was", () => {
+  const quiz = quizOf(...["1", "2", "3", "4", "5"].map((id) => ask(id)));
+  const g = e.createGame(quiz, "123456", 0);
+  const mixed = e.shuffle(g, () => 0.2);
+  expect(mixed.quiz).not.toEqual(quiz);
+  expect(e.shuffle(mixed, () => 0.2)).toEqual({ ...g, shuffled: undefined, unshuffled: undefined });
+});
+
+it("asks other questions as long as there are any that evening", () => {
+  const quiz = quizOf(...Array.from({ length: 12 }, (_, i) => ask(`${i}`)));
+  const games: Game[] = [];
+  const begin = (pin: string) => {
+    const lobby = { ...seat(quiz, "Ann"), pin, played: e.playedBefore("q", games, 1000) };
+    const g = e.endGame({ ...e.advance(e.setLength(lobby, 5), 0), index: 4 }, 0);
+    games.push(g);
+    return g.quiz.questions.map((q) => q.id);
+  };
+  const asked = [begin("111111"), begin("222222"), begin("333333")];
+  expect(new Set([...asked[0]!, ...asked[1]!]).size).toBe(10);
+  // The last two that are left, and three old ones.
+  expect(new Set(asked.flat()).size).toBe(12);
+  expect(e.playedBefore("other", games, 1000)).toEqual([]);
+  expect(e.playedBefore("q", games, e.SAME_EVENING_MS)).toEqual([]);
+  expect(e.playedBefore("q", [{ ...games[0]!, index: 1 }, { ...games[0]!, phase: "lobby" }], 1000)).toEqual(asked[0]!.slice(0, 2));
+});

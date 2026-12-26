@@ -134,6 +134,9 @@ test("numbers the Belgian way, on the big screen and on a phone", async ({ room 
   await p.getByLabel("Je schatting").fill("veel");
   await expect(p.getByText("Dat is geen getal")).toBeVisible();
   await expect(p.getByRole("button", { name: "Versturen" })).toBeDisabled();
+  // A comma never stands for thousands here.
+  await p.getByLabel("Je schatting").fill("1,609");
+  await expect(p.getByText("Gelezen als")).toHaveCount(0);
   await p.getByLabel("Je schatting").fill("1499,5");
   await p.getByRole("button", { name: "Onder nul" }).click();
   await expect(p.getByLabel("Je schatting")).toHaveValue("-1499,5");
@@ -141,5 +144,5 @@ test("numbers the Belgian way, on the big screen and on a phone", async ({ room 
   await accessible(p, "a number on a phone");
   await p.getByRole("button", { name: "Versturen" }).click();
   await expect(h.getByText("Lotte: 1499,5")).toBeVisible();
-  await expect(p.getByText("Dichtbij genoeg")).toBeVisible();
+  await expect(p.getByText("Dicht genoeg")).toBeVisible();
 });

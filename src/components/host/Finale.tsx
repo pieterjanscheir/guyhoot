@@ -137,7 +137,7 @@ export function Finale({ game }: { game: Game }) {
                     <span className="font-semibold break-words">{question.prompt}</span>
                 <span className="block text-mist">
                   {question.off ? t("This question does not count") : !isScored(question) ? t(question.type === "poll" ? (answered === 1 ? "{n} vote" : "{n} votes") : answered === 1 ? "{n} word" : "{n} words", { n: answered }) : t("{n} of {total} right", { n: correct, total: present })}
-                  {average(question, given(question)) !== null && `, ${t("Average: {n}", { n: average(question, given(question))!.toLocaleString(language, { maximumFractionDigits: 1 }) })}`}
+                  {average(question, given(question)) !== null && `, ${t("average vote {n}", { n: average(question, given(question))!.toLocaleString(language, { maximumFractionDigits: 1 }) })}`}
                   {averageMs !== null && `, ${t("{s} s on average", { s: (averageMs / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}`}
                 </span>
                 </summary>

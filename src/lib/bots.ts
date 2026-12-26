@@ -4,13 +4,17 @@ import { useEffect } from "react";
 import { randomLook } from "@/components/Otter";
 import { answerQuestion, joinGame } from "@/lib/backend";
 import { currentQuestion, secondsFor } from "./engine";
+import { currentLanguage } from "./i18n";
 import { randomName } from "./names";
 import { place, placeText } from "./spot";
 import type { Game, Question } from "./types";
 
 const NAMES = ["Wilma", "Otis", "Pip", "Juniper", "Bram", "Saffi", "Moss", "Tuur", "Clove", "Hazel", "Nox", "Fien"];
 
-const WORDS = ["Cosy", "Splash", "Snacks", "Riverside", "Otters", "Fun"];
+const WORDS = {
+  en: { cloud: ["Cosy", "Splash", "Snacks", "Riverside", "Otters", "Fun"], wrong: "Shell?" },
+  nl: { cloud: ["Gezellig", "Plons", "Hapjes", "Oever", "Otters", "Leuk"], wrong: "Schelp?" },
+};
 
 /** A name nobody has, compared the way `join` does. */
 export function freeName(taken: string[]): string {
@@ -26,14 +30,15 @@ export async function addBot(game: Game) {
   const taken = Object.values(game.players).map((p) => p.name);
   let name = freeName(taken);
   // At most 100 of the 144 are taken.
-  if (game.dice) do name = randomName(); while (taken.includes(name));
+  if (game.dice) do name = randomName("", currentLanguage()); while (taken.includes(name));
   await joinGame(game.pin, { name, look: randomLook(), bot: true });
 }
 
 function guess(q: Question): { choices: string[]; text: string } {
+  const words = WORDS[currentLanguage()];
   const right = Math.random() < 0.6;
-  if (q.type === "text") return { choices: [], text: right ? q.accepted[0]! : "Shell?" };
-  if (q.type === "cloud") return { choices: [], text: WORDS[Math.floor(Math.random() * WORDS.length)]! };
+  if (q.type === "text") return { choices: [], text: right ? q.accepted[0]! : words.wrong };
+  if (q.type === "cloud") return { choices: [], text: words.cloud[Math.floor(Math.random() * words.cloud.length)]! };
   if (q.type === "order") {
     const ids = q.options.map((o) => o.id);
     return { choices: right ? ids : ids.toReversed(), text: "" };

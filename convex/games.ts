@@ -205,7 +205,8 @@ export const create = mutation({
     while (await findGame(ctx, pin));
     const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
     await bringAlong(ctx, owner, pin);
-    await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(await tonight(ctx, owner), Date.now()) });
+    const earlier = await tonight(ctx, owner);
+    await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(earlier, Date.now()), played: engine.playedBefore(quiz.id, earlier, Date.now()) });
     return pin;
   },
 });
@@ -277,8 +278,8 @@ export const shuffle = mutation({
   args: { owner: v.string(), pin: v.string() },
   handler: async (ctx, { owner, pin }) => {
     const doc = await needHosted(ctx, pin, owner);
-    const { quiz, shuffled } = rule(() => engine.shuffle(toGame(doc, [], []), Math.random));
-    await ctx.db.patch(doc._id, { quiz, shuffled });
+    const { quiz, shuffled, unshuffled } = rule(() => engine.shuffle(toGame(doc, [], []), Math.random));
+    await ctx.db.patch(doc._id, { quiz, shuffled, unshuffled });
   },
 });
 

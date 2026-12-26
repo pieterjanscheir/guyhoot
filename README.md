@@ -17,7 +17,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Big Splash:** once per game, before answering. Right doubles the shells, wrong costs 50.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
 - **Rules:** what not every game needs is behind *Rules* in the lobby; what you chose there stays in sight.
-- **Only a part:** of a long quiz, choose there how many questions to play. Each round picks others, in the order they had.
+- **Only a part:** of a long quiz, choose there how many questions to play. A next round that evening first picks those not asked yet, in the order they had.
 - **Brainstorm:** after a word cloud, *Vote on these* turns the words given most into a poll, as the next question. Hide a word first and it is left out.
 - **A wrong question:** press "Does not count" at the answer. Shells, streaks and a used Big Splash go back to what they were; one more press undoes it.
 - **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
@@ -25,7 +25,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
 - **Made-up names:** under *Rules*, *Own names* becomes *Names from the dice*, for a class where someone would type a rude one.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door. 📲 there lets a player with an empty battery carry on elsewhere, shells included.
-- **Shuffle:** under *Rules*, mixes questions and options for that game. Opening polls stay first.
+- **Shuffle:** under *Rules*, mixes questions and options for that game, and once more puts them back. Opening polls stay first.
 - **Your otter:** a phone remembers its name and otter for the next time.
 - **Next game:** when the host opens another game the same evening, everyone still on the final screen can join it with one tap, same name and otter.
 - **The whole evening:** after a second game the final screen also adds up everyone's shells, by name.

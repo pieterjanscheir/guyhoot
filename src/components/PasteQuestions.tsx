@@ -20,7 +20,7 @@ export function PasteQuestions({ room, onAdd }: { room: number; onAdd: (question
   /** How many went in while others stayed behind. */
   const [left, setLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
-  const { questions, problems, notes, failed } = parseQuizText(text, leftover);
+  const { questions, problems, notes, failed } = parseQuizText(text, leftover, language);
 
   const messages = [
     ...(questions.length > room ? [t("A quiz holds 100 questions, so there is room for {n} more.", { n: room })] : []),

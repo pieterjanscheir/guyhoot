@@ -265,7 +265,7 @@ export async function createGame(quizId: string): Promise<string> {
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
-  const game = { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now) };
+  const game = { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now), played: engine.playedBefore(quiz.id, storedGames(), now) };
   const store = () => write(gameKey(pin), game);
   try {
     store();

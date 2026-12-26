@@ -268,11 +268,17 @@ function mixed<T>(list: T[], random: () => number): T[] {
 
 /**
  * Mixes the questions and their options for this game only. Opening polls stay
- * first, as they are there to warm up, and true stays above false.
+ * first, as they are there to warm up, and true stays above false. Once more puts it back.
  */
 export function shuffle(game: Game, random: () => number): Game {
   if (game.phase !== "lobby") throw new GameError("The order is fixed once the game has started.");
   const { questions } = game.quiz;
+  if (game.unshuffled) {
+    const back = <T extends { id: string }>(list: T[], ids: string[]) => list.toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    const { unshuffled } = game;
+    const ordered = back(questions, unshuffled.map((q) => q.id)).map((q, i) => ({ ...q, options: back(q.options, unshuffled[i]!.options) }));
+    return { ...game, shuffled: undefined, unshuffled: undefined, quiz: { ...game.quiz, questions: ordered } };
+  }
   const firstScored = questions.findIndex(isScored);
   const opening = firstScored < 0 ? questions.length : firstScored;
   // A slide keeps its place, so the end of the second round stays the end of the second round.
@@ -280,6 +286,7 @@ export function shuffle(game: Game, random: () => number): Game {
   return {
     ...game,
     shuffled: true,
+    unshuffled: questions.map((q) => ({ id: q.id, options: q.options.map((o) => o.id) })),
     quiz: {
       ...game.quiz,
       questions: [...questions.slice(0, opening), ...questions.slice(opening).map((q) => (q.type === "slide" ? q : rest.pop()!))].map((q) =>
@@ -292,6 +299,10 @@ export function shuffle(game: Game, random: () => number): Game {
 /** How many questions a host can choose to play. */
 export const LENGTHS = [5, 10, 15, 20, 30, 50];
 
+/** Which questions of a quiz were asked in the other games of this evening, each as often as it was. */
+export const playedBefore = (quizId: string, games: Pick<Game, "quiz" | "phase" | "index" | "createdAt">[], now: number): string[] =>
+  games.filter((g) => g.quiz.id === quizId && g.phase !== "lobby" && now - g.createdAt < SAME_EVENING_MS).flatMap((g) => g.quiz.questions.slice(0, g.index + 1).map((q) => q.id));
+
 /** Of a long quiz only some questions. 0 is all of them. */
 export function setLength(game: Game, length: number): Game {
   if (game.phase !== "lobby") throw new GameError("The rules are fixed once the game has started.");
@@ -301,7 +312,7 @@ export function setLength(game: Game, length: number): Game {
 
 /**
  * Leaves the number of questions the host asked for, in the order they had. The
- * PIN decides which, so another round has others. A slide stays when something
+ * PIN decides which, after those that were not asked yet this evening. A slide stays when something
  * of what it introduces does, and so does one that ends the quiz.
  */
 function shorten(game: Game): Game {
@@ -309,7 +320,8 @@ function shorten(game: Game): Game {
   const asked = questions.filter((q) => q.type !== "slide");
   if (!game.length || asked.length <= game.length) return game;
   const chance = (q: Question) => hash(`${game.pin}:${q.id}`);
-  const picked = new Set(asked.toSorted((a, b) => chance(a) - chance(b)).slice(0, game.length));
+  const times = (q: Question) => (game.played ?? []).filter((id) => id === q.id).length;
+  const picked = new Set(asked.toSorted((a, b) => times(a) - times(b) || chance(a) - chance(b)).slice(0, game.length));
   const stays = (q: Question, i: number) => {
     if (q.type !== "slide") return picked.has(q);
     const next = questions.slice(i + 1).findIndex((other) => other.type === "slide");
