@@ -169,6 +169,8 @@ export type RemoteView = {
   /** What people call it, without slides. Null on a slide. */
   number: Numbering | null;
   phaseEndsAt: number | null;
+  /** When the break on the screen is over. */
+  breakEndsAt?: number;
   players: number;
   answered: number;
   question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string; off?: boolean; /** Whether there are shells to win. */ scored: boolean; /** Where to tap, when that is the answer. */ place?: { image: string; spot: Spot } } | null;

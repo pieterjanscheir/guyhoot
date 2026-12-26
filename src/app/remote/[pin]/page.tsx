@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Connection } from "@/components/Connection";
-import { useSecondsLeft } from "@/components/BubbleTimer";
+import { BreakClock, useSecondsLeft } from "@/components/BubbleTimer";
 import { nextStep, useNext } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
 import { Accepted } from "@/components/Accepted";
@@ -107,6 +107,7 @@ function Remote({ view }: { view: RemoteView }) {
             <p className="mt-3 text-xl font-bold break-words text-gold">{question.answers.map((text) => answerText(language, question.type, text)).join(question.type === "order" ? " → " : ", ")}</p>
           )}
           {question.place && <div className="mt-3"><PictureBoard src={question.place.image} spot={question.place.spot} className="max-h-[30dvh]" /></div>}
+          {view.breakEndsAt && <BreakClock endsAt={view.breakEndsAt} className="mt-3 text-5xl" />}
           {question.note && <p className="mt-3 break-words">{question.note}</p>}
         </section>
       )}

@@ -76,6 +76,8 @@ it("a break shows when it is over, and only autopilot acts on it", () => {
   expect(quiz.questions.slice(1).map((q) => e.breakEnds(q, at))).toEqual([null, null]);
   expect(e.breakEnds(null, at)).toBeNull();
   expect(e.playerView(begin(false), "a")!.question!.minutes).toBe(10);
+  expect(e.remoteView(begin(false)).breakEndsAt).toBe(605_000);
+  expect(e.remoteView(e.advance(begin(false), at)).breakEndsAt).toBeUndefined();
   expect(begin(true).phaseEndsAt).toBe(605_000);
   // Switched on half way, or too late.
   expect(e.setAuto(begin(false), true, 300_000).phaseEndsAt).toBe(605_000);

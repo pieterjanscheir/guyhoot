@@ -156,9 +156,13 @@ test("a break with a clock everybody sees", async ({ room }) => {
   await expect(h.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Break");
   await expect(h.getByText("Saved", { exact: true })).toBeVisible();
   const pin = await room.host(h, "Evening");
+  await h.getByRole("button", { name: "Remote control" }).click();
+  const remote = await room.phone();
+  await remote.goto((await h.getByRole("link", { name: "Open the remote control" }).getAttribute("href"))!);
+  await h.getByRole("button", { name: "Done" }).click();
   const p = await room.join(pin, "Ann");
   await start(h);
-  for (const page of [h, p]) {
+  for (const page of [h, p, remote]) {
     await expect(page.getByRole("heading", { name: "Break" })).toBeVisible();
     await expect(page.getByRole("timer")).toHaveText(/^(10:00|9:5\d)$/);
     await expect(page.getByRole("timer")).toHaveAccessibleName("10 minutes left");
