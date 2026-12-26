@@ -1,7 +1,7 @@
 "use client";
 import { useAnswerText, useLanguage, useMessage, useT, type Text } from "@/lib/i18n";
 import { Accepted } from "@/components/Accepted";
-import { BubbleTimer } from "@/components/BubbleTimer";
+import { BreakClock, BubbleTimer } from "@/components/BubbleTimer";
 import { ClipPlayer } from "@/components/ClipPlayer";
 import { PictureBoard } from "@/components/PictureBoard";
 import { SlowPicture } from "@/components/SlowPicture";
@@ -10,7 +10,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer, voteOn } from "@/lib/backend";
-import { amount, average, currentQuestion, fastest, grouped, isMultiple, secondsFor, shownOptions, stragglers } from "@/lib/engine";
+import { amount, average, breakEnds, currentQuestion, fastest, grouped, isMultiple, secondsFor, shownOptions, stragglers } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
@@ -37,6 +37,8 @@ export function Round({ game }: { game: Game }) {
   const first = fastest(game);
   const language = useLanguage();
 
+  const rest = breakEnds(q, game.phaseStartedAt);
+
   if (q.type === "slide")
     return (
       <main className={`grid flex-1 items-center gap-8 py-8 text-center ${q.image ? "lg:grid-cols-2 low:grid-cols-2" : ""}`}>
@@ -44,6 +46,7 @@ export function Round({ game }: { game: Game }) {
         <div className="animate-rise">
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
           {q.note && <p className="mx-auto mt-6 max-w-3xl text-2xl break-words sm:text-3xl">{q.note}</p>}
+          {rest !== null && <BreakClock endsAt={rest} className="mt-8 text-7xl sm:text-9xl" />}
           {q.clip && <ClipPlayer key={q.id} src={q.clip} playing className="mx-auto mt-8" />}
         </div>
       </main>

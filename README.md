@@ -41,6 +41,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Fastest:** next to the answer stands who had it right first, unless speed does not count.
 - **How was it:** at the end every phone can answer with one of three faces. The big screen shows how many, not who.
 - **Picture of the result:** the final screen, and every phone with shells, makes a picture for the group chat.
+- **A break:** a slide can have a clock of 1 to 30 minutes, on the big screen and on every phone, with a sound when it is over. The host moves on, or autopilot does.
 - **More time:** *+10 seconds* keeps a question open longer.
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. Runs entirely in the browser.
@@ -76,7 +77,7 @@ An owl can turn its head all the way round.
 false
 ```
 
-`*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `!` seconds and double points, `# Round two` a slide. *Copy instructions for an AI* puts a prompt for this format on the clipboard.
+`*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `!` seconds and double points, `# Round two` a slide (with `! 10` for a break of ten minutes). *Copy instructions for an AI* puts a prompt for this format on the clipboard.
 
 Rows copied from a spreadsheet work too: question, answers, seconds, and the number of the right answer (`2` or `1,3`), the layout of most quiz templates.
 
@@ -108,7 +109,7 @@ On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dash
 - **Before every deployment** `scripts/vercel-build.mjs` runs `npm run check`. If it fails, neither the site nor the Convex functions change.
 - **Going back** to an earlier version: use Instant Rollback in Vercel, which only changes the site; it works with newer Convex functions. An older version in git may not deploy, because Convex refuses a schema that does not know fields already in use.
 - **After every deployment, and once a day,** a browser opens the real site and asks Convex for a PIN that cannot exist. It stores nothing.
-- A robot plants about 2700 mistakes, one at a time, in the game rules (`stryker.config.json`) and in the server functions (`stryker.server.json`). The tests have to notice at least 94% and 90% of them; most of the rest change nothing you could see.
+- A robot plants about 2700 mistakes, one at a time, in the game rules (`stryker.config.json`) and in the server functions (`stryker.server.json`). The tests have to notice at least 95% and 90% of them; most of the rest change nothing you could see.
 - `src/lib/engine.property.test.ts` plays hundreds of random games. If one fails, it prints the shortest series of steps that goes wrong.
 - Browser tests run on browser storage or on that local server, so they never touch a Convex project in the cloud.
 - A push builds nothing on Vercel (`git.deploymentEnabled` in `vercel.json`), only `master` does.

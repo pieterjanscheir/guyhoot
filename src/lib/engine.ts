@@ -435,11 +435,15 @@ export function teamRanking(game: Game): TeamStanding[] {
 /** How long it takes to read a text out loud. */
 const aloud = (text: string) => text.length * 70;
 
+/** When a break is over, on a slide that has one. */
+export const breakEnds = (q: Pick<Question, "type" | "minutes"> | null, startedAt: number): number | null =>
+  q?.type === "slide" && q.minutes ? startedAt + q.minutes * 60_000 : null;
+
 /** Only autopilot puts a clock on the screens between questions. */
 function pause(game: Game, phase: Phase): number | undefined {
   if (!game.auto) return undefined;
   const q = currentQuestion(game);
-  if (phase === "reveal" && q?.type === "slide") return Math.max(AUTO_SLIDE_MS, q.clip ? (CLIP_SECONDS + 2) * 1000 : 0, aloud(`${q.prompt} ${q.note ?? ""}`));
+  if (phase === "reveal" && q?.type === "slide") return q.minutes ? q.minutes * 60_000 : Math.max(AUTO_SLIDE_MS, q.clip ? (CLIP_SECONDS + 2) * 1000 : 0, aloud(`${q.prompt} ${q.note ?? ""}`));
   if (phase === "reveal") return AUTO_REVEAL_MS + (q?.note ? Math.max(AUTO_NOTE_MS, aloud(q.note)) : 0);
   return phase === "standings" ? AUTO_STANDINGS_MS : undefined;
 }
@@ -448,7 +452,9 @@ export function setAuto(game: Game, auto: boolean, now: number): Game {
   const next = { ...game, auto: auto || undefined };
   if (game.phase !== "reveal" && game.phase !== "standings") return next;
   const duration = pause(next, game.phase);
-  return { ...next, phaseEndsAt: duration === undefined ? null : now + duration };
+  // A break keeps the end that everyone sees.
+  const since = breakEnds(currentQuestion(game), 0) === null ? now : game.phaseStartedAt;
+  return { ...next, phaseEndsAt: duration === undefined ? null : Math.max(now + 1000, since + duration) };
 }
 
 function enter(game: Game, phase: Phase, now: number, duration = pause(game, phase)): Game {
@@ -921,6 +927,7 @@ export function stageOf(game: Game): Stage {
         clip: q.clip,
         note: q.type === "slide" ? q.note : undefined,
       }),
+      minutes: q.minutes,
       options: game.phase === "ready" ? [] : shownOptions(q, game.pin),
     },
     solution:

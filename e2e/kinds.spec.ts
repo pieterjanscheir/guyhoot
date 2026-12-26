@@ -147,6 +147,28 @@ test("a slide between questions, in a game and in practice", async ({ room }) =>
   await expect(p.getByText("0 of 1")).toBeVisible();
 });
 
+test("a break with a clock everybody sees", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Evening", "# x\n\nIs it?\ntrue");
+  await h.getByRole("navigation", { name: "Questions" }).getByRole("button").first().click();
+  await h.getByRole("textbox", { name: "Title", exact: true }).fill("");
+  await h.getByLabel("A break with a clock").selectOption("10 minutes");
+  await expect(h.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Break");
+  await expect(h.getByText("Saved", { exact: true })).toBeVisible();
+  const pin = await room.host(h, "Evening");
+  const p = await room.join(pin, "Ann");
+  await start(h);
+  for (const page of [h, p]) {
+    await expect(page.getByRole("heading", { name: "Break" })).toBeVisible();
+    await expect(page.getByRole("timer")).toHaveText(/^(10:00|9:5\d)$/);
+    await expect(page.getByRole("timer")).toHaveAccessibleName("10 minutes left");
+  }
+  await accessible(h, "a break");
+  await accessible(p, "a break on a phone");
+  await h.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(h.getByRole("heading", { name: "Is it?" })).toBeVisible();
+});
+
 test("tapping the right spot on a picture, by finger and by keyboard", async ({ room }) => {
   const h = await room.open();
   await write(h, "Spots", "Where is it?\n* x\n- y");

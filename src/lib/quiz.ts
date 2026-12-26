@@ -18,11 +18,14 @@ const MAX_COUNTED = 200;
 export function reasonable(quiz: Quiz): boolean {
   return JSON.stringify(quiz).length <= MAX_SIZE && quiz.id.length <= 64 && quiz.questions.every((q) =>
     q.seconds >= 1 && q.seconds <= 600
+    && (q.minutes ?? 1) >= 1 && (q.minutes ?? 1) <= 60
     && q.options.length <= MAX_OPTIONS && q.correct.length <= MAX_OPTIONS && q.accepted.length <= MAX_COUNTED
     && [q, ...q.options].every(({ id }) => id.length <= 64));
 }
 
 export const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90, 120, 180];
+/** Minutes for a break. */
+export const BREAKS = [1, 2, 3, 5, 10, 15, 20, 30];
 
 export function newQuestion(type: QuestionType = "choice"): Question {
   const options =
@@ -68,6 +71,7 @@ export function switchType(q: Question, type: QuestionType, before?: Question): 
     correct: before.correct.filter((id) => options.some((o) => o.id === id)),
     accepted: before.accepted,
     target: before.target,
+    minutes: before.minutes,
     unit: before.unit,
     spot: samePicture ? before.spot : undefined,
     // The type in between may not have had these.
@@ -246,6 +250,7 @@ function parseQuiz(raw: any): Quiz {
       }),
       ...(q.type === "pin" && { spot: parseSpot(q.spot) }),
       note: str(q.note, 240) || undefined,
+      minutes: q.type === "slide" && BREAKS.includes(q.minutes) ? q.minutes : undefined,
     };
   });
   return {

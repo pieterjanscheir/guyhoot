@@ -3,7 +3,7 @@ import { useMessage, useT, type Text } from "@/lib/i18n";
 import { compressImage } from "@/lib/download";
 import { isScored } from "@/lib/engine";
 import { newId } from "@/lib/ids";
-import { switchType, MAX_ACCEPTED, MAX_OPTIONS, TIME_CHOICES } from "@/lib/quiz";
+import { switchType, MAX_ACCEPTED, MAX_OPTIONS, BREAKS, TIME_CHOICES } from "@/lib/quiz";
 import { MAX_SPOT, MIN_SPOT } from "@/lib/spot";
 import type { Question, QuestionType } from "@/lib/types";
 import { useRef } from "react";
@@ -185,6 +185,22 @@ export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, t
           </label>
         )}
       </div>}
+
+      {slide && (
+        <label className="block w-fit">
+          <span className="mb-1 block font-semibold">{t("A break with a clock")}</span>
+          <select
+            className="field" value={q.minutes ?? 0}
+            onChange={(e) => {
+              const minutes = Number(e.target.value) || undefined;
+              onChange((now) => ({ ...now, minutes, prompt: now.prompt.trim() || !minutes ? now.prompt : t("Break") }));
+            }}
+          >
+            <option value={0}>{t("No clock")}</option>
+            {BREAKS.map((n) => <option key={n} value={n}>{t(n === 1 ? "{n} minute" : "{n} minutes", { n })}</option>)}
+          </select>
+        </label>
+      )}
 
       <label className="block">
         <span className="mb-1 block font-semibold">{slide ? t("Text") : t("Did you know?")} <span className="font-normal text-mist">{slide ? t("(optional)") : t("(shown after the answer)")}</span></span>

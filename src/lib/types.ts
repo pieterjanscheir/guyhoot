@@ -30,6 +30,8 @@ export type Question = {
   spot?: Spot;
   /** Shown after the answer is revealed. On a slide, which asks nothing, the text under its title. */
   note?: string;
+  /** A slide with a clock on it, for a break. It only tells the time: the host moves on, or autopilot does. */
+  minutes?: number;
   /** Only in a game: the host found something wrong with it, so it does not count. */
   off?: boolean;
 };
@@ -244,6 +246,7 @@ export type PlayerView = {
     clip?: string;
     /** Only on a slide. */
     note?: string;
+    minutes?: number;
     options: Option[];
   } | null;
   myAnswer: { choices: string[]; text: string; bigHoot: boolean } | null;

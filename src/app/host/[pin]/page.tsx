@@ -21,7 +21,7 @@ import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
 import { advanceGame, endGame, extendQuestion, serverNow, setAuto, setCounts, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
-import { GRACE_MS, isScored, numbering } from "@/lib/engine";
+import { breakEnds, GRACE_MS, isScored, numbering } from "@/lib/engine";
 import { play, useMusic, useMuted, useWantsMusic, useWantsReader } from "@/lib/sound";
 import { announce, canSpeak } from "@/lib/speech";
 import { useWakeLock } from "@/lib/wake-lock";
@@ -79,11 +79,12 @@ function Host({ game }: { game: Game }) {
   const { pin, phase, index, phaseEndsAt } = game;
   const question = game.quiz.questions[index];
   const slide = question?.type === "slide";
+  const rest = phase === "reveal" ? breakEnds(question ?? null, game.phaseStartedAt) : null;
   const action = useAction();
   const { run, queue, error, busy } = action;
   const [muted, toggleMuted] = useMuted();
   const [music, toggleMusic] = useWantsMusic();
-  useMusic(!music ? null : phase === "lobby" ? "waiting" : phase === "question" && !question?.clip ? "thinking" : null);
+  useMusic(!music ? null : phase === "lobby" || (rest !== null && !question?.clip) ? "waiting" : phase === "question" && !question?.clip ? "thinking" : null);
   const [reader, toggleReader] = useWantsReader();
   const language = useLanguage();
   const voiceWaits = useReader(game, reader && !muted, language);
@@ -115,6 +116,14 @@ function Host({ game }: { game: Game }) {
     });
     return () => ticks.forEach(clearTimeout);
   }, [phase, index, phaseEndsAt, slide]);
+
+  // Calls everyone back from the kitchen.
+  useEffect(() => {
+    const wait = rest === null ? 0 : rest - serverNow();
+    if (wait <= 0) return;
+    const bell = setTimeout(() => play("right"), wait);
+    return () => clearTimeout(bell);
+  }, [rest]);
 
   const count = Object.keys(game.players).length;
   const known = useRef(count);
@@ -174,7 +183,7 @@ function Host({ game }: { game: Game }) {
         {phase !== "finished" && phase !== "lobby" && (
           <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => queue(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}
-        {label && <button data-next aria-disabled={held || undefined} className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && <Countdown endsAt={phaseEndsAt} />}</button>}
+        {label && <button data-next aria-disabled={held || undefined} className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && rest === null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>
       {voiceWaits && canSpeak() && <button className="btn btn-main mx-auto mt-3">{t("Tap to hear the voice")}</button>}
       <ErrorText>{error}</ErrorText>

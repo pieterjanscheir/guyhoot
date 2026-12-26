@@ -14,6 +14,18 @@ export function useSecondsLeft(endsAt: number | null): number {
   return endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000));
 }
 
+/** How long a break still takes. */
+export function BreakClock({ endsAt, className = "" }: { endsAt: number; className?: string }) {
+  const t = useT();
+  const seconds = useSecondsLeft(endsAt);
+  const minutes = Math.ceil(seconds / 60);
+  return (
+    <p className={`font-extrabold text-gold tabular-nums ${className}`} role="timer" aria-label={seconds > 0 ? t(minutes === 1 ? "{n} minute left" : "{n} minutes left", { n: minutes }) : undefined}>
+      {seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : t("We go on")}
+    </p>
+  );
+}
+
 /** A bubble of water that runs dry with the time. */
 export function BubbleTimer({ startedAt, endsAt, className = "size-28" }: {
   startedAt: number;

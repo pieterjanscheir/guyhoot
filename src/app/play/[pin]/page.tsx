@@ -17,7 +17,8 @@ import { Stars } from "@/components/Stars";
 import { Token, TOKENS } from "@/components/Token";
 import { Counter, ErrorText, Notice, useAction } from "@/components/ui";
 import { answerQuestion, joinGame, moveSeat, pickTeam, removePlayer, useDoor, usePlayerGame, useTeamSizes } from "@/lib/backend";
-import { shortName, wearsCrown } from "@/lib/engine";
+import { BreakClock } from "@/components/BubbleTimer";
+import { breakEnds, shortName, wearsCrown } from "@/lib/engine";
 import { randomName } from "@/lib/names";
 import { lastSeat, leaveSeat, rememberedMe, rememberMe, seatInTab, offeredSeat, takeSeat } from "@/lib/seat";
 import { play } from "@/lib/sound";
@@ -219,7 +220,8 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
           : <AnswerForm key={question.id} view={view} question={question} onAnswer={(input) => answerQuestion(view.pin, playerId, input)} />)}
         {phase === "reveal" && question?.type === "slide" && (
           <Slide key={question.id} slide={question}>
-            {!view.apart && !question.image && !question.clip && !question.note && <p className="mt-4 text-lg text-mist">{t("Have a look at the big screen.")}</p>}
+            {!view.apart && !question.image && !question.clip && !question.note && !question.minutes && <p className="mt-4 text-lg text-mist">{t("Have a look at the big screen.")}</p>}
+            {question.minutes && <BreakClock endsAt={breakEnds(question, view.phaseStartedAt)!} className="mt-6 text-6xl" />}
           </Slide>
         )}
         {view.late && question?.type !== "slide" && (

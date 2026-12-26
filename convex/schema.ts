@@ -25,6 +25,7 @@ export const quizFields = {
       unit: v.optional(v.string()),
       spot: v.optional(v.object({ x: v.number(), y: v.number(), r: v.number(), ratio: v.number() })),
       note: v.optional(v.string()),
+      minutes: v.optional(v.number()),
     }),
   ),
 };

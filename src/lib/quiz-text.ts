@@ -1,7 +1,7 @@
 import { parseAmount } from "./number";
 import { amount, normalise } from "./engine";
 import { newId } from "./ids";
-import { MAX_OPTIONS, TIME_CHOICES, newQuestion } from "./quiz";
+import { MAX_OPTIONS, BREAKS, TIME_CHOICES, newQuestion } from "./quiz";
 import { isSheet, parseSheet } from "./sheet";
 import type { Question } from "./types";
 
@@ -146,6 +146,7 @@ function parseBlock([first, ...rest]: string[], language: "en" | "nl", remark: (
   let truth: boolean | undefined;
   let note: string | undefined;
   let seconds = 20;
+  let minutes: number | undefined;
   let double = false;
 
   // Word makes a longer dash of a hyphen.
@@ -175,13 +176,14 @@ function parseBlock([first, ...rest]: string[], language: "en" | "nl", remark: (
     } else if (mark === "!") {
       double = /\b(double|dubbel)\b/i.test(text!);
       const wanted = /\d+/.exec(text!)?.[0];
+      if (wanted) minutes = BREAKS.find((m) => m >= Number(wanted)) ?? BREAKS.at(-1)!;
       if (wanted) seconds = TIME_CHOICES.find((t) => t >= Number(wanted)) ?? TIME_CHOICES.at(-1)!;
     } else options.push({ text: text!, right: mark === "*" });
   }
 
   const kinds = [options.length > 0, accepted.length > 0, estimate, truth !== undefined, ordered.length > 0, cloud].filter(Boolean).length;
   const slide = /^#+\s+(.*)$/.exec(prompt)?.[1];
-  if (kinds === 0 && slide) return { ...newQuestion("slide"), prompt: slide, note };
+  if (kinds === 0 && slide) return { ...newQuestion("slide"), prompt: slide, note, minutes };
   if (kinds === 0) return "has no answers.";
   if (kinds > 1) return "mixes different kinds of answers.";
   const common = { prompt, seconds, note };
@@ -223,7 +225,7 @@ export function asText(questions: Question[]): { text: string; left: number } {
     // A mark in front would make it an answer.
     const prompt = line(q.prompt).replace(/^([*\-=~>!+]\s+)+/, "");
     const fact = q.note && line(q.note) ? [`> ${line(q.note)}`] : [];
-    if (q.type === "slide") return prompt ? [[`# ${prompt}`, ...fact]] : [];
+    if (q.type === "slide") return prompt ? [[`# ${prompt}`, ...fact, ...(q.minutes ? [`! ${q.minutes} min`] : [])]] : [];
     const answers = answerLines(q);
     if (!prompt || !answers) return [];
     return [[prompt, ...answers, ...fact, ...(q.seconds !== 20 || q.double ? [`! ${q.seconds}${q.double ? " double" : ""}`] : [])]];
