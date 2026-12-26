@@ -282,6 +282,21 @@ it("does not clear a game that waited for a week and is played now", async () =>
   expect(await t.query(api.games.exists, { pin: other })).toBe(false);
 });
 
+it("knows a game of tonight that was made the day before", async () => {
+  const { t, pin, create, join, next, settle } = await setup();
+  await settle(20 * HOUR);
+  await t.mutation(api.games.inviteRemote, { owner, pin, code });
+  await t.mutation(api.games.claimRemote, { pin, code, key });
+  await next();
+  await t.mutation(api.games.end, { owner, pin });
+  const second = await create();
+  expect((await t.query(api.games.remote, { pin: second, key }))?.pin).toBe(second);
+  await join(ann, "Ann", second);
+  await next(second);
+  await t.mutation(api.games.end, { owner, pin: second });
+  expect((await t.query(api.games.evening, { owner, pin: second }))!.rounds).toBe(2);
+});
+
 it("counts rounds made in the afternoon to the evening they are played", async () => {
   const { t, pin, create, join, next, settle, game } = await setup();
   const second = await create();

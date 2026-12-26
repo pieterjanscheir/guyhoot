@@ -7,7 +7,7 @@ import { namesOf } from "@/components/RecentGames";
 import { Otter } from "@/components/Otter";
 import { SharePicture } from "@/components/SharePicture";
 import { Token, TOKENS } from "@/components/Token";
-import { ErrorText, useAction } from "@/components/ui";
+import { ErrorText, opened, useAction } from "@/components/ui";
 import { playAgain, saveQuiz, useEvening, useOpinions, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
 import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, together, wearsCrown } from "@/lib/engine";
@@ -44,6 +44,7 @@ export function Finale({ game }: { game: Game }) {
     const quiz = revengeQuiz(game.quiz, hard, { suffix: t("(revenge)"), description: t("The questions most of the room got wrong.") });
     await saveQuiz(quiz);
     router.push(`/edit/${quiz.id}`);
+    await opened();
   });
 
   const again = () => run(async () => {

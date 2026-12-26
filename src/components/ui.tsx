@@ -67,6 +67,9 @@ export function useAction() {
   return { run, queue, error, busy, setError };
 }
 
+/** At the end of an action that opens another page: until that is there, a second click would make another one. */
+export const opened = () => new Promise<void>((done) => { setTimeout(done, 1000); });
+
 export type Action = ReturnType<typeof useAction>;
 
 export function ErrorText({ children }: { children: React.ReactNode }) {

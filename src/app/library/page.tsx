@@ -9,7 +9,7 @@ import { OfferedLibrary, OtherDevice } from "@/components/OtherDevice";
 import { RecentGames, RunningGame } from "@/components/RecentGames";
 import { ShareQuiz } from "@/components/ShareQuiz";
 import { Scene } from "@/components/Scene";
-import { ConfirmButton, ErrorText, Logo, useAction } from "@/components/ui";
+import { ConfirmButton, ErrorText, Logo, opened, useAction } from "@/components/ui";
 import { createGame, deleteQuiz, saveQuiz, useQuizzes, useSharedIds } from "@/lib/backend";
 import { copyText } from "@/lib/copy";
 import { download } from "@/lib/download";
@@ -66,6 +66,7 @@ export default function Library() {
     const quiz = empty ?? newQuiz();
     if (!empty) await saveQuiz(quiz);
     router.push(`/edit/${quiz.id}`);
+    await opened();
   });
 
   return (
@@ -121,7 +122,7 @@ export default function Library() {
               <div className="mt-auto flex flex-wrap gap-2">
                 <button
                   className="btn btn-main" disabled={!ready || busy}
-                  onClick={() => run(async () => router.push(`/host/${await createGame(quiz.id)}`))}
+                  onClick={() => run(async () => { router.push(`/host/${await createGame(quiz.id)}`); await opened(); })}
                 >{t("Host")}</button>
                 <Link className="btn" href={`/edit/${quiz.id}`}>{t("Edit")}</Link>
                 {ready && <Link className="btn btn-quiet" href={`/practice/${quiz.id}`}>{t("Practise")}</Link>}

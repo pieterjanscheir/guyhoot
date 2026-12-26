@@ -38,6 +38,7 @@ function resumed(key: string, quiz: Quiz): Game | null {
   if (!saved || saved.edited !== quiz.updatedAt) return null;
   const { edited: _, asked, ...game } = saved;
   const questions = asked.flatMap((id) => quiz.questions.find((q) => q.id === id) ?? []);
+  if (questions.length < asked.length) return null;
   return { ...game, quiz: fresh({ ...quiz, questions }).quiz };
 }
 
@@ -47,11 +48,12 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   const key = place(share ?? quiz.id);
   const [game, setGame] = useState(() => resumed(key, quiz) ?? fresh(quiz));
   useEffect(() => {
-    const { quiz: { questions }, ...rest } = game;
-    tab.setItem(key, JSON.stringify({ ...rest, edited: quiz.updatedAt, asked: questions.map((q) => q.id) } satisfies Saved));
+    // The version this game was made of: someone may edit the quiz meanwhile.
+    const { quiz: { questions, updatedAt }, ...rest } = game;
+    tab.setItem(key, JSON.stringify({ ...rest, edited: updatedAt, asked: questions.map((q) => q.id) } satisfies Saved));
     // Whoever saw the result and comes back later starts again.
     return () => { if (game.phase === "finished") tab.removeItem(key); };
-  }, [key, game, quiz.updatedAt]);
+  }, [key, game]);
   const [cards, setCards] = useState(() => tab.getItem(CARDS) === quiz.id);
   const show = (on: boolean) => {
     setCards(on);

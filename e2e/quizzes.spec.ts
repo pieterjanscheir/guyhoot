@@ -638,6 +638,8 @@ test("without any storage someone can still play along, and is told why there ar
   await p.goto("/play/123456");
   await expect(p.getByRole("heading", { name: "Something fell in the water" })).toHaveCount(0);
   await expect(p.getByRole("link", { name: /./ }).first()).toBeVisible();
+  await p.goto("/library");
+  await expect(p.getByRole("heading", { name: "This browser may not remember anything" })).toBeVisible();
 });
 
 test("one damaged game does not take the library along", async ({ room }) => {
@@ -652,4 +654,57 @@ test("one damaged game does not take the library along", async ({ room }) => {
   const pin = await room.host(h, "Whole");
   await room.join(pin, "Ann");
   await start(h);
+});
+
+test("a double click opens one game", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Twice", "One?\n* yes\n- no");
+  await h.goto("/library");
+  const games = () => h.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("guyhoot:game:")).length);
+  const before = await games();
+  await h.getByRole("listitem").filter({ hasText: "Twice" }).getByRole("button", { name: "Host" }).dblclick();
+  await h.waitForURL(/\/host\/\d{6}/);
+  await expect(h.getByRole("button", { name: "Start" })).toBeVisible();
+  expect(await games()).toBe(before + 1);
+});
+
+test("practising starts again when the quiz was changed meanwhile", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Moving", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no\n\nThree?\n* yes\n- no");
+  const id = await h.evaluate(() => (JSON.parse(localStorage.getItem("guyhoot:quizzes")!) as { id: string; title: string }[]).find((q) => q.title === "Moving")!.id);
+  const p = await room.phone();
+  await p.goto(`/practice/${id}`);
+  for (let i = 0; i < 2; i++) {
+    await p.getByRole("button", { name: "yes" }).click();
+    await p.getByRole("button", { name: "Next question" }).click();
+  }
+  await expect(p.getByRole("heading", { name: "Three?" })).toBeVisible();
+  await h.goto(`/edit/${id}`);
+  await h.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(h.getByText("Saved", { exact: true })).toBeVisible();
+  await expect.poll(() => h.evaluate(() => localStorage.getItem("guyhoot:quizzes")!.includes("One?"))).toBe(false);
+  await p.getByRole("button", { name: "yes" }).click();
+  await p.reload();
+  await expect(p.getByRole("heading", { name: "Two?" })).toBeVisible();
+});
+
+test("after a key press the focus does not land on a button that does something else", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Safe", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no\n\nThree?\n* yes\n- no");
+  const active = () => h.evaluate(() => document.activeElement!.tagName + ":" + (document.activeElement!.matches("button") ? document.activeElement!.textContent : ""));
+  await h.getByRole("button", { name: "Delete", exact: true }).focus();
+  await h.keyboard.press("Enter");
+  await expect(h.getByRole("button", { name: /1\. .*One\?/ })).toHaveCount(0);
+  await expect.poll(active).toMatch(/^(MAIN:|BUTTON:(Delete|Undo))$/);
+
+  const pin = await room.host(h, "Safe");
+  await h.getByLabel("Play in teams").selectOption("2");
+  const ann = await room.join(pin, "Ann");
+  const team = ann.getByRole("button", { name: /^Shell/ });
+  await team.focus();
+  await ann.keyboard.press("Enter");
+  await h.getByLabel("Play in teams").selectOption("0");
+  await expect(team).toHaveCount(0);
+  await ann.waitForTimeout(200);
+  expect(await ann.evaluate(() => document.activeElement!.matches("button"))).toBe(false);
 });

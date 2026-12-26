@@ -148,7 +148,9 @@ async function hostedId(ctx: QueryCtx, pin: string, owner: string): Promise<Id<"
 const latestGames = (ctx: QueryCtx, owner: string, since = 0, until = Infinity) =>
   ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner).gt("createdAt", since).lte("createdAt", until)).order("desc").take(NEARBY_GAMES);
 
-const tonight = (ctx: QueryCtx, owner: string) => latestGames(ctx, owner, Date.now() - 2 * engine.SAME_EVENING_MS);
+/** A lobby may be made the day before it is played. What was tonight, the rules decide. */
+const MADE_BEFORE_MS = 2 * 24 * 60 * 60 * 1000;
+const tonight = (ctx: QueryCtx, owner: string) => latestGames(ctx, owner, Date.now() - MADE_BEFORE_MS);
 
 /** Points everyone who is waiting elsewhere with this host to this game. */
 async function bringAlong(ctx: MutationCtx, owner: string, pin: string) {
@@ -217,7 +219,7 @@ export const evening = query({
     const game = await findGame(ctx, pin);
     if (!game || game.owner !== owner) return null;
     // Rounds may be made in the afternoon, and played in another order.
-    const before = await latestGames(ctx, owner, game.phaseStartedAt - 2 * engine.SAME_EVENING_MS, game.phaseStartedAt);
+    const before = await latestGames(ctx, owner, game.phaseStartedAt - MADE_BEFORE_MS, game.phaseStartedAt);
     const finished = before.filter((g) => g.phase === "finished" && game.phaseStartedAt - g.phaseStartedAt < engine.SAME_EVENING_MS);
     return engine.evening(game, await Promise.all(finished.map(async (g) => ({ ...g, players: await loadPlayers(ctx, g._id) }))));
   },

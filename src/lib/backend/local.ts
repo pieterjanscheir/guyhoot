@@ -24,6 +24,8 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /* ---------- storage ---------- */
 
+const BLOCKED = "This browser may not remember anything";
+
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -39,6 +41,7 @@ function write(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
+    if (isBlocked()) throw new Error(BLOCKED);
     throw new Error("This browser's storage is full. Remove a few images or quizzes.");
   }
   listeners.forEach((l) => l());
@@ -96,14 +99,25 @@ function mutateGame(pin: string, change: (game: Game) => Game): Promise<void> {
 
 /* ---------- quizzes ---------- */
 
-const loadQuizzes = () => read<Quiz[]>(QUIZZES) ?? startQuizzes(currentLanguage());
+/**
+ * Null when nobody has any yet. What cannot be read is something else: with the
+ * first quizzes in its place, the next save would wipe out the library.
+ */
+function writtenQuizzes(raw: string | null): Quiz[] | null {
+  if (isBlocked()) throw new Error(BLOCKED);
+  const quizzes = parsed<Quiz[]>(raw);
+  if (raw !== null && !Array.isArray(quizzes)) throw new Error("The quizzes in this browser are damaged.");
+  return quizzes;
+}
+const loadQuizzes = () => writtenQuizzes(device.getItem(QUIZZES)) ?? startQuizzes(currentLanguage());
 
 export function useQuizzes(): Quiz[] | undefined {
-  const stored = useStored<Quiz[]>(QUIZZES);
+  const raw = useSyncExternalStore<string | null | undefined>(subscribe, () => device.getItem(QUIZZES), () => undefined);
+  const stored = useMemo(() => (raw === undefined ? undefined : writtenQuizzes(raw)), [raw]);
   const language = useLanguage();
   // From here on they stay what they are, also in another language.
   useEffect(() => {
-    if (stored === null) void exclusive(QUIZZES, () => { if (!read(QUIZZES)) write(QUIZZES, startQuizzes(language)); }).catch(() => {});
+    if (stored === null) void exclusive(QUIZZES, () => { if (device.getItem(QUIZZES) === null) write(QUIZZES, startQuizzes(language)); }).catch(() => {});
   }, [stored, language]);
   return useMemo(
     () =>

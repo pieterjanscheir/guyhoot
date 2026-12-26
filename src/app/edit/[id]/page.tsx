@@ -7,7 +7,7 @@ import { BorrowQuestions } from "@/components/BorrowQuestions";
 import { PasteQuestions } from "@/components/PasteQuestions";
 import { QuestionEditor } from "@/components/QuestionEditor";
 import { RunningGame } from "@/components/RecentGames";
-import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
+import { ErrorText, Logo, Notice, opened, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
 import { dropDraft, keepDraft, readDrafts } from "@/lib/drafts";
@@ -267,7 +267,7 @@ function Editor({ initial }: { initial: Quiz }) {
         {problems.length > 0 && <a href="#to-do" className="py-2 underline underline-offset-4">{t("{n} to do", { n: problems.length })}</a>}
         <button
           className="btn btn-main" disabled={problems.length > 0 || busy}
-          onClick={() => run(async () => { await picture.current; await flush(); go(`/host/${await createGame(quiz.id)}`); })}
+          onClick={() => run(async () => { await picture.current; await flush(); go(`/host/${await createGame(quiz.id)}`); await opened(); })}
         >{t("Host this quiz")}</button>
       </header>
       {error && (

@@ -14,6 +14,10 @@ export const focused = () => (lost() ? held : document.activeElement as HTMLElem
 
 const CONTROLS = "button, select";
 const controls = (within: Element) => [...within.querySelectorAll<HTMLElement>(CONTROLS)].filter((el) => !el.matches("[data-next]"));
+const named = (el: Element) => el.getAttribute("aria-label") ?? el.textContent;
+
+/** Everything around a page: a button there has nothing to do with one that went away. */
+const PAGE = "main, dialog, [data-host]";
 
 /** Where a button stands in everything around it, from near to far, to find what takes its place. */
 function places(el: HTMLElement): { around: Element; at: number }[] {
@@ -21,7 +25,7 @@ function places(el: HTMLElement): { around: Element; at: number }[] {
   for (let around = el.parentElement; around && around !== document.body; around = around.parentElement) {
     found.push({ around, at: controls(around).indexOf(el) });
     // Not further, or it would go to a button of another page.
-    if (around.matches("main, dialog, [data-host]")) break;
+    if (around.matches(PAGE)) break;
   }
   return found;
 }
@@ -37,20 +41,33 @@ const step = () => document.querySelector<HTMLElement>("[data-step]")?.dataset.s
 export function useKeptFocus() {
   useEffect(() => {
     let where: ReturnType<typeof places> = [];
+    let name: string | null = null;
+    let alike = false;
     let during: string | undefined;
     const take = () => {
       held = keys ? document.activeElement!.closest<HTMLElement>(CONTROLS) : null;
       where = held ? places(held) : [];
+      name = held && named(held);
+      alike = !!held?.closest("[data-alike]");
       during = step();
     };
     /** Where to go on when the button itself is gone. */
     const instead = (): HTMLElement | null => {
       const near = () => {
-        for (const { around, at } of where) {
-          const all = around.isConnected ? controls(around) : [];
-          if (all.length > 0) return all[Math.min(Math.max(at, 0), all.length - 1)]!;
+        for (const [i, { around, at }] of where.entries()) {
+          if (!around.isConnected) continue;
+          const all = controls(around).filter((el) => el.checkVisibility?.() ?? true);
+          // Right beside it, or in a list where all do the same. Elsewhere only one that is called the same:
+          // Enter again may not leave the game, or open another quiz.
+          const beside = i === 0 && !around.matches(PAGE);
+          const fits = beside ? all : all.filter((el) => (alike ? el.closest("[data-alike]") : named(el) === name));
+          if (fits.length > 0) return fits[Math.min(Math.max(at, 0), fits.length - 1)]!;
         }
-        return null;
+        const page = where.at(-1)?.around;
+        if (!page?.isConnected || !page.matches("main")) return null;
+        // Nothing to press by accident, and Tab goes on from here.
+        page.setAttribute("tabindex", "-1");
+        return page as HTMLElement;
       };
       const dialog = document.querySelector("dialog[open]");
       if (dialog && !where.some(({ around }) => around === dialog)) return dialog.querySelector("button");

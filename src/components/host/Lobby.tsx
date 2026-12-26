@@ -101,7 +101,7 @@ type Moves = { teams?: number; onMove?: (id: string, team: number) => void };
 
 function Branch({ players, crowded, onRemove, ...moves }: { players: Player[]; crowded: boolean; onRemove: (id: string) => void } & Moves) {
   return (
-    <ul className={`flex flex-wrap justify-center ${crowded ? "gap-x-1 gap-y-2" : "gap-x-3 gap-y-6"}`}>
+    <ul data-alike className={`flex flex-wrap justify-center ${crowded ? "gap-x-1 gap-y-2" : "gap-x-3 gap-y-6"}`}>
       {players.map((p) => <Seat key={p.id} player={p} crowded={crowded} onRemove={() => onRemove(p.id)} {...moves} />)}
     </ul>
   );

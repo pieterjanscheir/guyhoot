@@ -655,6 +655,8 @@ export const dutchMessages: Record<string, string> = {
   "Your library is full. Delete a quiz first.": "Je verzameling is vol. Verwijder eerst een quiz.",
   "That picture or sound could not be found.": "Die foto of dat geluid is niet gevonden.",
   "The picture or sound could not be uploaded.": "De foto of het geluid kon niet verstuurd worden.",
+  "This browser may not remember anything": "Deze browser mag niets onthouden",
+  "The quizzes in this browser are damaged.": "De quizzen in deze browser zijn beschadigd.",
   "This browser's storage is full. Remove a few images or quizzes.": "De opslag van deze browser is vol. Verwijder een paar foto's of quizzen.",
   "This quiz was changed on another device, so your last edit is not saved. Reload to see the newest version.": "Deze quiz is op een ander toestel veranderd, dus je laatste wijziging is niet bewaard. Herlaad om de nieuwste versie te zien.",
   "That file is not a quiz from this app.": "Dat bestand is geen quiz van deze app.",

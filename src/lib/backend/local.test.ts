@@ -25,6 +25,19 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { languages: ["en"],});
 });
 
+it("does not write over a library it cannot read", async () => {
+  localStorage.setItem("guyhoot:quizzes", '[{"id":"mine","ti');
+  const quiz = { id: "new", title: "New", emoji: "", description: "", questions: [], createdAt: 1, updatedAt: 1 } as unknown as Quiz;
+  await expect(local.saveQuiz(quiz)).rejects.toThrow(/damaged/);
+  await expect(local.createGame("mine")).rejects.toThrow(/damaged/);
+  expect(localStorage.getItem("guyhoot:quizzes")).toBe('[{"id":"mine","ti');
+});
+
+it("says so when a browser may not remember anything", async () => {
+  vi.stubGlobal("localStorage", new Proxy({}, { get: () => { throw new Error("SecurityError"); } }));
+  await expect(local.createGame("sample-belgium")).rejects.toThrow("This browser may not remember anything");
+});
+
 describe("a game in this browser", () => {
   it("asks afterwards how it was", async () => {
     const pin = await local.createGame("sample-belgium");

@@ -7,7 +7,7 @@ import { Deadline } from "@/components/Deadline";
 import { forgetResult, Practice } from "@/components/Practice";
 import { Scene } from "@/components/Scene";
 import { Scores } from "@/components/Scores";
-import { ErrorText, Logo, Notice, useAction } from "@/components/ui";
+import { ErrorText, Logo, Notice, opened, useAction } from "@/components/ui";
 import { adoptQuiz, useSharedQuiz } from "@/lib/backend";
 import { asking, quizProblems } from "@/lib/engine";
 import { duplicateQuiz } from "@/lib/quiz";
@@ -43,6 +43,7 @@ export default function SharedQuiz() {
   const add = () => run(async () => {
     await adoptQuiz(duplicateQuiz(quiz, quiz.title));
     router.push("/library");
+    await opened();
   });
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-5 py-6">
