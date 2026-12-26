@@ -530,7 +530,7 @@ export const review = query({
 });
 
 export const join = mutation({
-  args: { pin: v.string(), id: v.string(), name: v.string(), look, bot: v.optional(v.boolean()) },
+  args: { pin: v.string(), id: v.string(), name: v.string(), look, bot: v.optional(v.boolean()), team: v.optional(v.number()) },
   handler: async (ctx, { pin, ...input }) => {
     const doc = await need(ctx, pin);
     // Ids become object keys in `host`, and Convex refuses some keys. This is what newId() makes.

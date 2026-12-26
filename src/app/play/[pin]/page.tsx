@@ -275,7 +275,7 @@ function NextGame({ pin, me }: { pin: string; me: PlayerView["me"] }) {
   const router = useRouter();
   const { run, error, busy } = useAction();
   const go = () => run(async () => {
-    if (!seatInTab(pin)) takeSeat(pin, await joinGame(pin, { name: me.name, look: me.look }));
+    if (!seatInTab(pin)) takeSeat(pin, await joinGame(pin, { name: me.name, look: me.look, team: me.team }));
     router.push(`/play/${pin}`);
   });
   return (

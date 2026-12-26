@@ -87,17 +87,17 @@ export function showModal(dialog: HTMLDialogElement) {
 }
 
 /** Whether something was tapped once and waits for the second tap. Not for long. */
-export function useAsking() {
+export function useAsking(ms = 3000) {
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!asking) return;
-    const timer = setTimeout(() => setAsking(false), 3000);
+    const timer = setTimeout(() => setAsking(false), ms);
     return () => clearTimeout(timer);
-  }, [asking]);
+  }, [asking, ms]);
   return [asking, setAsking] as const;
 }
 
-/** Button that asks once more before doing something destructive. */
+/** Button that asks once more before doing something destructive. Just after it came or asked it does nothing: taps meant for what stood there before. */
 export function ConfirmButton({ onConfirm, children, confirm, label, disabled, className = "" }: {
   onConfirm: () => void;
   children: React.ReactNode;
@@ -108,14 +108,22 @@ export function ConfirmButton({ onConfirm, children, confirm, label, disabled, c
   className?: string;
 }) {
   const [asking, setAsking] = useAsking();
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 600);
+    return () => clearTimeout(timer);
+  }, [asking]);
   return (
     <button
       type="button"
+      aria-disabled={!settled || undefined}
       disabled={disabled}
       aria-label={asking ? undefined : label}
       className={`btn ${className} ${asking ? "!bg-bad !text-bark" : ""}`}
       onClick={() => {
+        if (!settled) return;
         if (asking) onConfirm();
+        setSettled(false);
         setAsking(!asking);
       }}
     >

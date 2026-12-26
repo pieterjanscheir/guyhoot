@@ -183,7 +183,7 @@ function Host({ game }: { game: Game }) {
         <FullScreen />
         <Icon name={muted ? t("Sound off") : t("Sound on")} on={!muted} onClick={toggleMuted}>{muted ? "🔇" : "🔊"}</Icon>
         {phase !== "finished" && phase !== "lobby" && (
-          <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => queue(() => endGame(pin))}>{t("End game")}</ConfirmButton>
+          <ConfirmButton key={`${phase}:${index}`} className="btn-quiet" confirm={t("End it now?")} onConfirm={() => queue(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}
         {label && <button data-next aria-disabled={held || undefined} className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && rest === null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>

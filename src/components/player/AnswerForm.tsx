@@ -121,11 +121,12 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
                 className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap content-end items-end gap-2" : `flex-1 items-center text-left ${option.text.length > (narrow ? 20 : 50) ? "" : "min-[18rem]:max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
               >
                 {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${question.options.length > 4 ? "h-[8dvh]" : "h-[15dvh]"}`} />}
-                <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />
+                {/* In place of the sign: on the right the clock may cover it. */}
+                {on && order
+                  ? <span className={`grid shrink-0 place-items-center rounded-full bg-bark text-paper ${pictures || narrow ? "size-9" : "size-12"}`} aria-label={t("number {n}", { n: picked.indexOf(option.id) + 1 })}>{picked.indexOf(option.id) + 1}</span>
+                  : <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />}
                 <span className={pictures ? "min-w-0 flex-1 self-center text-left break-words hyphens-auto" : "min-w-0 break-words hyphens-auto"}>{question.type === "boolean" ? message(option.text) : option.text}</span>
-                {on && (order
-                  ? <span className="ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-bark text-paper" aria-label={t("number {n}", { n: picked.indexOf(option.id) + 1 })}>{picked.indexOf(option.id) + 1}</span>
-                  : <span className="ml-auto pr-2" aria-hidden>✓</span>)}
+                {on && !order && <span className="ml-auto pr-2" aria-hidden>✓</span>}
               </button>
             );
           })}

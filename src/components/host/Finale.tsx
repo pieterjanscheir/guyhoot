@@ -57,14 +57,17 @@ export function Finale({ game }: { game: Game }) {
   }, [game.again, known, router]);
 
   const save = () => {
+    const scored = questions.filter((r) => isScored(r.question));
     const rows: (string | number)[][] = [
-      [t("Rank"), t("Name"), ...(game.teams ? [t("Team")] : []), t("Shells"), t("Right answers"), t("Best streak"), ...questions.map((r) => r.question.prompt)],
+      [t("Rank"), t("Name"), ...(game.teams ? [t("Team")] : []), t("Shells"), t("Right answers"), t("Best streak"), ...questions.map((r) => r.question.prompt), ...scored.map((r) => `✓ ${r.question.prompt}`)],
       ...ranked.map(({ player, rank }) => [
         rank, player.name, ...(game.teams ? [t(TOKENS[player.team ?? 0]!.name)] : []), player.score, player.correctCount, player.bestStreak,
         ...questions.map(({ question }) => {
           const a = game.answers[question.id]?.[player.id];
           return !a ? "" : question.type === "estimate" ? Number(a.text) : inWords(question, a, message);
         }),
+        // One or nothing, so a column adds up.
+        ...scored.map(({ question }) => (game.answers[question.id]?.[player.id]?.correct ? 1 : 0)),
       ]),
     ];
     download(`${game.quiz.title} ${t("results")}.csv`, `\ufeff${csv(rows, language)}`, "text/csv;charset=utf-8");

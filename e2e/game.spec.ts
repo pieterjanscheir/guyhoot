@@ -153,6 +153,18 @@ test("the big screen says who was first", async ({ room }) => {
   await expect(h.getByText(/^⚡ Bo was first, in \d+\.\d s$/)).toBeVisible();
 });
 
+test("tapping on and on does not end the game", async ({ room }) => {
+  const h = await room.open({ width: 820, height: 1180 });
+  await room.join(await room.host(h, BELGIUM), "Ann");
+  await h.getByRole("button", { name: "Start" }).click();
+  const box = (await h.getByRole("button", { name: "Skip ahead" }).boundingBox())!;
+  for (let i = 0; i < 4; i++) {
+    await h.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await h.waitForTimeout(200);
+  }
+  await expect(h.getByText("Question 1 of")).toBeVisible();
+});
+
 test("teams and shuffle", async ({ room }) => {
   const h = await room.open();
   const pin = await room.host(h, BELGIUM);
@@ -160,6 +172,11 @@ test("teams and shuffle", async ({ room }) => {
   await h.getByLabel("Play in teams").selectOption("3");
   await ann.getByRole("button", { name: /Starfish/ }).click();
   await expect(ann.locator("[aria-pressed=true]", { hasText: "Starfish" })).toBeVisible();
+  // The big screen can do that too, for a child who does not find it.
+  await h.getByRole("button", { name: "Remove Ann" }).click();
+  await accessible(h, "moving someone to another team");
+  await h.getByRole("button", { name: "Move Ann to team Shell" }).click();
+  await expect(ann.locator("[aria-pressed=true]", { hasText: "Shell" })).toBeVisible();
   await rules(h);
   await h.getByRole("button", { name: "Shuffle" }).click();
   await expect(h.getByText("Shuffled")).toBeVisible();
@@ -178,6 +195,9 @@ test("teams and shuffle", async ({ room }) => {
   await h.waitForURL((url) => !url.pathname.endsWith(pin));
   await expect(h.getByText("Shuffled ✓ · Speed does not count · Double time")).toBeVisible();
   await expect(h.getByLabel("Play in teams")).toHaveValue("3");
+  // Everyone goes back to their own team.
+  await ann.getByRole("button", { name: "Join the next game" }).click();
+  await expect(ann.locator("[aria-pressed=true]", { hasText: "Shell" })).toBeVisible();
 });
 
 test("a question that turns out to be wrong", async ({ room }) => {

@@ -396,7 +396,7 @@ export function useDoor(pin: string): Door | null | undefined {
 
 export async function joinGame(
   pin: string,
-  input: { name: string; look: Look; bot?: boolean },
+  input: { name: string; look: Look; bot?: boolean; team?: number },
 ): Promise<string> {
   const id = newId();
   await mutateGame(pin, (g) => engine.join(g, { id, ...input }, Date.now()));

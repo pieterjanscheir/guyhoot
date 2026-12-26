@@ -369,7 +369,7 @@ export function useDoor(pin: string): Door | null | undefined {
 
 export async function joinGame(
   pin: string,
-  input: { name: string; look: Look; bot?: boolean },
+  input: { name: string; look: Look; bot?: boolean; team?: number },
 ): Promise<string> {
   const id = newId();
   // Above all when the next game appears on every phone at once. The id makes a retry safe.

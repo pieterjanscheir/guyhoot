@@ -41,7 +41,7 @@ const step = fc.oneof(
   { weight: 16, arbitrary: fc.record({ do: fc.constant("answer" as const), who, pick: fc.subarray(["a", "b", "c", "d"], { minLength: 1 }), turn: fc.nat(3), text: fc.constantFrom("owl", "Owls", "9", "12", "40"), hoot: fc.boolean() }) },
   // Never at the very moment a clock runs out: that may go either way.
   { weight: 3, arbitrary: fc.record({ do: fc.constant("wait" as const), ms: fc.constantFrom(137, 5300, 33_300) }) },
-  { weight: 3, arbitrary: fc.record({ do: fc.constant("join" as const), who }) },
+  { weight: 3, arbitrary: fc.record({ do: fc.constant("join" as const), who, team: fc.option(fc.integer({ min: -1, max: 4 }), { nil: undefined }) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("leave" as const), who }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("move" as const), who, to: who }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("auto" as const, "calm" as const, "roomy" as const, "dice" as const, "lock" as const, "apart" as const), on: fc.boolean() }) },
@@ -93,7 +93,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 + RUNS 
           case "wait": return [() => wait(s.ms), () => twin];
           case "advance": return [() => t.mutation(api.games.advance, { ...host, from: { phase: twin.phase, index: twin.index } }), () => engine.advance(twin, now)];
           case "join": {
-            const input = { id: playerId, name: `P${s.who}`, look };
+            const input = { id: playerId, name: `P${s.who}`, look, team: s.team };
             return [() => t.mutation(api.games.join, { pin, ...input }), () => (twin.players[playerId] ? twin : engine.join(twin, input, now))];
           }
           case "leave": return [() => t.mutation(api.games.leave, { pin, playerId }), () => engine.removePlayer(twin, playerId, now)];
@@ -129,7 +129,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 + RUNS 
       await t.mutation(api.games.setCalm, { owner, pin, calm: true });
       twin = engine.setCalm(twin, true);
       const played = steps.filter((s) => s.do !== "calm");
-      for (const s of [{ do: "join" as const, who: 0 }, { do: "join" as const, who: 1 }, ...played]) {
+      for (const s of [{ do: "join" as const, who: 0, team: undefined }, { do: "join" as const, who: 1, team: 1 }, ...played]) {
         const [server, local] = both(s);
         const earlier = twin;
         const said = await server().then(() => null, (e: { data?: string; message: string }) => e.data ?? e.message);

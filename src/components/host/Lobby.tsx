@@ -5,7 +5,7 @@ import { Otter } from "@/components/Otter";
 import { RunningGame } from "@/components/RecentGames";
 import { Token, TOKENS } from "@/components/Token";
 import { useAsking, type Action } from "@/components/ui";
-import { libraryLink, removePlayer, setApart, setCalm, setDice, setLength, setLocked, setRoomy, setTeams, shuffleGame } from "@/lib/backend";
+import { libraryLink, pickTeam, removePlayer, setApart, setCalm, setDice, setLength, setLocked, setRoomy, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
 import { asking, LENGTHS, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
 import { JoinCode } from "./Room";
@@ -84,7 +84,7 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
               {Array.from({ length: game.teams }, (_, team) => (
                 <section key={team} className="rounded-2xl bg-pine p-4">
                   <h2 className="mb-3 flex items-center gap-3 text-2xl font-bold"><Token index={team} />{t("Team {name}", { name: t(TOKENS[team]!.name) })}</h2>
-                  <Branch players={players.filter((p) => p.team === team)} crowded={players.length > 12} onRemove={remove} />
+                  <Branch players={players.filter((p) => p.team === team)} crowded={players.length > 12} onRemove={remove} teams={game.teams} onMove={(id, to) => void queue(() => pickTeam(game.pin, id, to))} />
                 </section>
               ))}
             </div>
@@ -93,18 +93,20 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
   );
 }
 
-function Branch({ players, crowded, onRemove }: { players: Player[]; crowded: boolean; onRemove: (id: string) => void }) {
+type Moves = { teams?: number; onMove?: (id: string, team: number) => void };
+
+function Branch({ players, crowded, onRemove, ...moves }: { players: Player[]; crowded: boolean; onRemove: (id: string) => void } & Moves) {
   return (
     <ul className={`flex flex-wrap justify-center ${crowded ? "gap-x-1 gap-y-2" : "gap-x-3 gap-y-6"}`}>
-      {players.map((p) => <Seat key={p.id} player={p} crowded={crowded} onRemove={() => onRemove(p.id)} />)}
+      {players.map((p) => <Seat key={p.id} player={p} crowded={crowded} onRemove={() => onRemove(p.id)} {...moves} />)}
     </ul>
   );
 }
 
-function Seat({ player: { name, look }, crowded, onRemove }: { player: Player; crowded: boolean; onRemove: () => void }) {
+function Seat({ player: { id, name, look, team }, crowded, onRemove, teams = 0, onMove }: { player: Player; crowded: boolean; onRemove: () => void } & Moves) {
   const t = useT();
   // A finger lands on an otter easily, and there is no way back.
-  const [sure, setSure] = useAsking();
+  const [sure, setSure] = useAsking(teams ? 8000 : 3000);
   const label = sure ? t("Remove {name}?", { name }) : t("Remove {name}", { name });
   return (
     <li className="animate-pop">
@@ -113,6 +115,13 @@ function Seat({ player: { name, look }, crowded, onRemove }: { player: Player; c
         <span className="block h-2 rounded-full bg-wave" />
         <span className={`mt-1 line-clamp-2 leading-tight font-bold break-words ${crowded ? "text-sm" : "text-lg"}`}>{sure ? t("Remove?") : name}</span>
       </button>
+      {sure && teams > 0 && (
+        <div className="mt-1 flex justify-center gap-1">
+          {Array.from({ length: teams }, (_, to) => to !== team && (
+            <button key={to} className="cursor-pointer rounded-lg p-0.5" title={t("Move {name} to team {team}", { name, team: t(TOKENS[to]!.name) })} aria-label={t("Move {name} to team {team}", { name, team: t(TOKENS[to]!.name) })} onClick={() => onMove?.(id, to)}><Token index={to} className="size-8" /></button>
+          ))}
+        </div>
+      )}
     </li>
   );
 }

@@ -73,7 +73,7 @@ export function Round({ game }: { game: Game }) {
     );
 
   return (
-    <main className={`flex flex-1 flex-col ${full ? "gap-4 pt-4 pb-1" : "gap-6 py-6"} low:gap-3 low:py-1`}>
+    <main className={`flex flex-1 flex-col ${full ? "gap-4 pt-4 pb-1 max-sm:gap-6" : "gap-6 py-6"} low:gap-3 low:py-1`}>
       <div className="relative flex items-center gap-6">
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
         {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}

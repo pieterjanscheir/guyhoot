@@ -231,6 +231,13 @@ describe("teams", () => {
       g = say(g, id, 10000, [c], big);
     expect(e.summary(e.endGame(g, 11000))).toMatchObject({ winners: [], winningTeams: [1], players: 4 });
   });
+  it("seats someone in the team of the game before, when there is one", () => {
+    const lobby = e.setTeams(e.createGame(quiz, "123456", 0), 2);
+    const team = (wanted?: number) => e.join(lobby, { id: "x", name: "X", look, team: wanted }, 0).players.x!.team;
+    expect([undefined, 0, 1, 2, -1, 0.5, Number.NaN].map(team)).toEqual([0, 0, 1, 0, 0, 0, 0]);
+    expect(e.join(e.createGame(quiz, "123456", 0), { id: "x", name: "X", look, team: 1 }, 0).players.x).not.toHaveProperty("team");
+  });
+
   it("can be switched off and ignores empty teams", () => {
     const g = e.setTeams(start("Ann"), 4);
     expect(e.teamRanking(g)).toHaveLength(1);

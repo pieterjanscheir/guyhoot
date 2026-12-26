@@ -198,7 +198,7 @@ const readable = (name: string) => name.normalize("NFC").replace(/\p{Default_Ign
 
 export function join(
   game: Game,
-  input: { id: string; name: string; look: Look; bot?: boolean },
+  input: { id: string; name: string; look: Look; bot?: boolean; team?: number },
   now: number,
 ): Game {
   const name = shortName(input.name.replace(/\s+/g, " ").trim());
@@ -226,7 +226,8 @@ export function join(
     bigHootOn: null,
     previousRank: null,
     joinedAt: now,
-    ...(game.teams && { team: smallestTeam(game.teams, Object.values(game.players)) }),
+    // From a game before this one everyone goes back to their own team.
+    ...(game.teams && { team: Array.from({ length: game.teams }, (_, i) => i).find((i) => i === input.team) ?? smallestTeam(game.teams, Object.values(game.players)) }),
   };
   return { ...game, players: { ...game.players, [input.id]: player } };
 }

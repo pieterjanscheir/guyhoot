@@ -95,6 +95,7 @@ export const dutch = {
   "Great": "Geweldig",
   "Nice": "Leuk",
   "Not my thing": "Niets voor mij",
+  "Move {name} to team {team}": "Zet {name} bij team {team}",
   "Your team": "Jouw team",
   "{n} in": "{n} erbij",
   "Pick every right answer, then send.": "Kies alle juiste antwoorden en verstuur ze.",
