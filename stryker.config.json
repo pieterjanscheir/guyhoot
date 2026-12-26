@@ -6,6 +6,8 @@
   "mutate": [
     "src/lib/clip.ts",
     "src/lib/engine.ts",
+    "src/lib/bubbles.ts",
+    "src/lib/hash.ts",
     "src/lib/haze.ts",
     "src/lib/number.ts",
     "src/lib/quiz-text.ts",
