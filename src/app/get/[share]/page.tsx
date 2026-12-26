@@ -40,8 +40,8 @@ export default function SharedQuiz() {
         {quiz.description && <p className="mt-2 text-lg break-words">{quiz.description}</p>}
         <p className="mt-2 text-mist">{t("{questions}, shared with you", { questions: t(asking(quiz.questions) === 1 ? "{n} question" : "{n} questions", { n: asking(quiz.questions) }) })}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button className="btn btn-main" disabled={busy} onClick={add}>{t("Add to my quizzes")}</button>
-          {quizProblems(quiz).length === 0 && <button className="btn" disabled={busy} onClick={() => setPractising(quiz)}>{t("Practise alone")}</button>}
+          {quizProblems(quiz).length === 0 && <button className="btn btn-main" disabled={busy} onClick={() => setPractising(quiz)}>{t("Practise alone")}</button>}
+          <button className="btn" disabled={busy} onClick={add}>{t("Add to my quizzes")}</button>
         </div>
         <ErrorText>{error}</ErrorText>
         <p className="mt-4 text-sm text-mist">{t("You get your own copy to host and change.")}</p>

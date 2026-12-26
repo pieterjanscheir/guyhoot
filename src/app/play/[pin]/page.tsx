@@ -142,7 +142,7 @@ function JoinForm({ pin, door, onJoined }: { pin: string; door: Door; onJoined: 
       {back}
       <Otter look={look} className="mx-auto size-40 max-w-full animate-bob" />
       <div className="grid grid-cols-3 gap-2">
-        <button className="btn flex-col gap-0" onClick={() => cycle("body", BODIES.length)}><span>{t("Fur")}</span><span className="h-2 w-8 rounded-full" style={{ background: BODIES[look.body] }} /></button>
+        <button className="btn flex-col gap-0" aria-label={`${t("Fur")} ${look.body + 1}`} onClick={() => cycle("body", BODIES.length)}><span>{t("Fur")}</span><span className="h-2 w-8 rounded-full" style={{ background: BODIES[look.body] }} /></button>
         <button className="btn flex-col gap-0" onClick={() => cycle("eyes", EYES.length)}><span>{t("Eyes")}</span><span className="text-xs font-normal text-mist">{t(EYES[look.eyes]!)}</span></button>
         <button className="btn flex-col gap-0" onClick={() => cycle("hat", HATS.length)}><span>{t("Extra")}</span><span className="text-xs font-normal text-mist">{t(HATS[look.hat]!)}</span></button>
       </div>

@@ -139,6 +139,7 @@ export const dutch = {
   "To look at again": "Nog eens te bekijken",
   "Practise that one again": "Oefen die opnieuw",
   "Practise those {n} again": "Oefen die {n} opnieuw",
+  "Once per game, before you answer. All right doubles your shells, anything wrong costs 50.": "Eén keer per spel, vóór je antwoordt. Alles juist verdubbelt je schelpen, iets fout kost er 50.",
   "Flashcards": "Flitskaarten",
   "{n} cards to go": "Nog {n} kaarten",
   "{n} card to go": "Nog {n} kaart",

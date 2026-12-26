@@ -97,30 +97,60 @@ test("extra time, a name from the dice, and answering with the keyboard", async 
 
 test("learning with flashcards", async ({ room }) => {
   const h = await room.phone();
-  await write(h, "Cards", "Capital?\n* Brussels\n- Ghent\n\nFavourite?\n- Red\n- Blue\n\nOldest first?\n+ Zebra\n+ Mole\n+ Ant\n> True story");
+  await write(h, "Cards", "Capital?\n* Brussels\n- Ghent\n\nFavourite?\n- Red\n- Blue\n\nSmall to large?\n+ Ant\n+ Mole\n+ Zebra\n> True story");
   await h.goto("/library");
   await h.getByRole("listitem").filter({ hasText: "Cards" }).first().getByRole("link", { name: "Practise" }).click();
   await h.getByRole("button", { name: "Flashcards" }).click();
   await expect(h.getByText("2 cards to go")).toBeVisible();
-  await expect(h.getByText("Brussels · Ghent")).toBeVisible();
-  await h.getByRole("button", { name: "Turn over" }).click();
+  await expect(h.getByRole("listitem")).toHaveText(["Brussels", "Ghent"]);
+  const turn = h.getByRole("button", { name: "Turn over" });
+  const knew = h.getByRole("button", { name: "Knew it" });
+  // A second tap in the same place does nothing.
+  await turn.dblclick({ position: { x: 300, y: 20 } });
+  await expect(knew).toBeEnabled();
   await accessible(h, "a flashcard");
   await h.getByRole("button", { name: "Not yet" }).click();
   // Not in the order that is the answer.
-  await expect(h.getByText("Ant · Mole · Zebra")).toBeVisible();
+  await expect(h.getByRole("listitem")).toHaveCount(3);
+  expect(await h.getByRole("listitem").allTextContents()).not.toEqual(["Ant", "Mole", "Zebra"]);
+  await expect(turn).toBeEnabled();
   await h.keyboard.press("Enter");
-  await expect(h.getByText("Zebra → Mole → Ant")).toBeVisible();
+  await expect(h.getByText("Ant → Mole → Zebra")).toBeVisible();
   await expect(h.getByText("True story")).toBeVisible();
+  await expect(knew).toBeEnabled();
   await h.keyboard.press("Enter");
   await expect(h.getByRole("heading", { name: "Capital?" })).toBeVisible();
-  await h.getByRole("button", { name: "Turn over" }).click();
-  await h.getByRole("button", { name: "Knew it" }).click();
+  // Looking at the questions or a reload does not start over.
+  await h.getByRole("button", { name: "Questions" }).click();
+  await expect(h.getByRole("button", { name: "Brussels" })).toBeVisible();
+  await h.getByRole("button", { name: "Flashcards" }).click();
+  await h.reload();
+  await expect(h.getByText("1 card to go")).toBeVisible();
+  await turn.click();
+  await knew.click();
+  await expect(h.getByRole("heading", { name: "You know them all" })).toBeFocused();
   await expect(h.getByText("1 of 2 at the first try")).toBeVisible();
   await h.getByRole("button", { name: "Only the hard ones again" }).click();
   await expect(h.getByText("1 card to go")).toBeVisible();
-  // The questions are still where they were.
-  await h.getByRole("button", { name: "Questions" }).click();
-  await expect(h.getByRole("button", { name: "Brussels" })).toBeVisible();
+});
+
+test("what is typed when the time runs out goes along", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Late", "Capital?\n= Brussels\n! 10\n\nBoth?\n* One\n* Two\n- Three");
+  const pin = await room.host(h, "Late");
+  const [a, b] = [await room.join(pin, "Ann"), await room.join(pin, "Bo")];
+  await start(h);
+  await a.getByLabel("Your answer").fill("brussels");
+  await expect(a.getByText("Spot on")).toBeVisible({ timeout: 15_000 });
+  await expect(b.getByText("Time flew by")).toBeVisible();
+  for (let i = 0; i < 2; i++) await h.locator("[data-next]").click();
+  await a.getByRole("button", { name: "One" }).click();
+  await a.getByRole("button", { name: "Send" }).click();
+  await b.getByRole("button", { name: "Three" }).click();
+  await b.getByRole("button", { name: "Send" }).click();
+  await expect(a.getByText("Partly right")).toBeVisible();
+  await expect(a.getByText("You said: One")).toBeVisible();
+  await expect(b.getByText("You said: Three")).toBeVisible();
 });
 
 test("practising alone, and once more what went wrong", async ({ room, browserName }) => {

@@ -8,6 +8,7 @@ import { PictureBoard } from "@/components/PictureBoard";
 import { SlowPicture } from "@/components/SlowPicture";
 import { Token } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
+import { serverNow } from "@/lib/backend";
 import { isScored, isTyped, MAX_WORD, optionForKey } from "@/lib/engine";
 import { placeText, readPlace } from "@/lib/spot";
 import { play } from "@/lib/sound";
@@ -45,6 +46,21 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
     setPicked(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
   };
 
+  const ready = typed ? !!text.trim() : order ? picked.length === question.options.length : picked.length > 0;
+  // What is ready when the time runs out goes along, a moment early so that it arrives. Without the Big Splash: nobody pressed Send.
+  const last = useRef(() => {});
+  useEffect(() => {
+    last.current = () => {
+      if (!collect && !typed || busy || !ready) return;
+      void run(() => onAnswer({ questionId: question.id, choices: picked, text, bigHoot: false }).catch(() => {}));
+    };
+  });
+  useEffect(() => {
+    if (view.phaseEndsAt === null) return;
+    const timer = setTimeout(() => last.current(), view.phaseEndsAt - serverNow() - 150);
+    return () => clearTimeout(timer);
+  }, [view.phaseEndsAt]);
+
   // On a laptop the number keys answer too.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
@@ -64,10 +80,10 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
   }, []);
 
   return (
-    <form className="flex flex-1 animate-rise flex-col gap-4" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
+    <form aria-labelledby="question" className="flex flex-1 animate-rise flex-col gap-4" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
       {/* Stays in sight when the options need scrolling. */}
       {view.phaseEndsAt !== null && <div className="sticky top-2 z-10 -mb-4 flex h-0 justify-end"><span className={`h-fit rounded-full px-3 py-1 text-xl font-extrabold tabular-nums shadow-md ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>{seconds}</span></div>}
-      <h1 className={`font-bold break-words hyphens-auto ${question.prompt.length > 120 ? "text-lg" : "text-2xl"}`}><span aria-hidden className="float-right h-6 w-16" />{question.prompt}</h1>
+      <h1 id="question" className={`font-bold break-words hyphens-auto ${question.prompt.length > 120 ? "text-lg" : "text-2xl"}`}><span aria-hidden className="float-right h-9 w-16" />{question.prompt}</h1>
       {question.clip && <ClipPlayer src={question.clip} playing className="mx-auto" />}
       {question.image && question.type !== "pin" && (question.slow
         ? <SlowPicture src={question.image} startedAt={view.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[26vh]" />
@@ -93,7 +109,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
               <button
                 key={option.id} type="button" disabled={busy} aria-pressed={collect ? on : undefined}
                 onClick={() => tap(option.id)}
-                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap items-end gap-2" : `flex-1 items-center text-left ${option.text.length > (narrow ? 20 : 50) ? "" : "min-[18rem]:max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
+                className={`flex min-h-16 rounded-2xl p-3 font-bold transition active:scale-[.98] ${pictures ? "flex-wrap content-end items-end gap-2" : `flex-1 items-center text-left ${option.text.length > (narrow ? 20 : 50) ? "" : "min-[18rem]:max-h-32"} ${narrow ? "gap-2" : option.text.length > 60 ? "gap-3" : "gap-4 text-xl"}`} ${on ? "bg-amber text-bark" : "bg-paper text-bark"}`}
               >
                 {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${question.options.length > 4 ? "h-[8dvh]" : "h-[15dvh]"}`} />}
                 <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />
@@ -109,7 +125,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
       {(collect || typed) && (
         // In its place from the start: one that comes up after the first tap gets the second one.
         <div className="sticky bottom-0 z-10 -mx-4 bg-night px-4 py-2">
-          <button className="btn btn-main min-h-14 w-full text-xl shadow-md" disabled={busy || (typed ? !text.trim() : order ? picked.length < question.options.length : picked.length === 0)}>{t("Send")}</button>
+          <button className="btn btn-main min-h-14 w-full text-xl shadow-md" disabled={busy || !ready}>{t("Send")}</button>
         </div>
       )}
       <ErrorText>{error}</ErrorText>
@@ -119,7 +135,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
           className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-gold bg-amber/10" : "border-moss"}`}
         >
           <span className="font-bold">{bigHoot ? t("Big Splash is on") : t("Use your Big Splash")}</span>
-          <span className="block text-sm text-mist">{t("Once per game, before you answer. Right doubles your shells, wrong costs 50.")}</span>
+          <span className="block text-sm text-mist">{collect ? t("Once per game, before you answer. All right doubles your shells, anything wrong costs 50.") : t("Once per game, before you answer. Right doubles your shells, wrong costs 50.")}</span>
         </button>
       )}
     </form>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { quizProblems } from "./engine";
-import { changeType, duplicateQuestion, duplicateQuiz, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, notYetIn, parseQuizFile, revengeQuiz, switchType, withAccepted } from "./quiz";
+import { changeType, duplicateQuestion, duplicateQuiz, isBlank, MAX_QUESTIONS, newQuestion, newQuiz, notYetIn, parseQuizFile, reasonable, revengeQuiz, switchType, withAccepted } from "./quiz";
 import { readyMadeQuizzes, startQuizzes } from "./ready-made";
 import type { Question, QuestionType } from "./types";
 
@@ -245,4 +245,24 @@ it("remembers that it was false, and that it counts double", () => {
   expect(switchType(switchType(untrue, "poll"), "boolean", untrue)).toMatchObject({ options: untrue.options, correct: untrue.correct });
   expect(file({ double: true }).questions[0]!.double).toBe(true);
   expect(file({ type: "poll", double: true }).questions[0]!.double).toBe(false);
+});
+
+it("knows the limits of what the app can make, to the last one", () => {
+  const [q] = [newQuestion()];
+  const fine = (question: Partial<Question>, extra: Partial<ReturnType<typeof newQuiz>> = {}) => reasonable({ ...newQuiz(), ...extra, questions: [{ ...q!, ...question }] });
+  const long = "x".repeat(64);
+  const options = Array.from({ length: 6 }, (_, i) => ({ id: String(i), text: "" }));
+  expect([fine({ seconds: 1 }), fine({ seconds: 600 }), fine({ seconds: 0 }), fine({ seconds: 601 })]).toEqual([true, true, false, false]);
+  expect([fine({ id: long }), fine({ id: `${long}x` }), fine({}, { id: long }), fine({}, { id: `${long}x` })]).toEqual([true, false, true, false]);
+  expect([fine({ options }), fine({ options: [...options, options[0]!] })]).toEqual([true, false]);
+  expect([fine({ accepted: Array(200).fill("a") }), fine({ accepted: Array(201).fill("a") })]).toEqual([true, false]);
+  const size = (n: number) => JSON.stringify({ ...newQuiz(), id: "q", updatedAt: 1, description: "x".repeat(n) }).length;
+  const exact = (n: number) => reasonable({ ...newQuiz(), id: "q", updatedAt: 1, description: "x".repeat(500_000 - size(0) + n) });
+  expect([exact(0), exact(1)]).toEqual([true, false]);
+});
+
+it("reads options that are nothing at all", () => {
+  const read = parseQuizFile(JSON.stringify({ title: "T", questions: [{ type: "choice", prompt: "p", options: [null, { id: "b", text: "B" }], correct: ["b"] }] }))[0]!.questions[0]!;
+  expect(read.options.map((o) => o.text)).toEqual(["", "B"]);
+  expect(read.correct).toEqual([read.options[1]!.id]);
 });

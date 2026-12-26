@@ -16,13 +16,21 @@ export function Logo({ href = "/" }: { href?: string }) {
   );
 }
 
+/** For the `ref` of what should have the focus once it is there. Without a jump: what is above it has to be read first. */
+export const focusQuietly = (element: HTMLElement | null) => element?.focus({ preventScroll: true });
+
 export function Notice({ title, children }: { title: string; children?: React.ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // It comes in the place of something else, and then a screen reader has to hear it.
+  useEffect(() => {
+    if (document.activeElement === document.body) focusQuietly(heading.current);
+  }, []);
   return (
     <main className="grid min-h-dvh grid-cols-1 place-items-center p-6 text-center">
       <Scene />
       <div className="max-w-full animate-rise">
         <Reaction look={MASCOT} mood="wrong" className="mb-4 size-32" />
-        <h1 className="text-3xl font-bold break-words">{title}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold break-words outline-none">{title}</h1>
         <div className="mt-4 text-mist">{children}</div>
       </div>
     </main>
@@ -123,6 +131,11 @@ export function Counter({ value, from = value }: { value: number; from?: number 
   useEffect(() => {
     const start = current.current;
     if (start === value) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      current.current = value;
+      setShown(value);
+      return;
+    }
     const t0 = performance.now();
     let frame = requestAnimationFrame(function step(t) {
       const k = Math.min(1, Math.max(0, (t - t0) / 900));

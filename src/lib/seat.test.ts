@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { lastSeat, leaveSeat, rememberedMe, rememberMe, remoteKey, seatInTab, takeSeat, thisBrowser } from "./seat";
+import { lastSeat, leaveSeat, offeredSeat, rememberedMe, rememberMe, remoteKey, seatInTab, takeSeat, thisBrowser } from "./seat";
 
 const storage = (kept: Record<string, string> = {}) => ({
   kept,
@@ -52,4 +52,20 @@ it("does not keep anyone out when the storage is full", () => {
   browser.setItem = tab.setItem = () => { throw new Error("full"); };
   expect(() => takeSeat("123456", "ann")).not.toThrow();
   expect(thisBrowser()).toMatch(/^[0-9a-f]{24}$/);
+});
+
+it("takes a seat from the address once, and wipes it out", () => {
+  const replaced: unknown[][] = [];
+  const at = (hash: string) => vi.stubGlobal("location", { hash, pathname: "/play/123456" });
+  vi.stubGlobal("history", { state: { next: 1 }, replaceState: (...args: unknown[]) => replaced.push(args) });
+  const id = "0123456789abcdef01234567";
+  for (const other of ["", `#${id}0`, `#x${id}`, `#${id.slice(1)}`, `#${id.toUpperCase()}`, id]) {
+    at(other);
+    expect(offeredSeat(), other).toBeNull();
+  }
+  expect(replaced).toEqual([]);
+  at(`#${id}`);
+  expect(offeredSeat()).toBe(id);
+  // With the state of the page itself, or going back would break.
+  expect(replaced).toEqual([[{ next: 1 }, "", "/play/123456"]]);
 });

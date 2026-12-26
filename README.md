@@ -14,7 +14,8 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 
 - **Questions:** choice (one or several right), true or false, typed, estimate, put in order, poll, word cloud, and tapping the right spot on a picture. Other pictures can start blurred and slowly get sharp. An option can be a picture too, with or without a text. A sound clip of 30 seconds at most, cut from a song, makes a music round. For people who do not see the big screen, phones can show the pictures and play the sounds too. A slide between them asks nothing: a new round, an explanation or a picture.
 - **Points:** 100 shells for a right answer, up to 50 more for speed and up to 50 for a streak. With several right answers, or things to put in order, a part of it earns a part of the 100. In an estimate the closest third scores, and the very closest gets 150.
-- **Big Splash:** once per game, before answering. Right doubles the shells, wrong costs 50.
+- **Big Splash:** once per game, before answering. Right doubles the shells, wrong or partly right costs 50.
+- **Out of time:** what was typed or ticked but not sent yet goes along, without the Big Splash.
 - **Teams:** pick 2, 3 or 4 in the lobby; players can switch on their phone until the start. A team scores the average of its players.
 - **Rules:** what not every game needs is behind *Rules* in the lobby; what you chose there stays in sight.
 - **Only a part:** of a long quiz, choose there how many questions to play. A next round that evening first picks those not asked yet, in the order they had.

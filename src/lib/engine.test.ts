@@ -368,3 +368,8 @@ describe("practising alone", () => {
     expect([when("1980"), when("1999"), when("1978"), when("1800")]).toEqual([true, true, false, false]);
   });
 });
+
+it("does not seat two names that look the same", () => {
+  expect(() => start("Zo\u00EB", "Zoe\u0308")).toThrow("already");
+  expect(() => start("\u2800")).toThrow("Pick a name");
+});

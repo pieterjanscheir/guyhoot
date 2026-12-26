@@ -9,12 +9,21 @@ import { AnswerForm } from "@/components/player/AnswerForm";
 import { Centre, Result } from "@/components/player/Result";
 import { AddScore } from "@/components/Scores";
 import { Slide } from "@/components/player/Slide";
-import { Logo } from "@/components/ui";
+import { focusQuietly, Logo } from "@/components/ui";
 import { serverNow } from "@/lib/backend";
 import { answer, correctLabels, isScored, playerView, practise, practiseNext } from "@/lib/engine";
 import { newPin } from "@/lib/ids";
 import { play } from "@/lib/sound";
 import type { Game, Question, Quiz } from "@/lib/types";
+
+/** Which quiz is open as cards in this tab, for after a reload. */
+const CARDS = "guyhoot:cards";
+const readTab = (key: string) => {
+  try { return sessionStorage.getItem(key); } catch { return null; }
+};
+const writeTab = (key: string, value: string) => {
+  try { sessionStorage.setItem(key, value); } catch { /* Then a reload shows the questions. */ }
+};
 
 const fresh = (quiz: Quiz) => practise(quiz, newPin(), serverNow());
 
@@ -22,20 +31,25 @@ const fresh = (quiz: Quiz) => practise(quiz, newPin(), serverNow());
 export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   const t = useT();
   const [game, setGame] = useState(() => fresh(quiz));
-  const [cards, setCards] = useState(false);
+  const [cards, setCards] = useState(() => readTab(CARDS) === quiz.id);
+  const show = (on: boolean) => {
+    setCards(on);
+    writeTab(CARDS, on ? quiz.id : "");
+  };
   const view = playerView(game, "me")!;
   const { question, result } = view;
   // The button that led here is gone. Without this, a keyboard or screen reader starts at the top again.
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     if (game.phase !== "reveal" && !main.current!.contains(document.activeElement)) main.current!.focus();
+    if (game.phase !== "reveal") window.scrollTo(0, 0);
   }, [game.phase, game.index]);
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-6">
       <header className="flex flex-wrap items-center gap-x-3 py-3">
         <Logo href="/library" />
         <span className="ml-auto text-mist">{cards ? null : game.phase === "finished" ? t("Practice") : view.number && t("Question {n} of {total}", view.number)}</span>
-        {quiz.questions.some(isScored) && <button className="btn btn-quiet" onClick={() => setCards(!cards)}>{cards ? t("Questions") : t("Flashcards")}</button>}
+        {quiz.questions.some(isScored) && <button className="btn btn-quiet" onClick={() => show(!cards)}>{cards ? t("Questions") : t("Flashcards")}</button>}
       </header>
       <main ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {cards && <Flashcards quiz={quiz} />}
@@ -53,7 +67,7 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
         {!cards && game.phase === "reveal" && (
           <>
             {result ? <Result view={view} result={result} solo /> : <Slide key={game.index} slide={game.quiz.questions[game.index]!} />}
-            <button key={game.index} autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, serverNow()))}>{view.index + 1 < view.total ? (result ? t("Next question") : t("Next")) : t("See how you did")}</button>
+            <button key={game.index} ref={focusQuietly} aria-describedby="result right-answer" className="btn btn-main sticky bottom-3 min-h-14 text-xl shadow-md" onClick={() => setGame(practiseNext(game, serverNow()))}>{view.index + 1 < view.total ? (result ? t("Next question") : t("Next")) : t("See how you did")}</button>
           </>
         )}
         {!cards && game.phase === "finished" && <Done game={game} share={game.quiz.questions.length === quiz.questions.length ? share : undefined} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}

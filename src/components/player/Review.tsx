@@ -19,7 +19,7 @@ export function Review({ pin, playerId }: { pin: string; playerId: string }) {
         {missed.map((line, i) => (
           <li key={i}>
             <p className="font-semibold break-words">{line.prompt}</p>
-            {line.answers.length > 0 && <p className="break-words text-yes">{line.answers.map((a) => say(line, a)).join(line.type === "order" ? " → " : ", ")}</p>}
+            {line.answers.length > 0 && <p className="break-words text-yes">{t(line.type === "order" ? "Right order" : "Right answer")}: {line.answers.map((a) => say(line, a)).join(line.type === "order" ? " → " : ", ")}</p>}
             <p className="break-words text-mist">{line.given === null ? t("You gave no answer") : t("You said: {answer}", { answer: say(line, line.given) })}</p>
           </li>
         ))}

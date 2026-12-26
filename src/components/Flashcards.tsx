@@ -1,78 +1,122 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ClipPlayer } from "@/components/ClipPlayer";
 import { PictureBoard } from "@/components/PictureBoard";
 import { Centre } from "@/components/player/Result";
+import { focusQuietly } from "@/components/ui";
 import { correctLabels, isScored, mixed, optionName } from "@/lib/engine";
 import { answerText, useLanguage, useT } from "@/lib/i18n";
 import { play } from "@/lib/sound";
 import type { Question, Quiz } from "@/lib/types";
 
+/** The ids of the cards that are left, and of those that came back. */
+type Progress = { pile: string[]; again: string[] };
+
+/** What this tab had left of a quiz, for after a reload or a look at the questions. */
+function kept(key: string, all: Question[]): Progress | null {
+  try {
+    const { pile, again } = JSON.parse(sessionStorage.getItem(key)!) as Progress;
+    const known = (id: string) => all.some((q) => q.id === id);
+    return { pile: pile.filter(known), again: again.filter(known) };
+  } catch {
+    return null;
+  }
+}
+
 /** To learn by heart: a card turns over, and one you did not know comes back at the end. */
 export function Flashcards({ quiz }: { quiz: Quiz }) {
   const t = useT();
   const all = useMemo(() => quiz.questions.filter(isScored), [quiz]);
-  const [pile, setPile] = useState(all);
+  const key = `guyhoot:cards:${quiz.id}`;
+  const [{ pile, again }, setProgress] = useState<Progress>(() => kept(key, all) ?? { pile: all.map((q) => q.id), again: [] });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ pile, again }));
+    } catch { /* Then a reload starts over. */ }
+  }, [key, pile, again]);
   /** Goes up with each card, as the same one can follow itself. */
   const [turn, setTurn] = useState(0);
-  const [again, setAgain] = useState<ReadonlySet<string>>(new Set());
-  const [card, ...rest] = pile;
+  const card = all.find((q) => q.id === pile[0]);
   const next = (knew: boolean) => {
     play(knew ? "right" : "tick");
-    if (!knew) setAgain(new Set([...again, card!.id]));
-    setPile(knew ? rest : [...rest, card!]);
+    const [id, ...rest] = pile as [string, ...string[]];
+    setProgress(knew ? { pile: rest, again } : { pile: [...rest, id], again: [...new Set([...again, id])] });
     setTurn(turn + 1);
+    window.scrollTo(0, 0);
   };
-  const start = (questions: Question[]) => {
-    setPile(mixed(questions, Math.random));
-    setAgain(new Set());
+  const start = (ids: string[]) => {
+    setProgress({ pile: mixed(ids, Math.random), again: [] });
     setTurn(turn + 1);
   };
   if (!card)
     return (
       <Centre>
-        <h1 className="text-4xl font-extrabold">{t("You know them all")}</h1>
-        <p className="mt-3 text-xl text-mist">{t("{n} of {total} at the first try", { n: all.length - again.size, total: all.length })}</p>
+        <h1 ref={focusQuietly} tabIndex={-1} className="text-4xl font-extrabold outline-none">{t("You know them all")}</h1>
+        <p className="mt-3 text-xl text-mist">{t("{n} of {total} at the first try", { n: all.length - again.length, total: all.length })}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {again.size > 0 && <button className="btn btn-main" onClick={() => start(all.filter((q) => again.has(q.id)))}>{t("Only the hard ones again")}</button>}
-          <button className="btn" onClick={() => start(all)}>{t("Start over")}</button>
+          {again.length > 0 && <button className="btn btn-main" onClick={() => start(again)}>{t("Only the hard ones again")}</button>}
+          <button className="btn" onClick={() => start(all.map((q) => q.id))}>{t("Start over")}</button>
         </div>
       </Centre>
     );
   return <Card key={turn} question={card} left={pile.length} onNext={next} />;
 }
 
+/** In another order than the right one, which is the answer. */
+function jumbled<T>(list: T[]): T[] {
+  const other = mixed(list, Math.random);
+  return other.every((one, i) => one === list[i]) ? [...list.slice(1), ...list.slice(0, 1)] : other;
+}
+
 function Card({ question: q, left, onNext }: { question: Question; left: number; onNext: (knew: boolean) => void }) {
   const t = useT();
   const language = useLanguage();
   const [turned, setTurned] = useState(false);
-  // In the right order they would be the answer.
-  const names = q.options.map((o) => optionName(q, o));
-  const options = q.type === "choice" ? names : q.type === "order" ? names.toSorted((a, b) => a.localeCompare(b)) : [];
+  // The second tap of a double one would land on what comes in its place.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 400);
+    return () => clearTimeout(timer);
+  }, [turned]);
+  const [options] = useState(() => (q.type === "choice" ? q.options : q.type === "order" ? jumbled(q.options) : []));
+  const button = (label: string, act: () => void, main: boolean) => (
+    <button
+      ref={main ? focusQuietly : undefined} aria-describedby="card" aria-disabled={!ready}
+      className={`btn min-h-14 flex-1 text-xl ${main ? "btn-main" : ""}`} onClick={() => { if (ready) act(); }}
+    >{label}</button>
+  );
   return (
     <div className="flex flex-1 flex-col gap-4">
       <p className="text-center text-mist" role="status">{t(left === 1 ? "{n} card to go" : "{n} cards to go", { n: left })}</p>
-      <section className="card flex flex-1 animate-pop flex-col items-center justify-center gap-4 text-center">
+      <section id="card" className="card flex flex-1 animate-pop flex-col items-center justify-center gap-4 text-center">
         <h1 className="max-w-full text-2xl font-bold break-words hyphens-auto">{q.prompt}</h1>
         {q.image && (q.type === "pin"
           ? <PictureBoard src={q.image} spot={turned ? q.spot : undefined} className="max-h-[40dvh]" />
           : <img src={q.image} alt="" className="max-h-[35dvh] rounded-2xl object-contain" />)}
         {q.clip && <ClipPlayer src={q.clip} playing={!turned} className="mx-auto" />}
-        {!turned && options.length > 0 && <p className="max-w-full text-lg text-mist break-words">{options.join(" · ")}</p>}
+        {!turned && options.length > 0 && (
+          <ul className="flex max-w-full flex-wrap justify-center gap-x-5 gap-y-2 text-lg text-mist">
+            {options.map((o) => (
+              <li key={o.id} className="max-w-full break-words">
+                {o.image && <img src={o.image} alt={o.text ? "" : optionName(q, o)} className="mx-auto h-24 rounded-xl object-contain" />}
+                {o.text}
+              </li>
+            ))}
+          </ul>
+        )}
         {turned && (
-          <div role="status" className="max-w-full border-t-2 border-moss pt-4">
+          <div className="max-w-full border-t-2 border-moss pt-4">
             {q.type !== "pin" && <p className="text-3xl font-extrabold break-words text-gold">{correctLabels(q).map((text) => answerText(language, q.type, text)).join(q.type === "order" ? " → " : ", ")}</p>}
             {q.options.map((o) => o.image && q.correct.includes(o.id) && <img key={o.id} src={o.image} alt="" className="mx-auto mt-3 max-h-40 rounded-xl object-contain" />)}
             {q.note && <p className="mt-3 text-lg break-words">{q.note}</p>}
           </div>
         )}
       </section>
-      {turned ? (
-        <div className="grid grid-cols-2 gap-3">
-          <button className="btn min-h-14 text-xl" onClick={() => onNext(false)}>{t("Not yet")}</button>
-          <button className="btn btn-main min-h-14 text-xl" autoFocus onClick={() => onNext(true)}>{t("Knew it")}</button>
-        </div>
-      ) : <button className="btn btn-main min-h-14 text-xl" autoFocus onClick={() => setTurned(true)}>{t("Turn over")}</button>}
+      <div className="sticky bottom-0 -mx-4 flex gap-3 bg-night px-4 py-2">
+        {turned
+          ? <>{button(t("Not yet"), () => onNext(false), false)}{button(t("Knew it"), () => onNext(true), true)}</>
+          : button(t("Turn over"), () => { setTurned(true); setReady(false); }, true)}
+      </div>
     </div>
   );
 }

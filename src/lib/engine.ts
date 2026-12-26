@@ -194,7 +194,7 @@ export function shortName(name: string): string {
 }
 
 /** What others see of a name. Some characters show nothing at all. */
-const readable = (name: string) => name.replace(/\p{Default_Ignorable_Code_Point}/gu, "").trim().toLowerCase();
+const readable = (name: string) => name.normalize("NFC").replace(/\p{Default_Ignorable_Code_Point}|\u2800/gu, "").trim().toLowerCase();
 
 export function join(
   game: Game,
