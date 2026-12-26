@@ -38,7 +38,7 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
           <p className="mt-1 text-lg break-words">{game.quiz.emoji} {game.quiz.title}</p>
           {!libraryLink() && <p className="mt-1">{t("Without a server only this browser can join.")}</p>}
         </div>
-        <JoinCode pin={game.pin} size={168} />
+        <JoinCode pin={game.pin} className="size-52" />
       </section>
 
       <div className="flex flex-wrap items-center justify-center gap-3">

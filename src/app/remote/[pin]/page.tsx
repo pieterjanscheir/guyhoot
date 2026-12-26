@@ -9,7 +9,7 @@ import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
 import { Accepted } from "@/components/Accepted";
 import { PictureBoard } from "@/components/PictureBoard";
 import { Counts } from "@/components/Counts";
-import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, setCounts, useRemoteGame, voteOn } from "@/lib/backend";
+import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, playAgain, setAuto, setCounts, useRemoteGame, voteOn } from "@/lib/backend";
 import { MAX_VOTE } from "@/lib/engine";
 import { answerText, useLanguage, useMessage, useT } from "@/lib/i18n";
 import { remoteKey } from "@/lib/seat";
@@ -64,7 +64,7 @@ function Vote({ words, disabled, onVote }: { words: RemoteView["words"]; disable
         {/* For one that goes out, the next comes in. */}
         {words.filter((w) => chosen.includes(w.key) || out.includes(w.key)).map((w) => (
           <li key={w.key} className="max-w-full">
-            <button className={`btn btn-quiet !min-h-11 max-w-full !rounded-full !px-4 break-words ${chosen.includes(w.key) ? "" : "text-mist line-through"}`} aria-pressed={chosen.includes(w.key)} onClick={() => setOut(out.includes(w.key) ? out.filter((key) => key !== w.key) : [...out, w.key])}>{w.text}{w.count > 1 && ` ×${w.count}`}</button>
+            <button className={`btn !min-h-11 max-w-full !rounded-full !px-4 break-words ${chosen.includes(w.key) ? "" : "!bg-transparent text-mist line-through"}`} aria-pressed={chosen.includes(w.key)} onClick={() => setOut(out.includes(w.key) ? out.filter((key) => key !== w.key) : [...out, w.key])}>{w.text}{w.count > 1 && ` ×${w.count}`}</button>
           </li>
         ))}
       </ul>
@@ -85,7 +85,7 @@ function Remote({ view }: { view: RemoteView }) {
     if (nextPin && phase === "finished") router.replace(`/remote/${nextPin}`);
   }, [nextPin, phase, router]);
 
-  const label = nextStep({ phase, index, total, slide: question?.type === "slide" });
+  const label = nextStep({ phase, index, total, scored: !!question?.scored });
   const { next, held } = useNext(`${phase}:${index}`, () => run(() => advanceGame(pin, { phase, index }, remoteKey())));
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-5">
@@ -100,7 +100,7 @@ function Remote({ view }: { view: RemoteView }) {
       )}
       {phase === "lobby" && nextPin && <Link className="btn" href={`/remote/${nextPin}`}>{t("Go to the other game")}</Link>}
       {phase === "finished" && <h1 className="card text-2xl font-bold">{t("That was it. The results are on the big screen.")}</h1>}
-      {question && (
+      {question && phase !== "finished" && (
         <section className="card">
           <h1 className="text-2xl font-bold break-words">{question.prompt || t("Empty question")}</h1>
           {question.answers.length > 0 && (
@@ -122,7 +122,7 @@ function Remote({ view }: { view: RemoteView }) {
             {view.others.map((o) => (
               <li key={o.key} className="flex max-w-full items-center rounded-full bg-moss">
                 <span className="min-w-0 py-1.5 pl-4 break-words">{o.text}{o.count > 1 && ` ×${o.count}`}</span>
-                <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, question.id, o.text, false, remoteKey()))}>✓</ConfirmButton>
+                <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, question.id, o.text, false, remoteKey()))}>{t("Right?")}</ConfirmButton>
               </li>
             ))}
           </ul>
@@ -137,10 +137,13 @@ function Remote({ view }: { view: RemoteView }) {
         <ErrorText>{error}</ErrorText>
         {phase !== "finished" && (
           <div className="flex justify-between gap-2">
-            {phase === "question" ? <button className="btn" disabled={busy} onClick={() => run(() => extendQuestion(pin, index, remoteKey()))}>{t("+10 seconds")}</button> : <span />}
+            {phase === "question" || view.breakEndsAt
+              ? <button className="btn" disabled={busy} onClick={() => run(() => extendQuestion(pin, index, remoteKey()))}>{view.breakEndsAt ? t("+1 minute") : t("+10 seconds")}</button>
+              : <button className="btn btn-quiet" aria-pressed={!!view.auto} disabled={busy} onClick={() => run(() => setAuto(pin, !view.auto, remoteKey()))}>{view.auto ? t("Autopilot on") : t("Autopilot off")}</button>}
             {phase !== "lobby" && <ConfirmButton className="btn-quiet" confirm={t("End it now?")} onConfirm={() => run(() => endGame(pin, remoteKey()))}>{t("End game")}</ConfirmButton>}
           </div>
         )}
+        {phase === "finished" && <button className="btn btn-main min-h-24 w-full text-2xl" disabled={busy} onClick={() => run(async () => { await playAgain(pin, remoteKey()); })}>{t("Play again")}</button>}
         {label && <button data-next aria-disabled={held || undefined} className="btn btn-main min-h-24 w-full text-2xl" disabled={busy || (phase === "lobby" && view.players === 0)} onClick={next}>{t(label)}</button>}
       </div>
     </main>

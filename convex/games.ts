@@ -223,20 +223,39 @@ export const evening = query({
   },
 });
 
+/** Opens the lobby of a new game. */
+async function open(ctx: MutationCtx, owner: string, quizId: string, before?: Game) {
+  const found = await findQuiz(ctx, owner, quizId);
+  if (!found) throw new ConvexError("That quiz no longer exists.");
+  const quiz = toQuiz(found);
+  let pin: string;
+  do pin = String(100000 + Math.floor(Math.random() * 900000));
+  while (await findGame(ctx, pin));
+  const { players, answers, ...game } = rule(() => {
+    const lobby = engine.createGame(quiz, pin, Date.now());
+    return before ? engine.likeBefore(lobby, before, Math.random) : lobby;
+  });
+  await bringAlong(ctx, owner, pin);
+  const id = await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(await tonight(ctx, owner), Date.now()) });
+  await ctx.db.insert("hosts", { pin, owner, game: id });
+  return pin;
+}
+
 export const create = mutation({
   args: { owner: v.string(), quizId: v.string() },
-  handler: async (ctx, { owner, quizId }) => {
-    const found = await findQuiz(ctx, owner, quizId);
-    if (!found) throw new ConvexError("That quiz no longer exists.");
-    const quiz = toQuiz(found);
-    let pin: string;
-    do pin = String(100000 + Math.floor(Math.random() * 900000));
-    while (await findGame(ctx, pin));
-    const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
-    await bringAlong(ctx, owner, pin);
-    const id = await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(await tonight(ctx, owner), Date.now()) });
-    await ctx.db.insert("hosts", { pin, owner, game: id });
-    return pin;
+  handler: (ctx, { owner, quizId }) => open(ctx, owner, quizId),
+});
+
+/** The same quiz once more, by the same rules. Asked for twice, it is still one game. */
+export const again = mutation({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const game = await needDriven(ctx, pin, owner);
+    if (game.phase !== "finished") return null;
+    if (game.again && engine.canJoin(await findGame(ctx, game.again))) return game.again;
+    const next = await open(ctx, game.owner, game.quiz.id, toGame(game, [], []));
+    await ctx.db.patch(game._id, { again: next });
+    return next;
   },
 });
 
@@ -320,7 +339,9 @@ export const extend = mutation({
   handler: async (ctx, { owner, pin, index }) => {
     // Reads no players or answers, so it does not get in the way of a roomful answering.
     const doc = await needDriven(ctx, pin, owner);
-    const { phase, phaseEndsAt } = engine.extend(toGame(doc, [], []), index, Date.now());
+    const before = toGame(doc, [], []);
+    const { phase, phaseEndsAt, quiz } = engine.extend(before, index, Date.now());
+    if (quiz !== before.quiz) await ctx.db.patch(doc._id, { quiz });
     if (phaseEndsAt === null || phaseEndsAt === doc.phaseEndsAt) return;
     await ctx.db.patch(doc._id, { phaseEndsAt });
     await planTick(ctx, doc, phase, phaseEndsAt);
@@ -336,7 +357,7 @@ export const setApart = mutation({
 export const setAuto = mutation({
   args: { owner: v.string(), pin: v.string(), auto: v.boolean() },
   handler: async (ctx, { owner, pin, auto }) =>
-    change(ctx, await needHosted(ctx, pin, owner), (g) => engine.setAuto(g, auto, Date.now())),
+    change(ctx, await needDriven(ctx, pin, owner), (g) => engine.setAuto(g, auto, Date.now())),
 });
 
 export const accept = mutation({

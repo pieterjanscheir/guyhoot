@@ -22,7 +22,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **A wrong question:** press "Does not count" at the answer. Shells, streaks and a used Big Splash go back to what they were; one more press undoes it.
 - **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
 - **Speed:** *Rules* can switch the speed bonus off, so a right answer always earns the same, and can give twice the time for every question.
-- **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
+- **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next, and it can switch autopilot and play again. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
 - **Made-up names:** under *Rules*, *Own names* becomes *Names from the dice*, for a class where someone would type a rude one.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door. 📲 there lets a player with an empty battery carry on elsewhere, shells included.
 - **Shuffle:** under *Rules*, mixes questions and options for that game, and once more puts them back. Opening polls stay first.
@@ -41,11 +41,12 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **Fastest:** next to the answer stands who had it right first, unless speed does not count.
 - **How was it:** at the end every phone can answer with one of three faces. The big screen shows how many, not who.
 - **Picture of the result:** the final screen, and every phone with shells, makes a picture for the group chat.
-- **A break:** a slide can have a clock of 1 to 30 minutes, on the big screen and on every phone, with a sound when it is over. The host moves on, or autopilot does.
+- **A break:** a slide can have a clock of 1 to 30 minutes, on the big screen and on every phone, with a sound when it is over. The host moves on, or autopilot does, and *+1 minute* is for when the kitchen is late.
 - **More time:** *+10 seconds* keeps a question open longer.
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. Runs entirely in the browser.
 - **Dutch or English:** follows the browser; the front page has a switch. Every text lives in `src/lib/dutch.ts`, and the type checker refuses one without a translation. Quizzes stay as they were written.
+- **On a television:** the big screen grows with the size of the window, and shrinks on a phone lying down.
 - **Light or dark:** follows the device, or pick one on the front page or in the lobby, for example light colours for a pale projector.
 - **Read aloud:** 🗣️ on the host screen reads each question, its options and the answer, in the language of the quiz, with the voices of the device. After a refresh the browser wants one tap first.
 - **Scores:** a poll with only numbers as options, such as 1 to 5, also shows the average.

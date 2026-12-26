@@ -43,12 +43,12 @@ function Countdown({ endsAt }: { endsAt: number }) {
 }
 
 /** Has its own guard, so it never swallows the click that moves the game on. */
-function MoreTime({ pin, index }: { pin: string; index: number }) {
+function MoreTime({ pin, index, rest }: { pin: string; index: number; rest: boolean }) {
   const t = useT();
   const { run, error, busy } = useAction();
   return (
     <>
-      <button className="btn btn-quiet" title={t("Give everyone 10 seconds more")} disabled={busy} onClick={() => run(() => extendQuestion(pin, index))}>{t("+10 seconds")}</button>
+      <button className="btn btn-quiet" title={rest ? undefined : t("Give everyone 10 seconds more")} disabled={busy} onClick={() => run(() => extendQuestion(pin, index))}>{rest ? t("+1 minute") : t("+10 seconds")}</button>
       <ErrorText>{error}</ErrorText>
     </>
   );
@@ -153,7 +153,7 @@ function Host({ game }: { game: Game }) {
   }, [next, phase]);
 
   const number = numbering(game.quiz.questions, index);
-  const label = phase === "lobby" ? null : nextStep({ phase, index, total: game.quiz.questions.length, slide });
+  const label = phase === "lobby" ? null : nextStep({ phase, index, total: game.quiz.questions.length, scored: !!question && isScored({ type: question.type }) });
 
   return (
     <div data-host className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 py-4 low:py-1">
@@ -169,7 +169,7 @@ function Host({ game }: { game: Game }) {
           )}
         </span>
         {/* First, so nothing slides under a finger when it goes. */}
-        {phase === "question" && <MoreTime pin={pin} index={index} />}
+        {(phase === "question" || rest !== null) && <MoreTime pin={pin} index={index} rest={rest !== null} />}
         {phase === "reveal" && question && isScored({ type: question.type }) && <Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts))} />}
         {phase !== "finished" && (
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => queue(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>

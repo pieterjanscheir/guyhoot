@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import { useAnswerText, T, useLanguage, useMessage, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,9 +8,9 @@ import { Otter } from "@/components/Otter";
 import { SharePicture } from "@/components/SharePicture";
 import { Token, TOKENS } from "@/components/Token";
 import { ErrorText, useAction } from "@/components/ui";
-import { createGame, saveQuiz, setApart, setAuto, setCalm, setDice, setLength, setRoomy, setTeams, shuffleGame, useEvening, useOpinions, useQuiz } from "@/lib/backend";
+import { playAgain, saveQuiz, useEvening, useOpinions, useQuiz } from "@/lib/backend";
 import { csv, download } from "@/lib/download";
-import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, TOGETHER, together, wearsCrown } from "@/lib/engine";
+import { average, awards, correctLabels, hardQuestions, inWords, isScored, isTyped, normalise, ranking, report, teamRanking, together, wearsCrown } from "@/lib/engine";
 import { OPINIONS } from "@/lib/cheers";
 import { revengeQuiz, withAccepted } from "@/lib/quiz";
 import { useHidden } from "./hidden";
@@ -45,19 +46,15 @@ export function Finale({ game }: { game: Game }) {
     router.push(`/edit/${quiz.id}`);
   });
 
-  // By the same rules.
   const again = () => run(async () => {
-    const pin = await createGame(game.quiz.id);
-    if (game.teams || game.together) await setTeams(pin, game.teams ?? TOGETHER);
-    if (game.length) await setLength(pin, game.length);
-    if (game.calm) await setCalm(pin, true);
-    if (game.roomy) await setRoomy(pin, true);
-    if (game.dice) await setDice(pin, true);
-    if (game.apart) await setApart(pin, true);
-    if (game.shuffled) await shuffleGame(pin);
-    if (game.auto) await setAuto(pin, true);
-    router.push(`/host/${pin}`);
+    const pin = await playAgain(game.pin);
+    if (pin) router.push(`/host/${pin}`);
   });
+  // The phone that is the remote control can ask for it too. Not for one from before, which somebody only looks back at.
+  const [known] = useState(game.again);
+  useEffect(() => {
+    if (game.again && game.again !== known) router.push(`/host/${game.again}`);
+  }, [game.again, known, router]);
 
   const save = () => {
     const rows: (string | number)[][] = [
@@ -86,18 +83,11 @@ export function Finale({ game }: { game: Game }) {
           <Teams game={game} />
         </div>
       )}
-      {!game.together && <>{ranked.some((r) => r.player.score > 0) && <Rocks teams={teams} ranked={ranked.slice(0, 3)} />}<WholeEvening pin={game.pin} /></>}
-
-      <Opinions pin={game.pin} />
-      {prizes.length > 0 && (
-        <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
-          {prizes.map((p) => (
-            <li key={p.title} className="card flex items-center gap-3">
-              <Otter look={p.player.look} className="size-14 shrink-0" />
-              <div className="min-w-0"><p className="font-bold text-gold">{message(p.title)}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{message(p.detail)}</p></div>
-            </li>
-          ))}
-        </ul>
+      {!game.together && (
+        <div className="flex flex-wrap items-center justify-center gap-x-8">
+          {ranked.some((r) => r.player.score > 0) && <Rocks teams={teams} ranked={ranked.slice(0, 3)} />}
+          <WholeEvening pin={game.pin} />
+        </div>
       )}
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -117,6 +107,19 @@ export function Finale({ game }: { game: Game }) {
         <Link className="btn" href="/library">{t("Your quizzes")}</Link>
       </div>
       <ErrorText>{error}</ErrorText>
+
+
+      <Opinions pin={game.pin} />
+      {prizes.length > 0 && (
+        <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
+          {prizes.map((p) => (
+            <li key={p.title} className="card flex items-center gap-3">
+              <Otter look={p.player.look} className="size-14 shrink-0" />
+              <div className="min-w-0"><p className="font-bold text-gold">{message(p.title)}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{message(p.detail)}</p></div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mx-auto mt-10 grid max-w-5xl grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <section className="card">
@@ -172,10 +175,10 @@ function WholeEvening({ pin }: { pin: string }) {
   const night = useEvening(pin);
   if (!night || night.rounds < 2) return null;
   return (
-    <section className="card mx-auto mt-10 max-w-3xl" aria-label={t("The whole evening")}>
+    <section className="card mt-6 w-full max-w-2xl lg:w-auto lg:max-w-md lg:flex-1 lg:basis-80" aria-label={t("The whole evening")}>
       <h2 className="text-3xl font-extrabold">{t("The whole evening")}</h2>
       <p className="text-mist">{t("{n} games added up", { n: night.rounds })}</p>
-      <ol className="mt-4 max-h-96 space-y-2 overflow-y-auto">
+      <ol className="mt-4 max-h-60 space-y-2 overflow-y-auto">
         {night.standings.map((s) => (
           <li key={s.name} className="flex items-center gap-4 text-xl">
             <span className="w-7 text-right text-mist tabular-nums">{s.rank}</span>
@@ -230,7 +233,7 @@ function Rocks({ ranked, teams }: { ranked: ReturnType<typeof ranking>; teams: R
     { side: "left-[62%]", top: 11.875, size: "size-20 sm:size-22", delay: 0.2 },
   ];
   return (
-    <div className="relative mx-auto mt-6 h-[23rem] max-w-2xl">
+    <div className="relative mt-6 h-[23rem] w-full max-w-2xl">
       <svg viewBox="0 0 600 368" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden>
         <g fill="#cdb7a6" stroke="#6b4636" strokeWidth="4">
           <path d="M55 380Q50 226 110 222h64q58 4 60 158z" />

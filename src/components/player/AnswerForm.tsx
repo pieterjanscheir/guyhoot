@@ -67,7 +67,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
     <form className="flex flex-1 animate-rise flex-col gap-4" onSubmit={(e) => { e.preventDefault(); send(picked); }}>
       {/* Stays in sight when the options need scrolling. */}
       {view.phaseEndsAt !== null && <div className="sticky top-2 z-10 -mb-4 flex h-0 justify-end"><span className={`h-fit rounded-full px-3 py-1 text-xl font-extrabold tabular-nums shadow-md ${seconds <= 5 ? "bg-bad text-bark" : "bg-moss"}`} role="timer" aria-label={t("{n} seconds left", { n: seconds })}>{seconds}</span></div>}
-      <h1 className={`pr-16 font-bold break-words ${question.prompt.length > 120 ? "text-lg" : "text-2xl"}`}>{question.prompt}</h1>
+      <h1 className={`font-bold break-words hyphens-auto ${question.prompt.length > 120 ? "text-lg" : "text-2xl"}`}><span aria-hidden className="float-right h-6 w-16" />{question.prompt}</h1>
       {question.clip && <ClipPlayer src={question.clip} playing className="mx-auto" />}
       {question.image && question.type !== "pin" && (question.slow
         ? <SlowPicture src={question.image} startedAt={view.phaseStartedAt} seconds={question.seconds} clear={false} className="max-h-[26vh]" />
@@ -97,7 +97,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
               >
                 {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${question.options.length > 4 ? "h-[8dvh]" : "h-[15dvh]"}`} />}
                 <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />
-                <span className={pictures ? "min-w-0 flex-1 self-center text-left break-words" : "min-w-0 break-words"}>{question.type === "boolean" ? message(option.text) : option.text}</span>
+                <span className={pictures ? "min-w-0 flex-1 self-center text-left break-words hyphens-auto" : "min-w-0 break-words hyphens-auto"}>{question.type === "boolean" ? message(option.text) : option.text}</span>
                 {on && (order
                   ? <span className="ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-bark text-paper" aria-label={t("number {n}", { n: picked.indexOf(option.id) + 1 })}>{picked.indexOf(option.id) + 1}</span>
                   : <span className="ml-auto pr-2" aria-hidden>✓</span>)}

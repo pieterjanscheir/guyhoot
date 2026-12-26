@@ -81,7 +81,7 @@ export const readyMadeQuizzes: Quiz[] = [
       text("o4", "Naar welke paus is oudejaarsavond in het Duits genoemd?", ["Silvester", "Sylvester"], { note: "Paus Silvester de Eerste stierf op 31 december 335." }),
       estimate("o5", "Hoeveel seconden telt een dag?", 86400, "seconden"),
       bool("o6", "1 januari is altijd de eerste dag van het jaar geweest.", false, { note: "Het oudste Romeinse jaar begon in maart. Daarom zit er zeven in september." }),
-      order("o7", "Waar wordt het het eerst middernacht? Zet ze op volgorde.", ["Sydney", "Tokio", "Brussel", "New York"], { double: true }),
+      order("o7", "Waar is het als eerste middernacht? Zet ze op volgorde.", ["Sydney", "Tokio", "Brussel", "New York"], { double: true }),
       cloud("o8", "Het nieuwe jaar in één woord?"),
     ],
   },

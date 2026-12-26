@@ -140,7 +140,7 @@ function JoinForm({ pin, door, onJoined }: { pin: string; door: Door; onJoined: 
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-5">
       <p className="text-center text-mist"><T text="Game {pin}" pin={<span className="font-bold tracking-widest text-ink">{pin}</span>} /></p>
       {back}
-      <Otter look={look} className="mx-auto size-40 animate-bob" />
+      <Otter look={look} className="mx-auto size-40 max-w-full animate-bob" />
       <div className="grid grid-cols-3 gap-2">
         <button className="btn flex-col gap-0" onClick={() => cycle("body", BODIES.length)}><span>{t("Fur")}</span><span className="h-2 w-8 rounded-full" style={{ background: BODIES[look.body] }} /></button>
         <button className="btn flex-col gap-0" onClick={() => cycle("eyes", EYES.length)}><span>{t("Eyes")}</span><span className="text-xs font-normal text-mist">{t(EYES[look.eyes]!)}</span></button>
@@ -163,7 +163,8 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
   const { phase, me, question, result } = view;
   const crown = wearsCrown(me.rank, me.team, view.teams) && (view.teams.length > 0 || me.score > 0);
   const language = useLanguage();
-  useWakeLock(phase !== "finished");
+  // Nobody looks at it during a break, and a battery has to last all evening.
+  useWakeLock(phase !== "finished" && !(phase === "reveal" && question?.minutes));
   const heard = useRef("");
   useEffect(() => {
     const key = `${phase}:${view.index}`;
@@ -186,9 +187,9 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <Connection />
       {(phase === "lobby" || phase === "finished") && <NewVersion />}
-      <header className="flex items-center gap-3 px-4 py-3">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
         <Otter look={me.look} className="size-11" />
-        <span className="min-w-0 flex-1 truncate text-lg font-bold">{me.name}</span>
+        <span className="min-w-0 flex-1 basis-16 truncate text-lg font-bold">{me.name}</span>
         {me.team !== undefined && <Token index={me.team} className="size-8" />}
         {me.streak >= 2 && <span className="hidden shrink-0 rounded-full whitespace-nowrap min-[24rem]:inline bg-moss px-3 py-1 text-sm font-semibold">{t("{n} in a row", { n: me.streak })}</span>}
         <span className="shrink-0 rounded-full bg-paper px-3 py-1 font-bold whitespace-nowrap text-bark"><Counter value={me.score} /> 🐚</span>
@@ -196,7 +197,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
       <main ref={main} className="flex flex-1 flex-col px-4 pb-6">
         {phase === "lobby" && (
           <Centre>
-            <Otter look={me.look} className="mx-auto size-44 animate-bob" />
+            <Otter look={me.look} className="mx-auto size-44 max-w-full animate-bob" />
             <h1 className="mt-5 text-3xl font-bold break-words">{t("You’re in, {name}", { name: me.name })}</h1>
             <p className="mt-2 text-lg text-mist">{t("Look for your otter on the big screen. {title} starts soon.", { title: view.title })}</p>
             {view.teamCount > 0 && <TeamPicker view={view} playerId={playerId} />}
@@ -227,7 +228,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
         )}
         {view.late && question?.type !== "slide" && (
           <Centre>
-            <Otter look={me.look} className="mx-auto size-40 animate-bob" />
+            <Otter look={me.look} className="mx-auto size-40 max-w-full animate-bob" />
             <h1 className="mt-5 text-3xl font-bold break-words">{t("You’re in, {name}", { name: me.name })}</h1>
             <p className="mt-2 text-lg text-mist">{t("This question was just over. You play along from here.")}</p>
           </Centre>
@@ -235,7 +236,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
         {(phase === "reveal" || phase === "standings") && result && !view.late && <Result view={view} result={result} />}
         {phase === "finished" && (
           <Centre>
-            {(view.together ? view.together.stars === 3 && me.score > 0 : crown) ? <Reaction look={me.look} mood="winner" className="size-40" /> : <Otter look={me.look} className="mx-auto size-40 animate-bob" />}
+            {(view.together ? view.together.stars === 3 && me.score > 0 : crown) ? <Reaction look={me.look} mood="winner" className="size-40" /> : <Otter look={me.look} className="mx-auto size-40 max-w-full animate-bob" />}
             {view.together
               ? <><p className="mt-4 text-xl text-mist">{t("All together")}</p><h1 className="text-4xl font-extrabold">{view.together.asked > 0 ? t("{right} of {asked} right", view.together) : t("That was it")}</h1>{view.together.asked > 0 && <Stars n={view.together.stars} className="mt-3 text-5xl" />}</>
               : me.rank === 1 && me.score === 0

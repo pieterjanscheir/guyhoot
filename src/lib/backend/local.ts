@@ -251,7 +251,16 @@ const withoutMedia = (game: Game): Game => ({
   quiz: { ...game.quiz, questions: game.quiz.questions.map(({ image: _image, clip: _clip, ...q }) => ({ ...q, options: q.options.map((o) => ({ id: o.id, text: engine.optionName({ options: q.options }, o) })) })) },
 });
 
-export async function createGame(quizId: string): Promise<string> {
+export async function playAgain(pin: string, _key?: string): Promise<string | null> {
+  const game = read<Game>(gameKey(pin));
+  if (game?.phase !== "finished") return null;
+  if (game.again && engine.canJoin(read<Game>(gameKey(game.again)))) return game.again;
+  const next = await createGame(game.quiz.id, game);
+  await mutateGame(pin, (g) => ({ ...g, again: next }));
+  return next;
+}
+
+export async function createGame(quizId: string, before?: Game): Promise<string> {
   const quiz = loadQuizzes().find((q) => q.id === quizId);
   if (!quiz) throw new Error("That quiz no longer exists.");
   const now = Date.now();
@@ -265,7 +274,8 @@ export async function createGame(quizId: string): Promise<string> {
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
-  const game = { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now) };
+  const lobby = engine.createGame(quiz, pin, now);
+  const game = { ...(before ? engine.likeBefore(lobby, before, Math.random) : lobby), remote: engine.inheritedRemote(storedGames(), now) };
   const store = () => write(gameKey(pin), game);
   try {
     store();
@@ -318,7 +328,7 @@ export const setLocked = (pin: string, locked: boolean) =>
   mutateGame(pin, (g) => ({ ...g, locked }));
 export const shuffleGame = (pin: string) =>
   mutateGame(pin, (g) => engine.shuffle(g, Math.random));
-export const setAuto = (pin: string, auto: boolean) =>
+export const setAuto = (pin: string, auto: boolean, _key?: string) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
 export const voteOn = (pin: string, questionId: string, words: string[], _key?: string) =>
   mutateGame(pin, (g) => engine.voteOn(g, questionId, words, Date.now()));

@@ -98,7 +98,7 @@ it("follows the host to the next game", () => {
 });
 
 it("names the next step", () => {
-  const step = (phase: Game["phase"], index = 0, slide = false) => nextStep({ phase, index, total: 2, slide });
+  const step = (phase: Game["phase"], index = 0, plain = false) => nextStep({ phase, index, total: 2, scored: !plain });
   expect([step("lobby"), step("ready"), step("question"), step("reveal"), step("reveal", 0, true), step("reveal", 1), step("reveal", 1, true), step("standings"), step("finished")])
     .toEqual(["Start", "Skip ahead", "Close question", "Standings", "Next", "Final results", "Final results", "Next question", null]);
 });

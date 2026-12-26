@@ -12,10 +12,10 @@ const NEXT: Record<Phase, Text | null> = {
 };
 
 /** What the button that moves the game on says, on the big screen and on the remote control. */
-export function nextStep({ phase, index, total, slide }: { phase: Phase; index: number; total: number; slide: boolean }): Text | null {
+export function nextStep({ phase, index, total, scored }: { phase: Phase; index: number; total: number; scored: boolean }): Text | null {
   if (phase !== "reveal") return NEXT[phase];
   if (index >= total - 1) return "Final results";
-  return slide ? "Next" : NEXT.reveal;
+  return scored ? NEXT.reveal : "Next";
 }
 
 /** Long enough to see that the button now says something else. */

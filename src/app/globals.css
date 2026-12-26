@@ -78,6 +78,9 @@
 /* Unlike the usual one, this also lets a long word give way inside a row or a grid. */
 @utility break-words { overflow-wrap: anywhere; }
 
+/* On a television everything grows with it, or nobody on the couch can read it. A laptop of 1280 by 720 is 1. */
+html:has([data-host]) { font-size: max(1rem, min(1.25vw, 2.2222vh)); }
+
 /* There everything gets smaller at once, as if it were a small projector. */
 @media (max-height: 500px) and (orientation: landscape) {
   html:has([data-host]) { font-size: 10px; }

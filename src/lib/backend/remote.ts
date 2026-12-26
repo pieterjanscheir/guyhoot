@@ -276,6 +276,10 @@ export function useEvening(pin: string): Evening | undefined {
   return useQuery(api.games.evening, owner ? { owner, pin } : "skip") ?? undefined;
 }
 
+/** The PIN of the next game, or null when this one is not over. */
+export const playAgain = (pin: string, key?: string): Promise<string | null> =>
+  mutate(api.games.again, { owner: key ?? ownerKey(), pin });
+
 export const createGame = (quizId: string): Promise<string> =>
   mutate(api.games.create, { owner: ownerKey(), quizId });
 
@@ -293,8 +297,8 @@ export async function setLocked(pin: string, locked: boolean): Promise<void> {
 export async function shuffleGame(pin: string): Promise<void> {
   await mutate(api.games.shuffle, { owner: ownerKey(), pin });
 }
-export async function setAuto(pin: string, auto: boolean): Promise<void> {
-  await mutate(api.games.setAuto, { owner: ownerKey(), pin, auto });
+export async function setAuto(pin: string, auto: boolean, key?: string): Promise<void> {
+  await mutate(api.games.setAuto, { owner: key ?? ownerKey(), pin, auto });
 }
 export async function acceptAnswer(pin: string, questionId: string, text: string, undo = false, key?: string): Promise<void> {
   await mutate(api.games.accept, { owner: key ?? ownerKey(), pin, questionId, text, undo });

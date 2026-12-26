@@ -1,6 +1,7 @@
 "use client";
-import { useAnswerText, useLanguage, useMessage, useT, type Text } from "@/lib/i18n";
+import { T, useAnswerText, useLanguage, useMessage, useT, type Text } from "@/lib/i18n";
 import { Accepted } from "@/components/Accepted";
+import { JoinCode } from "./Room";
 import { BreakClock, BubbleTimer } from "@/components/BubbleTimer";
 import { ClipPlayer } from "@/components/ClipPlayer";
 import { PictureBoard } from "@/components/PictureBoard";
@@ -47,6 +48,12 @@ export function Round({ game }: { game: Game }) {
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
           {q.note && <p className="mx-auto mt-6 max-w-3xl text-2xl break-words sm:text-3xl">{q.note}</p>}
           {rest !== null && <BreakClock endsAt={rest} className="mt-8 text-7xl sm:text-9xl" />}
+          {rest !== null && !game.locked && (
+            <div className="mx-auto mt-10 flex w-fit items-center gap-6 rounded-2xl bg-paper p-4 text-left text-bark">
+              <p className="text-xl">{t("Play along from here?")}<br /><T text="Go to {site} and enter" site={<strong>{location.host}</strong>} /> <strong className="text-3xl tabular-nums">{game.pin}</strong></p>
+              <JoinCode pin={game.pin} />
+            </div>
+          )}
           {q.clip && <ClipPlayer key={q.id} src={q.clip} playing className="mx-auto mt-8" />}
         </div>
       </main>
@@ -69,8 +76,8 @@ export function Round({ game }: { game: Game }) {
     <main className={`flex flex-1 flex-col ${full ? "gap-4 pt-4 pb-1" : "gap-6 py-6"} low:gap-3 low:py-1`}>
       <div className="relative flex items-center gap-6">
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
-        {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
-        {first && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 font-bold text-gold">⚡ {t("{name} was first, in {s} s", { name: first.name, s: (first.ms / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>}
+        {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
+        {first && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold">⚡ {t("{name} was first, in {s} s", { name: first.name, s: (first.ms / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>}
         <div className="min-w-0 flex-1 space-y-4">
           <h1 className={`font-extrabold break-words ${q.prompt.length > 120 ? "text-2xl sm:text-3xl" : "text-3xl sm:text-5xl"}`}>{q.prompt}</h1>
           {q.clip && <ClipPlayer key={q.id} src={q.clip} playing={phase === "question"} />}
@@ -78,7 +85,7 @@ export function Round({ game }: { game: Game }) {
         {phase === "question" && game.phaseEndsAt !== null && (
           <div className="shrink-0 text-center">
             <BubbleTimer startedAt={game.phaseStartedAt} endsAt={game.phaseEndsAt} className="mx-auto size-24 sm:size-32" />
-            <p className="mt-2 font-semibold">{t("{n} of {total} in", { n: answers.length, total })}</p>
+            <p className="mt-1 text-xl font-semibold">{t("{n} of {total} in", { n: answers.length, total })}</p>
           </div>
         )}
       </div>
@@ -232,7 +239,7 @@ function TypedAnswers({ pin, q, answers, reveal }: { pin: string; q: Question; a
           {others.map((o) => (
             <li key={o.text} className="flex max-w-full items-center rounded-full bg-moss">
               <button className="min-w-0 py-1.5 pl-4 break-words hover:line-through" title={t("Hide this")} onClick={() => hide(o.key)}>{o.text}{o.count > 1 && ` ×${o.count}`}</button>
-              {q.off ? <span className="w-4" /> : <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, q.id, o.text))}>✓</ConfirmButton>}
+              {q.off ? <span className="w-4" /> : <ConfirmButton className="btn-quiet !min-h-11 !rounded-full !px-4" label={t("Count “{answer}” as right", { answer: o.text })} disabled={busy} confirm={t("Count as right?")} onConfirm={() => run(() => acceptAnswer(pin, q.id, o.text))}>{t("Right?")}</ConfirmButton>}
             </li>
           ))}
         </ul>

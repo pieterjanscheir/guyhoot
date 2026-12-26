@@ -22,7 +22,8 @@ function round(g: Game, says: Record<string, Say>): Game {
     now = e.answer(now, id, { questionId: q.id, choices: [pick].flat(), text, bigHoot: hoot }, began + ms);
   return now.phase === "question" ? e.advance(now, began + 9000) : now;
 }
-const next = (g: Game) => (g.phase === "reveal" ? e.advance(g, 0) : g);
+/** To the standings, if there are any. */
+const next = (g: Game) => (g.phase === "reveal" && e.isScored({ type: e.currentQuestion(g)!.type }) ? e.advance(g, 0) : g);
 const play = (g: Game, ...rounds: Record<string, Say>[]) => rounds.reduce((now, says) => round(next(now), says), g);
 
 describe("an answer that was right after all", () => {
@@ -770,7 +771,7 @@ it("offers the remote no words to count as right in a word cloud", () => {
   expect(e.remoteView(g).others).toEqual([]);
   // But to vote on.
   expect(e.remoteView(g).words).toEqual([{ key: "nice", text: "nice", count: 1 }]);
-  expect(e.remoteView(next(g)).words).toEqual([]);
+  expect(e.remoteView(e.advance(g, 0)).words).toEqual([]);
 });
 
 it("only lets in names from the dice when the host wants that", () => {
@@ -808,4 +809,28 @@ it("asks other questions as long as there are any that evening", () => {
   expect(e.playedBefore("other", games, 1000)).toEqual([]);
   expect(e.playedBefore("q", games, e.SAME_EVENING_MS)).toEqual([]);
   expect(e.playedBefore("q", [{ ...games[0]!, index: 1 }, { ...games[0]!, phase: "lobby" }], 1000)).toEqual(asked[0]!.slice(0, 2));
+});
+
+it("shows no standings after a question without points, not even one that was taken out", () => {
+  const poll = ask("1", { type: "poll", correct: [] });
+  const after = (...questions: Question[]) => e.advance(round(seat(quizOf(...questions), "Ann"), {}), 0);
+  expect(after(poll, ask("2"))).toMatchObject({ phase: "ready", index: 1 });
+  expect(after(ask("1", { type: "cloud", options: [], correct: [] }), ask("2"))).toMatchObject({ phase: "ready", index: 1 });
+  expect(after(poll).phase).toBe("finished");
+  expect(after(ask("1"), poll).phase).toBe("standings");
+  expect(e.advance(e.setCounts(round(seat(quizOf(ask("1"), poll), "Ann"), {}), "1", false), 0).phase).toBe("standings");
+  // A cloud is there to talk about.
+  const auto = (q: Question) => { const g = round(e.setAuto(seat(quizOf(q), "Ann"), true, 0), {}); return g.phaseEndsAt! - g.phaseStartedAt; };
+  expect([auto(poll), auto({ ...poll, type: "cloud", options: [] })]).toEqual([8000, 20_000]);
+});
+
+it("plays again by the same rules, mixed anew", () => {
+  const quiz = quizOf(...["1", "2", "3", "4", "5", "6"].map((id) => ask(id)));
+  const rules = { teams: 2, length: 5, calm: true, roomy: true, dice: true, apart: true, auto: true };
+  const lobby = e.createGame(quiz, "654321", 9);
+  expect(e.likeBefore(lobby, { ...seat(quiz, "Ann"), ...rules }, () => 0)).toEqual({ ...lobby, ...rules });
+  expect(e.likeBefore(lobby, { ...seat(quiz, "Ann"), together: true }, () => 0).together).toBe(true);
+  const mixed = e.likeBefore(lobby, { ...seat(quiz, "Ann"), shuffled: true }, () => 0);
+  expect(mixed.shuffled).toBe(true);
+  expect(mixed.quiz.questions.map((q) => q.id)).not.toEqual(quiz.questions.map((q) => q.id));
 });

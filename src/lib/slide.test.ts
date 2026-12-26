@@ -99,3 +99,17 @@ it("a break survives a file, a text and a look at another type", () => {
   for (const [minutes, fine] of [[0, false], [1, true], [60, true], [61, false], [undefined, true]] as const)
     expect(reasonable({ ...quiz, questions: [{ ...q, minutes }] })).toBe(fine);
 });
+
+it("gives a break another minute, also when it is over", () => {
+  const begin = (auto: boolean) => e.advance(e.setAuto(seat(quizOf("# Break\n! 2\n\nA?\ntrue\n\n# Two")), auto, 0), 5_000);
+  const ends = (g: Game) => e.breakEnds(e.currentQuestion(g), g.phaseStartedAt);
+  expect(ends(e.extend(begin(false), 0, 10_000))).toBe(185_000);
+  expect(ends(e.extend(begin(false), 0, 300_000))).toBe(360_000);
+  expect(e.extend(begin(false), 0, 10_000).phaseEndsAt).toBeNull();
+  expect(e.extend(begin(true), 0, 10_000).phaseEndsAt).toBe(185_000);
+  const running = begin(true);
+  expect(e.extend(running, 1, 10_000)).toBe(running);
+  const two = steps(begin(false), 5);
+  expect([two.index, two.phase]).toEqual([2, "reveal"]);
+  expect(e.extend(two, 2, 10_000)).toBe(two);
+});

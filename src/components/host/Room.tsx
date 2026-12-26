@@ -8,12 +8,12 @@ import { T, useT } from "@/lib/i18n";
 import type { Game } from "@/lib/types";
 
 /** With a `seat` whoever scans it carries on as that player. */
-export function JoinCode({ pin, size, seat }: { pin: string; size: number; seat?: string }) {
+export function JoinCode({ pin, seat, className = "size-38" }: { pin: string; seat?: string; className?: string }) {
   const t = useT();
   const url = `${location.origin}/play/${pin}${seat ? `#${seat}` : ""}`;
   return (
     <a href={url} target="_blank" rel="noreferrer" aria-label={t("Open the join page in a new tab")}>
-      <QRCodeSVG className="low:size-28" aria-label={t("QR code to join")} value={url} size={size} bgColor="#fff3e0" fgColor="#4a2f26" />
+      <QRCodeSVG className={`${className} low:size-28`} aria-label={t("QR code to join")} value={url} bgColor="#fff3e0" fgColor="#4a2f26" />
     </a>
   );
 }
@@ -44,7 +44,7 @@ export function Room({ game }: { game: Game }) {
               <p className="text-6xl font-extrabold tracking-wider tabular-nums">{pin.slice(0, 3)} {pin.slice(3)}</p>
               {locked && <p className="mt-1 font-bold">{t("The door is closed: nobody new can come in.")}</p>}
             </div>}
-            <JoinCode pin={pin} size={150} seat={moving?.id} />
+            <JoinCode pin={pin} seat={moving?.id} />
           </div>
           <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] max-h-[40vh] gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-[repeat(2,minmax(0,1fr))]">
             {players.map((p) => (

@@ -119,6 +119,8 @@ export type Game = {
   roomy?: boolean;
   /** How the quiz was before shuffling: its questions, each with its options. */
   unshuffled?: { id: string; options: string[] }[];
+  /** The game that *Play again* made after this one. The big screen goes there, also when a phone asked for it. */
+  again?: string;
   /** Only names from the dice, so nobody makes up a rude one. */
   dice?: boolean;
   /** Phones show pictures and play sounds too, for people who do not see the big screen. */
@@ -174,6 +176,7 @@ export type RemoteView = {
   players: number;
   answered: number;
   question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string; off?: boolean; /** Whether there are shells to win. */ scored: boolean; /** Where to tap, when that is the answer. */ place?: { image: string; spot: Spot } } | null;
+  auto?: boolean;
   /** The last one or two who have not answered. */
   waitingFor: string[];
   /** Typed answers that were wrong, so the host can still count one as right. */

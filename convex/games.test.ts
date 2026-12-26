@@ -597,3 +597,34 @@ it("still closes a question for a job that the version before planned", async ()
   await t.mutation(internal.games.closeIfDone, { game: id });
   expect((await game()).phase).toBe("reveal");
 });
+
+it("plays again when the remote control asks, once, by the same rules", async () => {
+  const { t, pin, game } = await setup();
+  const key = "c".repeat(24);
+  await t.mutation(api.games.setTeams, { owner, pin, teams: 2 });
+  await t.mutation(api.games.inviteRemote, { owner, pin, code: "d".repeat(24) });
+  await t.mutation(api.games.claimRemote, { pin, code: "d".repeat(24), key });
+  expect(await t.mutation(api.games.again, { owner: key, pin })).toBeNull();
+  await t.mutation(api.games.end, { owner: key, pin });
+  const next = (await t.mutation(api.games.again, { owner: key, pin }))!;
+  expect(next).toMatch(/^\d{6}$/);
+  expect(await t.mutation(api.games.again, { owner, pin })).toBe(next);
+  expect(await game()).toMatchObject({ again: next });
+  expect(await t.query(api.games.host, { owner, pin: next })).toMatchObject({ teams: 2, remote: key, phase: "lobby" });
+  // Once that one is over as well, there is another.
+  await t.mutation(api.games.end, { owner, pin: next });
+  expect(await t.mutation(api.games.again, { owner, pin })).not.toBe(next);
+});
+
+it("gives a break another minute on the server too", async () => {
+  const t = convexTest(schema, modules);
+  await t.mutation(api.quizzes.seed, { owner });
+  const quiz = (await t.query(api.quizzes.get, { owner, id: "sample-belgium" }))!;
+  const slide = { ...quiz.questions[0]!, id: "s", type: "slide" as const, options: [], correct: [], minutes: 5 };
+  await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, id: "rest", questions: [slide, quiz.questions[0]!] } });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "rest" });
+  await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look });
+  await t.mutation(api.games.advance, { owner, pin, from: { phase: "lobby", index: -1 } });
+  await t.mutation(api.games.extend, { owner, pin, index: 0 });
+  expect((await t.query(api.games.stage, { pin }))!.question!.minutes).toBe(6);
+});

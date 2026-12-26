@@ -173,6 +173,35 @@ test("a break with a clock everybody sees", async ({ room }) => {
   await expect(h.getByRole("heading", { name: "Is it?" })).toBeVisible();
 });
 
+test("from the couch: a television, and a remote control that also plays again", async ({ room }) => {
+  const h = await room.open();
+  await h.setViewportSize({ width: 1920, height: 1080 });
+  await write(h, "Couch", "Is it?\ntrue");
+  const pin = await room.host(h, "Couch");
+  expect((await h.getByLabel("QR code to join").boundingBox())!.width).toBeGreaterThan(300);
+  await h.getByRole("button", { name: "Remote control" }).click();
+  const remote = await room.phone();
+  await remote.goto((await h.getByRole("link", { name: "Open the remote control" }).getAttribute("href"))!);
+  await h.getByRole("button", { name: "Done" }).click();
+  const p = await room.join(pin, "Ann");
+  await remote.getByRole("button", { name: "Autopilot off" }).click();
+  await expect(h.getByRole("button", { name: "Autopilot on" })).toBeVisible();
+  await remote.getByRole("button", { name: "Autopilot on" }).click();
+  await start(h);
+  await p.getByRole("button", { name: "True" }).click();
+  await expect(remote.getByRole("button", { name: "Final results" })).toBeEnabled();
+  await remote.getByRole("button", { name: "Final results" }).click();
+  await expect(h.getByText("takes the crown")).toBeVisible();
+  await accessible(remote, "the remote control at the end");
+  await remote.getByRole("button", { name: "Play again" }).click();
+  // The big screen, the remote control and the player all go along.
+  await expect(h).not.toHaveURL(new RegExp(pin));
+  const next = h.url().split("/").pop()!;
+  await remote.waitForURL(`**/remote/${next}`);
+  await p.getByRole("button", { name: /^Play again|Join/ }).or(p.getByRole("link", { name: /Join/ })).first().click();
+  await expect(h.getByRole("button", { name: "Ann" })).toBeVisible();
+});
+
 test("tapping the right spot on a picture, by finger and by keyboard", async ({ room }) => {
   const h = await room.open();
   await write(h, "Spots", "Where is it?\n* x\n- y");

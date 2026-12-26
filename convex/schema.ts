@@ -84,6 +84,7 @@ export default defineSchema({
     calm: v.optional(v.boolean()),
     roomy: v.optional(v.boolean()),
     dice: v.optional(v.boolean()),
+    again: v.optional(v.string()),
     unshuffled: v.optional(v.array(v.object({ id: v.string(), options: v.array(v.string()) }))),
     apart: v.optional(v.boolean()),
     remote: v.optional(v.string()),

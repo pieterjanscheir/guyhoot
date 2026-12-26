@@ -20,7 +20,7 @@ import type {
   Evening,
   RemoteView,
   ReviewLine,
-  Door, Seat, Stage, TeamStanding, TogetherScore,
+  Door, QuestionType, Seat, Stage, TeamStanding, TogetherScore,
 } from "./types";
 
 export const READY_MS = 4000;
@@ -28,6 +28,8 @@ export const READY_MS = 4000;
 export const AUTO_REVEAL_MS = 8000;
 const AUTO_NOTE_MS = 4000;
 const AUTO_SLIDE_MS = 10_000;
+/** Time to talk about the words, and to start a vote on them. */
+const AUTO_CLOUD_MS = 20_000;
 const AUTO_STANDINGS_MS = 6000;
 /** Slack for answers that were on their way when the moon went dark. */
 export const GRACE_MS = 400;
@@ -135,7 +137,8 @@ export function average(q: Question, answers: Pick<Answer, "choices">[]): number
   return chosen.length ? chosen.reduce((sum, n) => sum + n, 0) / chosen.length : null;
 }
 
-export const isScored = (q: Pick<Question, "type" | "off">): boolean => !q.off && q.type !== "poll" && q.type !== "cloud" && q.type !== "slide";
+const UNSCORED = new Set<QuestionType>(["poll", "cloud", "slide"]);
+export const isScored = (q: Pick<Question, "type" | "off">): boolean => !q.off && !UNSCORED.has(q.type);
 
 /** Answers that are typed instead of tapped. */
 export const isTyped = (q: Pick<Question, "type">): boolean => q.type === "text" || q.type === "estimate" || q.type === "cloud" || q.type === "pin";
@@ -299,6 +302,13 @@ export function shuffle(game: Game, random: () => number): Game {
 /** How many questions a host can choose to play. */
 export const LENGTHS = [5, 10, 15, 20, 30, 50];
 
+/** Another game by the same rules as the one before. */
+export function likeBefore(lobby: Game, before: Game, random: () => number): Game {
+  const { teams, length, calm, roomy, dice, apart, auto } = before;
+  const game = { ...lobby, teams, together: before.together, length, calm, roomy, dice, apart, auto };
+  return before.shuffled ? shuffle(game, random) : game;
+}
+
 /** Which questions of a quiz were asked in the other games of this evening, each as often as it was. */
 export const playedBefore = (quizId: string, games: Pick<Game, "quiz" | "phase" | "index" | "createdAt">[], now: number): string[] =>
   games.filter((g) => g.quiz.id === quizId && g.phase !== "lobby" && now - g.createdAt < SAME_EVENING_MS).flatMap((g) => g.quiz.questions.slice(0, g.index + 1).map((q) => q.id));
@@ -444,7 +454,7 @@ function pause(game: Game, phase: Phase): number | undefined {
   if (!game.auto) return undefined;
   const q = currentQuestion(game);
   if (phase === "reveal" && q?.type === "slide") return q.minutes ? q.minutes * 60_000 : Math.max(AUTO_SLIDE_MS, q.clip ? (CLIP_SECONDS + 2) * 1000 : 0, aloud(`${q.prompt} ${q.note ?? ""}`));
-  if (phase === "reveal") return AUTO_REVEAL_MS + (q?.note ? Math.max(AUTO_NOTE_MS, aloud(q.note)) : 0);
+  if (phase === "reveal") return (q?.type === "cloud" ? AUTO_CLOUD_MS : AUTO_REVEAL_MS) + (q?.note ? Math.max(AUTO_NOTE_MS, aloud(q.note)) : 0);
   return phase === "standings" ? AUTO_STANDINGS_MS : undefined;
 }
 
@@ -494,7 +504,8 @@ export function advance(game: Game, now: number, before: string[] = []): Game {
       return closeQuestion(game, now);
     case "reveal":
       if (game.index >= game.quiz.questions.length - 1) return enter(game, "finished", now);
-      return currentQuestion(game)?.type === "slide" ? show(game, game.index + 1, now) : enter(game, "standings", now);
+      // Without points nobody has moved.
+      return UNSCORED.has(currentQuestion(game)!.type) ? show(game, game.index + 1, now) : enter(game, "standings", now);
     case "standings":
       return show(game, game.index + 1, now);
     case "finished":
@@ -520,8 +531,14 @@ function openQuestion(game: Game, now: number): Game {
   return enter(game, "question", now, secondsFor(game, q) * 1000);
 }
 
-/** The host gives everyone a little longer for this question, unless it just closed. */
+/** The host gives everyone a little longer for this question, unless it just closed. A break gets a minute. */
 export function extend(game: Game, index: number, now: number): Game {
+  const over = game.index === index && game.phase === "reveal" ? breakEnds(currentQuestion(game), game.phaseStartedAt) : null;
+  if (over !== null) {
+    const ends = Math.max(now, over) + 60_000;
+    const questions = game.quiz.questions.with(index, { ...game.quiz.questions[index]!, minutes: (ends - game.phaseStartedAt) / 60_000 });
+    return { ...game, phaseEndsAt: game.phaseEndsAt && ends, quiz: { ...game.quiz, questions } };
+  }
   if (game.phase !== "question" || game.index !== index || game.phaseEndsAt === null) return game;
   return { ...game, phaseEndsAt: Math.max(now, game.phaseEndsAt) + EXTRA_MS };
 }
@@ -1126,6 +1143,7 @@ export function remoteView(game: Game): RemoteView {
     players: Object.keys(game.players).length,
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
     question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note, off: q.off, scored: isScored({ type: q.type }), place: rightPlace(q) },
+    auto: game.auto,
     waitingFor: stragglers(game),
     others: phase === "reveal" && q?.type === "text" && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
     accepted: phase === "reveal" && q && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],

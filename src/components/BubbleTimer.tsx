@@ -52,7 +52,7 @@ export function BubbleTimer({ startedAt, endsAt, className = "size-28" }: {
         <path d="M22 34q5-12 15-16" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
       </svg>
       <span className="absolute inset-0 grid place-items-center">
-        <span className="min-w-[1.7em] rounded-full bg-paper/90 text-bark px-2 text-center text-2xl font-extrabold tabular-nums">{seconds}</span>
+        <span className="min-w-[1.7em] rounded-full bg-paper/90 text-bark px-2 text-center text-4xl leading-tight font-extrabold tabular-nums">{seconds}</span>
       </span>
     </div>
   );

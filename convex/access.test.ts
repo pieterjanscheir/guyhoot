@@ -38,6 +38,7 @@ describe("a stranger", () => {
       end: () => t.mutation(api.games.end, as),
       setLocked: () => t.mutation(api.games.setLocked, { ...as, locked: true }),
       setTeams: () => t.mutation(api.games.setTeams, { ...as, teams: 2 }),
+      again: () => t.mutation(api.games.again, as),
       shuffle: () => t.mutation(api.games.shuffle, as),
       extend: () => t.mutation(api.games.extend, { ...as, index: -1 }),
       accept: () => t.mutation(api.games.accept, { ...as, questionId: "x", text: "x" }),
