@@ -675,6 +675,7 @@ test("a phone that already joined takes over a seat, and leaves no empty one beh
   const pin = await room.host(h, "Spare seat");
   await room.join(pin, "Ann");
   const spare = await room.join(pin, "Bob2");
+  const third = await room.join(pin, "Cas");
   await start(h);
   await h.getByRole("button", { name: "let someone in, or out" }).click();
   const dialog = h.getByRole("dialog", { name: "Who is in" });
@@ -685,11 +686,17 @@ test("a phone that already joined takes over a seat, and leaves no empty one beh
   await expect(spare.getByText("already plays along as Bob2")).toBeVisible();
   await accessible(spare, "taking over a seat");
   await spare.getByRole("button", { name: "Stay Bob2" }).click();
-  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("listitem")).toHaveCount(3);
   await spare.goto(link);
   await spare.getByRole("button", { name: "Take over" }).click();
   await expect(spare.getByRole("banner")).toContainText("Ann");
-  await expect(dialog.getByRole("listitem")).toHaveText([/Ann/]);
+  await expect(dialog.getByRole("listitem")).toHaveText([/Ann/, /Cas/]);
+  // The code worked once. Whoever is too late hears why, and still has a seat.
+  await third.goto(link);
+  await third.getByRole("button", { name: "Take over" }).click();
+  await expect(third.getByRole("heading", { name: "That did not work" })).toBeVisible();
+  await third.getByRole("button", { name: "Back to my own seat" }).click();
+  await expect(third.getByRole("banner")).toContainText("Cas");
 });
 
 test("a door that is closed says so before anyone builds an otter", async ({ room }) => {

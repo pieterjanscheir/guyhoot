@@ -234,8 +234,7 @@ export const create = mutation({
     while (await findGame(ctx, pin));
     const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
     await bringAlong(ctx, owner, pin);
-    const earlier = await tonight(ctx, owner);
-    const id = await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(earlier, Date.now()), played: engine.playedBefore(quiz.id, earlier, Date.now()) });
+    const id = await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(await tonight(ctx, owner), Date.now()) });
     await ctx.db.insert("hosts", { pin, owner, game: id });
     return pin;
   },
@@ -251,7 +250,10 @@ export const advance = mutation({
     const game = await needDriven(ctx, pin, owner);
     // A double click, or a click that raced the timer, must not skip a phase.
     if (game.phase !== from.phase || game.index !== from.index) return;
-    await change(ctx, game, (g) => engine.advance(g, Date.now()));
+    const now = Date.now();
+    // Only now, as this round may have been prepared before the others were played.
+    const asked = game.phase === "lobby" && game.length ? engine.playedBefore(game.quiz.id, await tonight(ctx, game.owner), now) : [];
+    await change(ctx, game, (g) => engine.advance(g, now, asked));
     if (from.phase === "lobby") await bringAlong(ctx, game.owner, pin);
   },
 });
@@ -654,11 +656,14 @@ export const clock = mutation({ args: {}, handler: async () => Date.now() });
 /* ---------- scheduled ---------- */
 
 export const closeIfDone = internalMutation({
-  args: { game: v.id("games"), question: v.string() },
-  handler: async (ctx, { game, question }) => {
+  args: { game: v.id("games"), question: v.optional(v.string()) },
+  handler: async (ctx, { game, question: asked }) => {
+    let doc: Doc<"games"> | null = null;
+    // Planned by a version from before it said which question.
+    const question = asked ?? (doc = await ctx.db.get(game))?.quiz.questions[doc?.index ?? 0]?.id;
+    if (question === undefined) return;
     // Runs after every answer, so it reads as little as it can: up to the first who still thinks. Mostly
     // that is one of the first few. If not, the question may be over already, and then the rest is no use.
-    let doc: Doc<"games"> | null = null;
     let done = 0;
     for await (const player of ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game))) {
       if (!(await findAnswer(ctx, game, question, player.id))) return;

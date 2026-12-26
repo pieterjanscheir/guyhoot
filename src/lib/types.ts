@@ -119,8 +119,6 @@ export type Game = {
   roomy?: boolean;
   /** How the quiz was before shuffling: its questions, each with its options. */
   unshuffled?: { id: string; options: string[] }[];
-  /** What the same host asked from this quiz earlier this evening. Of a part, these come last. */
-  played?: string[];
   /** Only names from the dice, so nobody makes up a rude one. */
   dice?: boolean;
   /** Phones show pictures and play sounds too, for people who do not see the big screen. */

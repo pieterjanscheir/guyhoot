@@ -315,12 +315,12 @@ export function setLength(game: Game, length: number): Game {
  * PIN decides which, after those that were not asked yet this evening. A slide stays when something
  * of what it introduces does, and so does one that ends the quiz.
  */
-function shorten(game: Game): Game {
+function shorten(game: Game, before: string[]): Game {
   const { questions } = game.quiz;
   const asked = questions.filter((q) => q.type !== "slide");
   if (!game.length || asked.length <= game.length) return game;
   const chance = (q: Question) => hash(`${game.pin}:${q.id}`);
-  const times = (q: Question) => (game.played ?? []).filter((id) => id === q.id).length;
+  const times = (q: Question) => before.filter((id) => id === q.id).length;
   const picked = new Set(asked.toSorted((a, b) => times(a) - times(b) || chance(a) - chance(b)).slice(0, game.length));
   const stays = (q: Question, i: number) => {
     if (q.type !== "slide") return picked.has(q);
@@ -480,14 +480,14 @@ function closing(game: Game, now: number, closest = 0): Pick<Game, "closedAt" | 
   return { closedAt: add(game.closedAt, now), closestAt: add(game.closestAt, closest) };
 }
 
-/** The host pressed the big button. */
-export function advance(game: Game, now: number): Game {
+/** The host pressed the big button. `before` is what they asked earlier this evening, see `playedBefore`. */
+export function advance(game: Game, now: number, before: string[] = []): Game {
   switch (game.phase) {
     case "lobby":
       if (Object.keys(game.players).length === 0)
         throw new GameError("Wait for at least one player.");
       // Started after all, so the players stay here.
-      return show({ ...shorten(game), nextPin: undefined }, 0, now);
+      return show({ ...shorten(game, before), nextPin: undefined }, 0, now);
     case "ready":
       return openQuestion(game, now);
     case "question":
@@ -1129,7 +1129,8 @@ export function remoteView(game: Game): RemoteView {
     others: phase === "reveal" && q?.type === "text" && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
     accepted: phase === "reveal" && q && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],
     words: phase === "reveal" && q?.type === "cloud" ? grouped(Object.values(game.answers[q.id] ?? {})).slice(0, 12) : [],
-    upNext: phase === "finished" ? undefined : (phase === "lobby" ? shorten(game) : game).quiz.questions[index + 1]?.prompt,
+    // Which ones a short game gets is not settled before it starts.
+    upNext: phase === "finished" || (phase === "lobby" && game.length) ? undefined : quiz.questions[index + 1]?.prompt,
   };
 }
 

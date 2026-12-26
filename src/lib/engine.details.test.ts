@@ -526,9 +526,10 @@ describe("only some questions of a long quiz", () => {
   const begin = (length: number, pin = "123456") => e.advance(e.setLength({ ...seat(quiz, "Ann"), pin }, length), 0);
   it("keeps their order and gives other ones another time", () => {
     const five = ids(begin(5));
-    // What the phone of the host reads out before the start.
+    // What the phone of the host reads out before the start must be what comes.
     const lobby = { ...e.setLength({ ...seat(quizOf(...many(1, 20)), "Ann"), pin: "654321" }, 5), remote: "k" };
-    expect(e.remoteView(lobby).upNext).toBe(e.advance(lobby, 0).quiz.questions[0]!.prompt);
+    expect(e.remoteView(lobby).upNext).toBeUndefined();
+    expect(e.remoteView(e.setLength(lobby, 0)).upNext).toBe(lobby.quiz.questions[0]!.prompt);
     expect(five.filter((id) => !id.startsWith("s"))).toHaveLength(5);
     expect(five).toEqual(ids(seat(quiz, "Ann")).filter((id) => five.includes(id)));
     expect(ids(begin(5))).toEqual(five);
@@ -795,8 +796,8 @@ it("asks other questions as long as there are any that evening", () => {
   const quiz = quizOf(...Array.from({ length: 12 }, (_, i) => ask(`${i}`)));
   const games: Game[] = [];
   const begin = (pin: string) => {
-    const lobby = { ...seat(quiz, "Ann"), pin, played: e.playedBefore("q", games, 1000) };
-    const g = e.endGame({ ...e.advance(e.setLength(lobby, 5), 0), index: 4 }, 0);
+    const lobby = { ...seat(quiz, "Ann"), pin };
+    const g = e.endGame({ ...e.advance(e.setLength(lobby, 5), 0, e.playedBefore("q", games, 1000)), index: 4 }, 0);
     games.push(g);
     return g.quiz.questions.map((q) => q.id);
   };

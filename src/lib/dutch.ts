@@ -234,6 +234,7 @@ export const dutch = {
   "Saved as a file, without pictures and sounds.": "Bewaard als bestand, zonder foto’s en geluiden.",
   "Left out: {n}.": "Weggelaten: {n}.",
   "Another PIN": "Andere pincode",
+  "Back to my own seat": "Terug naar mijn eigen plaats",
   "Join as someone else": "Doe mee als iemand anders",
   "Stop, and delete the scores?": "Stoppen en de scores wissen?",
   "You are on the list, with your best try.": "Je staat op de lijst, met je beste poging.",

@@ -38,6 +38,7 @@ export default function PlayPage() {
   const move = useCallback((offered: string) => {
     const own = seatInTab(pin);
     setOffer(null);
+    setRefused(null);
     return moveSeat(pin, offered).then((id) => {
       takeSeat(pin, id);
       setPlayerId(id);
@@ -72,8 +73,8 @@ export default function PlayPage() {
   if (door === undefined || playerId === undefined) return null;
   if (door === null)
     return <Notice title={t("No game with that PIN")}><p className="mb-5">{t("Check the six digits on the big screen.")}</p><Link className="btn btn-main" href="/">{t("Try again")}</Link></Notice>;
-  if (refused && !playerId)
-    return <Notice title={t("That did not work")}><div className="mb-5"><ErrorText>{refused}</ErrorText></div><button className="btn btn-main" onClick={() => setRefused(null)}>{t("Join as someone else")}</button></Notice>;
+  if (refused)
+    return <Notice title={t("That did not work")}><div className="mb-5"><ErrorText>{refused}</ErrorText></div><button className="btn btn-main" onClick={() => setRefused(null)}>{playerId ? t("Back to my own seat") : t("Join as someone else")}</button></Notice>;
   if (!playerId) return <JoinForm key={pin} pin={pin} door={door} onJoined={sit} />;
   if (view === undefined) return null;
   if (offer)

@@ -265,7 +265,7 @@ export async function createGame(quizId: string): Promise<string> {
   }
   let pin = newPin();
   while (localStorage.getItem(gameKey(pin))) pin = newPin();
-  const game = { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now), played: engine.playedBefore(quiz.id, storedGames(), now) };
+  const game = { ...engine.createGame(quiz, pin, now), remote: engine.inheritedRemote(storedGames(), now) };
   const store = () => write(gameKey(pin), game);
   try {
     store();
@@ -304,7 +304,7 @@ export async function advanceGame(pin: string, from: { phase: string; index: num
     // A double click, or a click that raced the timer, must not skip a phase.
     if (g.phase !== from.phase || g.index !== from.index) return g;
     started = g.phase === "lobby";
-    return engine.advance(g, Date.now());
+    return engine.advance(g, Date.now(), started ? engine.playedBefore(g.quiz.id, storedGames(), Date.now()) : []);
   });
   if (started) await bringAlong(pin);
 }

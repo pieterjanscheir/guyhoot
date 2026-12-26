@@ -565,3 +565,34 @@ it("adds up the games of an evening, for the host only", async () => {
   expect((await t.query(api.games.evening, { owner, pin }))!.rounds).toBe(1);
   expect(await t.query(api.games.evening, { owner: "x".repeat(48), pin })).toBeNull();
 });
+
+it("asks what was not asked yet, also in a round that was prepared before", async () => {
+  const t = convexTest(schema, modules);
+  await t.mutation(api.quizzes.seed, { owner });
+  const quiz = (await t.query(api.quizzes.get, { owner, id: "sample-belgium" }))!;
+  const questions = Array.from({ length: 10 }, (_, i) => ({ ...quiz.questions[0]!, id: `n${i}` }));
+  await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, id: "ten", questions } });
+  const pins = [await t.mutation(api.games.create, { owner, quizId: "ten" }), await t.mutation(api.games.create, { owner, quizId: "ten" })];
+  const asked: string[] = [];
+  for (const pin of pins) {
+    await t.mutation(api.games.setLength, { owner, pin, length: 5 });
+    await t.mutation(api.games.join, { pin, id: ann, name: "Ann", look });
+    await t.mutation(api.games.advance, { owner, pin, from: { phase: "lobby", index: -1 } });
+    await t.run(async (ctx) => { const row = (await ctx.db.query("games").withIndex("by_pin", (q) => q.eq("pin", pin)).unique())!; await ctx.db.patch(row._id, { index: 4 }); });
+    asked.push(...(await t.query(api.games.host, { owner, pin }))!.quiz.questions.map((q) => q.id));
+  }
+  expect(new Set(asked).size).toBe(10);
+});
+
+it("still closes a question for a job that the version before planned", async () => {
+  const { t, pin, game, next, say } = await setup();
+  await next();
+  await next();
+  const id = await t.run(async (ctx) => (await ctx.db.query("games").withIndex("by_pin", (q) => q.eq("pin", pin)).unique())!._id);
+  await say(ann, "b");
+  await t.mutation(internal.games.closeIfDone, { game: id });
+  expect((await game()).phase).toBe("question");
+  await say(bo, "b");
+  await t.mutation(internal.games.closeIfDone, { game: id });
+  expect((await game()).phase).toBe("reveal");
+});
