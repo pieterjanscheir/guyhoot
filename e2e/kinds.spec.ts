@@ -642,7 +642,10 @@ test("who was first stays readable above the answers, on a phone and on a zoomed
   const pin = await room.host(h, "Tight");
   const players = [await room.join(pin, "Annemieke"), await room.join(pin, "Bo")];
   await start(h);
-  for (const p of players) await p.getByRole("button", { name: "Bats" }).click();
+  await players[0]!.getByRole("button", { name: "Bats" }).click();
+  // Nobody is first when two are equally fast.
+  await h.waitForTimeout(500);
+  await players[1]!.getByRole("button", { name: "Bats" }).click();
   const line = h.getByText(/was first, in/);
   await expect(line).toBeVisible();
   for (const [width, height] of [[390, 844], [683, 384], [820, 1180], [1280, 720]] as const) {

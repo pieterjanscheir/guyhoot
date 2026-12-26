@@ -72,15 +72,17 @@ it("is the same game on the server as in the browser", { timeout: 60_000 + RUNS 
         await vi.advanceTimersByTimeAsync(ms);
         await t.finishInProgressScheduledFunctions();
       };
+      const dueAt = () => (twin.phaseEndsAt === null ? Infinity : twin.phaseEndsAt + (twin.phase === "question" ? engine.GRACE_MS : 0));
+      /** What the server did by itself in the meantime, also when a step ends right at that moment. */
+      const catchUp = () => { while (dueAt() <= Date.now()) twin = engine.tick(twin, dueAt()); };
       const wait = async (ms: number) => {
         const until = Date.now() + ms;
-        for (;;) {
-          const due = twin.phaseEndsAt === null ? Infinity : twin.phaseEndsAt + (twin.phase === "question" ? engine.GRACE_MS : 0);
-          if (due + 20 > until) break;
-          await settle(Math.max(0, due + 20 - Date.now()));
-          twin = engine.tick(twin, due);
+        while (dueAt() + 20 <= until) {
+          await settle(Math.max(0, dueAt() + 20 - Date.now()));
+          catchUp();
         }
         await settle(until - Date.now());
+        catchUp();
       };
       /** On the server, and by the rules in one go. */
       const both = (s: Step): [() => Promise<unknown>, () => Game] => {
@@ -136,6 +138,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 + RUNS 
         const rule = (() => { try { twin = local(); return null; } catch (e) { return (e as Error).message; } })();
         expect(said, `${s.do} during ${twin.phase}`).toBe(rule);
         await settle(10);
+        catchUp();
 
         const real = (await t.query(api.games.host, { owner, pin }))!;
         const current = engine.currentQuestion(twin)?.id ?? "";
