@@ -8,7 +8,7 @@ import { byKeyboard } from "@/components/use-kept-focus";
 import { useAsking, type Action } from "@/components/ui";
 import { libraryLink, pickTeam, removePlayer, setApart, setCalm, setDice, setLength, setLocked, setRoomy, setTeams, shuffleGame } from "@/lib/backend";
 import { addBot } from "@/lib/bots";
-import { asking, LENGTHS, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
+import { asking, LENGTHS, minutesFor, TEAM_CHOICES, TOGETHER } from "@/lib/engine";
 import { JoinCode } from "./Room";
 import type { Game, Player } from "@/lib/types";
 
@@ -17,6 +17,7 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
   const t = useT();
   const players = Object.values(game.players).sort((a, b) => a.joinedAt - b.joinedAt);
   const asked = asking(game.quiz.questions);
+  const minutes = minutesFor(game.quiz.questions, game);
   const lengths = LENGTHS.filter((n) => n < asked);
   const [open, setOpen] = useState(false);
   /** What differs from a usual game, in sight while the buttons are not. */
@@ -36,7 +37,7 @@ export function Lobby({ game, onStart, action: { run, queue, busy } }: { game: G
         <div className="min-w-0 text-center sm:text-left">
           <p className="text-xl"><T text="Go to {site} and enter" site={<strong>{location.host}</strong>} /></p>
           <p className="text-7xl font-extrabold tracking-wider tabular-nums sm:text-8xl">{game.pin.slice(0, 3)} {game.pin.slice(3)}</p>
-          <p className="mt-1 text-lg break-words">{game.quiz.emoji} {game.quiz.title}</p>
+          <p className="mt-1 text-lg break-words">{game.quiz.emoji} {game.quiz.title}, {t(minutes === 1 ? "about {n} minute" : "about {n} minutes", { n: minutes })}</p>
           {!libraryLink() && <p className="mt-1">{t("Without a server only this browser can join.")}</p>}
         </div>
         <JoinCode pin={game.pin} className="size-52" />

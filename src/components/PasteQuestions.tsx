@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { copyText } from "@/lib/copy";
 import { AI_INSTRUCTIONS, EXAMPLE, EXAMPLE_NL, parseQuizText } from "@/lib/quiz-text";
 import type { Question } from "@/lib/types";
+import { ErrorText, useAction } from "./ui";
 
 const mark = (sign: string) => <strong className="text-ink">{sign}</strong>;
 
@@ -24,6 +25,17 @@ export function PasteQuestions({ quizId, room, onAdd }: { quizId: string; room: 
   const [left, setLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   useEffect(() => { unfinished.set(quizId, { text, leftover }); }, [quizId, text, leftover]);
+  const { run, error, busy } = useAction();
+  /** What a file took the place of. */
+  const [before, setBefore] = useState("");
+  const open = (file: File) => run(async () => {
+    const { rowsOf } = await import("@/lib/spreadsheet");
+    const rows = await rowsOf(file);
+    setBefore(text);
+    setText(rows);
+    setLeft(null);
+    setLeftover(false);
+  });
   const { questions, problems, notes, failed } = parseQuizText(text, leftover, language);
 
   const messages = [
@@ -36,6 +48,7 @@ export function PasteQuestions({ quizId, room, onAdd }: { quizId: string; room: 
     onAdd(questions);
     // What could not be read stays, to repair.
     setText(failed);
+    setBefore("");
     setLeftover(!!failed);
     setLeft(failed ? questions.length : null);
     if (!failed) dialog.current?.close();
@@ -56,9 +69,18 @@ export function PasteQuestions({ quizId, room, onAdd }: { quizId: string; room: 
           />
         </p>
         <p className="mt-1 text-mist">{t("Or copy rows from a spreadsheet: question, answers, seconds, number of the right answer.")}</p>
+        <label className={`btn mt-3 ${busy ? "opacity-60" : "cursor-pointer"} has-focus-visible:outline-3`}>
+          {t("Open an Excel or CSV file")}
+          <input
+            type="file" className="sr-only" disabled={busy} accept=".xlsx,.csv,.tsv,.txt"
+            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void open(file); }}
+          />
+        </label>
+        {before.trim() && <button className="btn btn-quiet mt-3 ml-2" onClick={() => { setText(before); setBefore(""); }}>{t("Put my text back")}</button>}
+        <ErrorText>{error}</ErrorText>
         <textarea
           className="field mt-4 h-72 font-mono text-base" aria-label={t("Questions as text")} spellCheck={false}
-          placeholder={language === "nl" ? EXAMPLE_NL : EXAMPLE} value={text} onChange={(e) => { setText(e.target.value); setLeft(null); if (!e.target.value.trim()) setLeftover(false); }}
+          placeholder={language === "nl" ? EXAMPLE_NL : EXAMPLE} value={text} onChange={(e) => { setText(e.target.value); setBefore(""); setLeft(null); if (!e.target.value.trim()) setLeftover(false); }}
         />
         <div aria-live="polite">
           {left !== null && failed && <p className="mt-2 font-semibold">{t(left === 1 ? "{n} question added. Only what still needs work is left here." : "{n} questions added. Only what still needs work is left here.", { n: left })}</p>}

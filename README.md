@@ -45,6 +45,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **A break:** a slide can have a clock of 1 to 30 minutes, on the big screen and on every phone, with a sound when it is over. The host moves on, or autopilot does, and *+1 minute* is for when the kitchen is late.
 - **More time:** *+10 seconds* keeps a question open longer.
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
+- **How long:** the library and the lobby say about how many minutes a quiz takes, also for a part of it or with double time.
 - **Try it:** in the editor, answers one question as a phone shows it, before anyone else sees it.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. *Flashcards* turns the same quiz into cards to learn by heart. Runs entirely in the browser.
 - **Dutch or English:** follows the browser; the front page has a switch. Every text lives in `src/lib/dutch.ts`, and the type checker refuses one without a translation. Quizzes stay as they were written.
@@ -86,7 +87,7 @@ What an assistant writes in markdown works too: bold text, numbers, `A) B) C)` w
 
 `*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `%` a note for whoever hosts, `!` seconds and double points, `# Round two` a slide (with `! 10` for a break of ten minutes). *Copy instructions for an AI* puts a prompt for this format on the clipboard.
 
-Rows copied from a spreadsheet work too: question, answers, seconds, and the number of the right answer (`2` or `1,3`), the layout of most quiz templates.
+Rows copied from a spreadsheet work too: question, answers, seconds, and the number of the right answer (`2` or `1,3`), the layout of most quiz templates. *Open an Excel or CSV file* reads such a file as it is.
 
 *Copy as text*, under *More* in the library, goes the other way: a quiz in this format, to let an AI translate it or write more like it. Pictures and sounds stay behind.
 

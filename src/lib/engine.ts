@@ -457,12 +457,30 @@ const aloud = (text: string) => text.length * 70;
 export const breakEnds = (q: Pick<Question, "type" | "minutes"> | null, startedAt: number): number | null =>
   q?.type === "slide" && q.minutes ? startedAt + q.minutes * 60_000 : null;
 
+/** How long a room looks at a slide, or at an answer. */
+function lookingAt(q: Question): number {
+  if (q.type === "slide") return q.minutes ? q.minutes * 60_000 : Math.max(AUTO_SLIDE_MS, q.clip ? (CLIP_SECONDS + 2) * 1000 : 0, aloud(`${q.prompt} ${q.note ?? ""}`));
+  return (q.type === "cloud" ? AUTO_CLOUD_MS : AUTO_REVEAL_MS) + (q.note ? Math.max(AUTO_NOTE_MS, aloud(q.note)) : 0);
+}
+
+/** A question closes when everyone has answered, which is mostly before its time is up. */
+const USUALLY = 2 / 3;
+
+/** About how many minutes a game of these questions takes. From ten on in steps of five: it is a guess. */
+export function minutesFor(questions: Question[], { roomy, length }: Pick<Game, "roomy" | "length"> = {}): number {
+  const sum = (some: Question[], time: (q: Question) => number) => some.reduce((total, q) => total + time(q), 0);
+  const asked = questions.filter((q) => q.type !== "slide");
+  const each = sum(asked, (q) => READY_MS + secondsFor({ roomy }, q) * 1000 * USUALLY + lookingAt(q) + AUTO_STANDINGS_MS);
+  const part = length ? Math.min(1, length / Math.max(1, asked.length)) : 1;
+  const minutes = (each * part + sum(questions.filter((q) => q.type === "slide"), lookingAt)) / 60_000;
+  return minutes < 10 ? Math.max(1, Math.round(minutes)) : Math.round(minutes / 5) * 5;
+}
+
 /** Only autopilot puts a clock on the screens between questions. */
 function pause(game: Game, phase: Phase): number | undefined {
   if (!game.auto) return undefined;
   const q = currentQuestion(game);
-  if (phase === "reveal" && q?.type === "slide") return q.minutes ? q.minutes * 60_000 : Math.max(AUTO_SLIDE_MS, q.clip ? (CLIP_SECONDS + 2) * 1000 : 0, aloud(`${q.prompt} ${q.note ?? ""}`));
-  if (phase === "reveal") return (q?.type === "cloud" ? AUTO_CLOUD_MS : AUTO_REVEAL_MS) + (q?.note ? Math.max(AUTO_NOTE_MS, aloud(q.note)) : 0);
+  if (phase === "reveal" && q) return lookingAt(q);
   return phase === "standings" ? AUTO_STANDINGS_MS : undefined;
 }
 

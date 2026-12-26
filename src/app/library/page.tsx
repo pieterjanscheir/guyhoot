@@ -13,7 +13,7 @@ import { ConfirmButton, ErrorText, Logo, opened, useAction } from "@/components/
 import { createGame, deleteQuiz, saveQuiz, useQuizzes, useSharedIds } from "@/lib/backend";
 import { copyText } from "@/lib/copy";
 import { download } from "@/lib/download";
-import { asking, normalise, quizProblems } from "@/lib/engine";
+import { asking, minutesFor, normalise, quizProblems } from "@/lib/engine";
 import { readyMadeFor } from "@/lib/ready-made";
 import { asText } from "@/lib/quiz-text";
 import { duplicateQuiz, isBlank, newQuiz, notYetIn, parseQuizFile } from "@/lib/quiz";
@@ -114,6 +114,7 @@ export default function Library() {
                   <h2 className="text-xl font-bold break-words">{quiz.title || t("Untitled quiz")}</h2>
                   <p className="text-mist">
                     {t(asking(quiz.questions) === 1 ? "{n} question" : "{n} questions", { n: asking(quiz.questions) })}
+                    {ready && <span>, {t(minutesFor(quiz.questions) === 1 ? "about {n} minute" : "about {n} minutes", { n: minutesFor(quiz.questions) })}</span>}
                     {!ready && <span className="text-gold">{t(", not finished yet")}</span>}
                   </p>
                   {quiz.description && <p className="mt-1 break-words">{quiz.description}</p>}

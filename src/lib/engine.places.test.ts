@@ -79,3 +79,16 @@ it("sees no difference that only a computer makes, also far from zero", () => {
   expect(1024.3 - 1024).not.toBe(0.3);
   expect(e.distance(1024.3, 1024)).toBe(0.3);
 });
+
+it("says about how long a quiz takes", () => {
+  // 4 to get ready, two thirds of 30, 8 for the answer and 6 for the standings: 38 seconds.
+  const asked = (n: number) => Array.from({ length: n }, (_, i): Question => ({ ...order, id: String(i), seconds: 30 }));
+  const pause: Question = { ...base, id: "s", type: "slide", minutes: 10 };
+  expect(e.minutesFor([])).toBe(1);
+  expect(e.minutesFor(asked(10))).toBe(6);
+  expect(e.minutesFor(asked(10), { roomy: true })).toBe(10);
+  expect(e.minutesFor(asked(20))).toBe(15);
+  expect(e.minutesFor(asked(20), { length: 5 })).toBe(3);
+  expect(e.minutesFor(asked(5), { length: 10 })).toBe(3);
+  expect(e.minutesFor([...asked(20), pause], { length: 5 })).toBe(15);
+});

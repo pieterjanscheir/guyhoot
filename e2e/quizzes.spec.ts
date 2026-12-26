@@ -56,7 +56,7 @@ test("hosting waits for a picture that is still being shrunk", async ({ room }) 
     }) as typeof window.createImageBitmap;
   });
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await h.locator("input[accept^=image]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
   await expect(h.getByText("Shrinking…")).toBeVisible();
   await h.getByRole("button", { name: "Host" }).click();
   await h.waitForURL(/\/host\/\d{6}/);
@@ -132,7 +132,7 @@ test("hosting stops when the picture turns out to be unusable, and then goes ahe
       throw new Error("no");
     }) as typeof window.createImageBitmap;
   });
-  await h.locator("input[type=file]").first().setInputFiles({ name: "x.heic", mimeType: "image/heic", buffer: Buffer.from("x") });
+  await h.locator("input[accept^=image]").first().setInputFiles({ name: "x.heic", mimeType: "image/heic", buffer: Buffer.from("x") });
   const host = h.getByRole("button", { name: "Host this quiz" });
   await host.click();
   await expect(h.getByRole("alert").filter({ hasText: /picture|image/i }).first()).toBeVisible();
@@ -166,7 +166,7 @@ test("a picture that slowly gets sharp", async ({ room }) => {
   const h = await room.open();
   await write(h, "Zoom", "What is it?\n* Owl\n- Fox\n! 10");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await h.locator("input[accept^=image]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
   await h.getByLabel("Starts blurred, slowly gets sharp").check();
   await h.getByRole("button", { name: "Host this quiz" }).click();
   await h.waitForURL(/\/host\/\d{6}/);
@@ -403,6 +403,26 @@ test("nothing typed gets lost: a quick reload, and two tabs with the same quiz",
   await expect(loser.getByRole("heading", { name: "From the" })).toHaveCount(2);
 });
 
+test("questions come out of an Excel file, and typed text can come back", async ({ room }) => {
+  const h = await room.open({ width: 390, height: 760 });
+  await write(h, "File", "One?\n* yes\n- no");
+  await h.getByRole("button", { name: "Paste questions" }).click();
+  const text = h.getByLabel("Questions as text");
+  await text.fill("Two?\n* yes");
+  const file = h.getByLabel("Open an Excel or CSV file");
+  await file.setInputFiles({ name: "old.xls", mimeType: "application/vnd.ms-excel", buffer: Buffer.from([0xd0, 0xcf, 0, 0]) });
+  await expect(h.getByRole("dialog").getByRole("alert")).toContainText("could not be read");
+  await expect(text).toHaveValue("Two?\n* yes");
+  await file.setInputFiles("src/lib/fixtures/openpyxl.xlsx");
+  await expect(h.getByRole("button", { name: "Add 3 questions" })).toBeEnabled();
+  await h.screenshot({ path: test.info().outputPath("file.png") });
+  await h.getByRole("button", { name: "Put my text back" }).click();
+  await expect(text).toHaveValue("Two?\n* yes");
+  await file.setInputFiles("src/lib/fixtures/openpyxl.xlsx");
+  await h.getByRole("button", { name: "Add 3 questions" }).click();
+  await expect(h.getByRole("navigation", { name: "Questions" }).getByRole("listitem")).toHaveCount(4);
+});
+
 test("pasted questions that cannot be read stay to be repaired, and a backup of one quiz adds nothing twice", async ({ room }) => {
   const h = await room.open({ width: 390, height: 760 });
   await write(h, "Paste", "One?\n* yes\n- no");
@@ -558,7 +578,7 @@ test("the back button loses nothing", async ({ room }) => {
   await h.getByLabel("Questions as text").fill("Unfinished");
   await h.getByRole("button", { name: "Cancel" }).click();
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await h.locator("input[accept^=image]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
   await expect(h.getByText("Shrinking…")).toBeVisible();
   await h.goBack();
   await expect(h.getByRole("heading", { name: "Your quizzes" })).toBeVisible();

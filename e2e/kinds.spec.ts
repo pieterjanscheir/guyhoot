@@ -279,7 +279,7 @@ test("tapping the right spot on a picture, by finger and by keyboard", async ({ 
     paint.fillRect(0, 0, 800, 400);
     return canvas.toDataURL().split(",")[1]!;
   });
-  await h.locator("input[type=file]").first().setInputFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await h.locator("input[accept^=image]").first().setInputFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   const board = h.getByRole("button", { name: /^Picture\./ });
   const tap = async (page: typeof h, x: number, y: number) => {
     const target = page.getByRole("button", { name: /^Picture\./ });
@@ -426,7 +426,7 @@ test("someone at home sees the picture and hears the sound on the phone", async 
   await h.getByRole("button", { name: /Which song/ }).click();
   await h.getByLabel("Add sound").setInputFiles({ name: "short.wav", mimeType: "audio/wav", buffer: tone(3) });
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-  await h.locator("input[type=file]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await h.locator("input[accept^=image]").first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
   await expect(h.getByRole("button", { name: "Remove picture" })).toBeVisible();
   await h.getByRole("button", { name: "Host this quiz" }).click();
   await h.waitForURL(/\/host\/\d{6}/);
