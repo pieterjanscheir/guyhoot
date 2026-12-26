@@ -666,3 +666,31 @@ it("settles a shared first place among those who share it", async () => {
   await on();
   expect((await now()).phase).toBe("finished");
 });
+
+it("gives a new remote control the games of tonight, not those of the days before", async () => {
+  const { t, pin } = await setup();
+  await vi.advanceTimersByTimeAsync(13 * 3_600_000);
+  const today = await t.mutation(api.games.create, { owner, quizId: "sample-winter" });
+  const later = await t.mutation(api.games.create, { owner, quizId: "sample-web" });
+  const [code, phone] = ["c".repeat(24), "f".repeat(24)];
+  await t.mutation(api.games.inviteRemote, { owner, pin: today, code });
+  await t.mutation(api.games.claimRemote, { pin: today, code, key: phone });
+  const sees = async (which: string) => (await t.query(api.games.remote, { pin: which, key: phone })) !== null;
+  expect([await sees(today), await sees(later), await sees(pin)]).toEqual([true, true, false]);
+  await expect(t.mutation(api.games.end, { owner: phone, pin })).rejects.toThrow(/Only the host/);
+});
+
+it("points phones to the next game only until that is over", async () => {
+  const { t, pin } = await setup();
+  const next = await t.mutation(api.games.create, { owner, quizId: "sample-winter" });
+  const pointed = async () => (await t.query(api.games.stage, { pin }))!.nextPin;
+  // Everyone who waits in the lobby comes along at once.
+  expect(await pointed()).toBe(next);
+  await t.mutation(api.games.end, { owner, pin, next });
+  expect(await pointed()).toBe(next);
+  // A door that is closed can open again, a game that is over cannot.
+  await t.mutation(api.games.setLocked, { owner, pin: next, locked: true });
+  expect(await pointed()).toBe(next);
+  await t.mutation(api.games.end, { owner, pin: next });
+  expect(await pointed()).toBeUndefined();
+});
