@@ -35,6 +35,8 @@ describe("a tie-breaker", () => {
     let g = e.breakTie(before, " How many? ", 2000);
     const q = e.currentQuestion(g)!;
     expect([g.phase, g.index, q.prompt, q.among]).toEqual(["ready", 1, "How many?", ["Ann", "Bo"]]);
+    expect(q).toMatchObject({ double: false, seconds: 20, target: bubbles("123456:1").count, image: bubbles("123456:1").image });
+    expect(e.currentQuestion(e.breakTie(before, "x".repeat(300), 0))!.prompt).toHaveLength(240);
     expect(e.playerView(g, "cas")!.question!.among).toEqual(["Ann", "Bo"]);
     g = e.advance(g, 2000);
     expect(e.remoteView(g).players).toBe(2);
