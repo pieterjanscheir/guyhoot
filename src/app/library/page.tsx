@@ -28,9 +28,19 @@ export default function Library() {
   const file = useRef<HTMLInputElement>(null);
   const { run, error, busy } = useAction();
 
+  const [deleted, setDeleted] = useState<{ quiz: Quiz; shared: boolean } | null>(null);
+  /** Back already, for example on another device. */
+  const gone = deleted && quizzes && !quizzes.some((q) => q.id === deleted.quiz.id) ? deleted : null;
+  const remove = (quiz: Quiz) => run(async () => {
+    await deleteQuiz(quiz.id);
+    setDeleted({ quiz, shared: shared.includes(quiz.id) });
+  });
+
   const [added, setAdded] = useState<{ n: number; known: number; bad: string[] } | null>(null);
   const importFile = (picked: File) => run(async () => {
     setAdded(null);
+    // The file may bring it back with another id.
+    setDeleted(null);
     // What was just added has to be in sight.
     setSearch("");
     const text = await picked.text();
@@ -93,6 +103,16 @@ export default function Library() {
       {/* In sight, also for a button far down the page. */}
       {error && <div className="sticky top-2 z-20 mb-4 rounded-xl border-2 border-no bg-pine px-4 py-3"><ErrorText>{error}</ErrorText></div>}
       {added && <p role="status" className="mb-4 text-lg">{t("Added: {n}. Already here: {known}.", { n: added.n, known: added.known })}{added.bad.length > 0 && <> {t("Could not be read: {titles}.", { titles: added.bad.join(", ") })}</>}</p>}
+      {gone && (
+        <div role="status" className="sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-x-3 rounded-xl bg-moss px-4 py-2">
+          <span className="min-w-0 flex-1 basis-60">
+            <span className="block truncate">{t("Deleted: {question}", { question: gone.quiz.title || t("Untitled quiz") })}</span>
+            {gone.shared && <span className="block text-sm">{t("Its link has stopped working, also after undoing.")}</span>}
+          </span>
+          <button className="btn btn-main" disabled={busy} onClick={() => run(async () => { await saveQuiz(gone.quiz, gone.quiz.updatedAt); setDeleted(null); })}>{t("Undo")}</button>
+          <button className="btn btn-quiet" aria-label={t("Hide this message")} onClick={() => setDeleted(null)}>✕</button>
+        </div>
+      )}
       {quizzes?.length === 0 && (
         <div className="card py-14 text-center">
           <p className="text-xl font-bold">{t("No quizzes yet")}</p>
@@ -133,7 +153,7 @@ export default function Library() {
                   <button className="btn btn-quiet" disabled={busy} onClick={() => run(() => saveQuiz(duplicateQuiz(quiz, `${quiz.title} ${t("(copy)")}`)))}>{t("Copy")}</button>
                   <button className="btn btn-quiet" onClick={() => download(`${quiz.title || "quiz"}.json`, JSON.stringify(quiz, null, 2), "application/json")}>{t("Export")}</button>
                   <CopyAsText quiz={quiz} />
-                  <ConfirmButton className="btn-quiet" disabled={busy} confirm={t("Really delete?")} onConfirm={() => run(() => deleteQuiz(quiz.id))}>{t("Delete")}</ConfirmButton>
+                  <ConfirmButton className="btn-quiet" disabled={busy} confirm={t("Really delete?")} onConfirm={() => remove(quiz)}>{t("Delete")}</ConfirmButton>
                 </More>
               </div>
             </li>

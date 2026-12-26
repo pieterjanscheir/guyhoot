@@ -86,6 +86,22 @@ test("searching a long library", async ({ room }) => {
   await copy.first().getByRole("button", { name: "Delete" }).click();
   await copy.first().getByRole("button", { name: "Really delete?" }).click();
   await expect(copy).toHaveCount(3);
+  await expect(h.getByRole("status").filter({ hasText: "Deleted:" })).toContainText("(copy)");
+  await h.screenshot({ path: test.info().outputPath("undo.png") });
+  await h.getByRole("button", { name: "Undo" }).click();
+  await expect(copy).toHaveCount(4);
+  await expect(h.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  // Of a shared one the link does not come back, and it says so.
+  const last = copy.first();
+  await last.getByRole("button", { name: "Share" }).click();
+  await expect(h.getByRole("dialog").getByLabel("Link to this quiz")).toBeVisible();
+  await h.getByRole("button", { name: "Done" }).click();
+  await last.getByRole("button", { name: /^More/ }).click();
+  await last.getByRole("button", { name: "Delete" }).click();
+  await last.getByRole("button", { name: "Really delete?" }).click();
+  await expect(h.getByText("Its link has stopped working, also after undoing.")).toBeVisible();
+  await h.getByRole("button", { name: "Hide this message" }).click();
+  await expect(copy).toHaveCount(3);
 });
 
 test("sharing a quiz by link", async ({ room, browserName }) => {

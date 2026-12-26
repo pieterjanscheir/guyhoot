@@ -449,6 +449,7 @@ export const dutch = {
   "Full: {n} questions": "Vol: {n} vragen",
   "Add question": "Vraag toevoegen",
   "Deleted: {question}": "Verwijderd: {question}",
+  "Its link has stopped working, also after undoing.": "De link werkt niet meer, ook niet na ongedaan maken.",
   "Undo": "Ongedaan maken",
   "Hide this message": "Verberg dit bericht",
   "Move up": "Naar voren",
