@@ -138,3 +138,21 @@ it("skips no first row among what was left to repair", () => {
   expect(parseQuizText(again.failed, true).problems).toEqual([expect.stringContaining("Row 1")]);
   expect(parseQuizText("One?\n* a\n- b", true).questions).toHaveLength(1);
 });
+
+it("reads what other programs and other hands make of it", () => {
+  // Old line ends, more spaces, a quoted last cell, and a time of a number of digits with something behind it.
+  const { questions } = parseQuizText('Q  one ?\t a \tb\t20\t1\rQ two?\ta\tb\t20\t"2"');
+  expect(questions.map((q) => [q.prompt, q.options.map((o) => o.text), q.options.findIndex((o) => o.id === q.correct[0])])).toEqual([["Q one ?", ["a", "b"], 0], ["Q two?", ["a", "b"], 1]]);
+  // One of two numbers points at nothing.
+  expect(sheet(["Q?", "a", "b", "20", "1,5"]).problems).toHaveLength(1);
+});
+
+it("takes a header for one, whatever numbers are in it", () => {
+  const good = ["Two?", "a", "b", "20", "2"];
+  for (const time of ["30 seconds", "Seconds"]) expect(sheet(["Question", "A", "B", time, "Right"], good).problems, time).toEqual([]);
+  // A time alone is enough to tell a question.
+  expect(sheet(["One", "a", "b", "20", "A"], good).problems).toHaveLength(1);
+  expect(sheet(["One", "a", "b", "", "1"], good).problems).toHaveLength(1);
+  // A second bad row, after the first good one, is no header any more.
+  expect(sheet(["Question", "A", "B", "Seconds", "Right"], ["Bad", "a", "", "20", "1"], ["Next", "a", "b", "c", "d"], good).problems).toHaveLength(2);
+});

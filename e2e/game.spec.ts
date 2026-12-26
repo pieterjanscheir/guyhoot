@@ -1,4 +1,4 @@
-import { accessible, end, expect, rules, start, test, write } from "./room";
+import { accessible, end, expect, fits, rules, start, test, write } from "./room";
 
 const BELGIUM = "Belgium, more or less";
 
@@ -746,4 +746,22 @@ test("names from the dice only", async ({ room }) => {
   await ann.getByRole("link", { name: "Join with another name" }).click();
   await ann.getByRole("button", { name: "Take a seat" }).click();
   await expect(h.getByText("3 otters in the water")).toBeVisible();
+});
+
+test("a closed door fits a small phone, also with the way back to a seat", async ({ room }) => {
+  const h = await room.open();
+  const pin = await room.host(h, BELGIUM);
+  const p = await room.join(pin, "WWWWWWWWWWWWWWW");
+  await start(h);
+  await h.getByRole("button", { name: "End game" }).click();
+  await h.getByRole("button", { name: "End it now?" }).click();
+  await expect(p.getByText("You finished").or(p.getByText("That was it"))).toBeVisible();
+  // A new tab knows the seat, and has not taken it.
+  await p.evaluate(() => sessionStorage.clear());
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.reload();
+  await expect(p.getByText("This game is over.")).toBeVisible();
+  await fits(p);
+  await p.getByRole("button", { name: /Carry on as/ }).click();
+  await fits(p);
 });

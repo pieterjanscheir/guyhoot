@@ -26,8 +26,8 @@
   "coverageAnalysis": "perTest",
   "timeoutMS": 8000,
   "thresholds": {
-    "high": 95,
-    "low": 94,
-    "break": 94
+    "high": 97,
+    "low": 95,
+    "break": 95
   }
 }

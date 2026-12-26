@@ -18,11 +18,11 @@ export function Logo({ href = "/" }: { href?: string }) {
 
 export function Notice({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <main className="grid min-h-dvh place-items-center p-6 text-center">
+    <main className="grid min-h-dvh grid-cols-1 place-items-center p-6 text-center">
       <Scene />
-      <div className="animate-rise">
+      <div className="max-w-full animate-rise">
         <Reaction look={MASCOT} mood="wrong" className="mb-4 size-32" />
-        <h1 className="text-3xl font-bold">{title}</h1>
+        <h1 className="text-3xl font-bold break-words">{title}</h1>
         <div className="mt-4 text-mist">{children}</div>
       </div>
     </main>

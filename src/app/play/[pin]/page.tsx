@@ -127,7 +127,7 @@ function JoinForm({ pin, door, onJoined }: { pin: string; door: Door; onJoined: 
   if (door.closed)
     return (
       <Notice title={message(door.closed === "over" ? "This game is over." : "The host has closed the door.")}>
-        <div className="mx-auto grid max-w-md gap-3">
+        <div className="mx-auto grid max-w-md grid-cols-1 gap-3">
           {back}
           {door.nextPin && <Link className="btn btn-main" href={`/play/${door.nextPin}`}>{t("Join the next game")}</Link>}
           <Link className="btn" href="/">{t("Another PIN")}</Link>
