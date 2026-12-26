@@ -60,7 +60,7 @@ describe("a stranger", () => {
     const before = await t.query(api.games.host, { owner, pin });
     for (const [name, attempt] of Object.entries(attempts)) await expect(attempt(), name).rejects.toThrow(/Only the host/);
     expect(await t.query(api.games.host, { owner, pin })).toEqual(before);
-    expect(await t.query(api.games.host, as)).toBeNull();
+    for (const ask of [api.games.host, api.games.hosted, api.games.given]) expect(await t.query(ask, as)).toBeNull();
     expect(await t.query(api.games.recent, { owner: stranger })).toEqual([]);
   });
 

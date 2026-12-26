@@ -158,7 +158,7 @@ describe("the clock", () => {
     const id = await t.run(async (ctx) => (await ctx.db.query("games").withIndex("by_pin", (q) => q.eq("pin", pin)).unique())!._id);
     await t.run((ctx) => ctx.db.delete(id));
     await t.mutation(internal.games.tick, { game: id, endsAt: 1 });
-    await t.mutation(internal.games.closeIfDone, { game: id });
+    await t.mutation(internal.games.closeIfDone, { game: id, question: "b1" });
     await t.mutation(internal.games.cleanUp, {});
     expect(await t.query(api.games.exists, { pin })).toBe(false);
   });

@@ -34,7 +34,15 @@ const host = new ConvexClient(url);
 await host.mutation(quizzes.seed, { owner });
 const pin = await host.mutation(games.create, { owner, quizId: "sample-belgium" });
 let game;
-host.onUpdate(games.host, { owner, pin }, (now) => { game = now; });
+// As useHostGame does.
+let answers;
+host.onUpdate(games.hosted, { owner, pin }, (now) => {
+  game = now;
+  const question = now.phase === "finished" ? undefined : now.quiz.questions[now.index]?.id ?? "";
+  if (answers?.question === question) return;
+  answers?.stop();
+  answers = { question, stop: host.onUpdate(games.given, { owner, pin, question }, () => {}) };
+});
 const until = async (what, seconds = 15) => {
   for (const end = Date.now() + seconds * 1000; !what(); await wait(20)) assert.ok(Date.now() < end, `still ${game?.phase} at question ${game?.index}`);
 };
@@ -60,7 +68,8 @@ while (game.phase !== "finished") {
   if (game.phase !== "question") continue;
   asked++;
   const q = game.quiz.questions[game.index];
-  for (const { id, client } of phones) {
+  // Nobody answers in the order they came in.
+  for (const { id, client } of phones.toSorted(() => Math.random() - 0.5)) {
     await client.mutation(games.answer, { pin, playerId: id, questionId: q.id, choices: q.type === "order" ? q.options.map((o) => o.id) : q.options.slice(0, 1).map((o) => o.id), text: q.options.length ? "" : "12", bigHoot: false });
     await wait(50);
   }

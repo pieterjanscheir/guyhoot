@@ -33,17 +33,15 @@ const findAnswer = (ctx: QueryCtx, game: Id<"games">, question: string, player: 
 const loadPlayers = (ctx: QueryCtx, game: Id<"games">) =>
   ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game)).collect();
 
+const answersOf = (ctx: QueryCtx, game: Id<"games">, question?: string) =>
+  ctx.db
+    .query("answers")
+    .withIndex("by_question", (q) => (question === undefined ? q.eq("game", game) : q.eq("game", game).eq("question", question)))
+    .collect();
+
 /** Answers to the current question, or to all of them once the game is over. */
 const loadAnswers = (ctx: QueryCtx, game: Doc<"games">) => {
-  const question = game.quiz.questions[game.index]?.id;
-  return ctx.db
-    .query("answers")
-    .withIndex("by_question", (q) =>
-      game.phase === "finished"
-        ? q.eq("game", game._id)
-        : q.eq("game", game._id).eq("question", question ?? ""),
-    )
-    .collect();
+  return answersOf(ctx, game._id, game.phase === "finished" ? undefined : (game.quiz.questions[game.index]?.id ?? ""));
 };
 
 const findCheer = (ctx: QueryCtx, game: Id<"games">, player: string) =>
@@ -58,17 +56,21 @@ const loadOpinions = (ctx: QueryCtx, game: Id<"games">) =>
 const loadCheers = (ctx: QueryCtx, game: Id<"games">) =>
   ctx.db.query("cheers").withIndex("by_game", (q) => q.eq("game", game)).collect();
 
+function byQuestion(rows: Doc<"answers">[]): Game["answers"] {
+  const out: Game["answers"] = {};
+  for (const { _id: _row, _creationTime: _made, game: _game, question, player, ...answer } of rows)
+    (out[question] ??= {})[player] = answer satisfies Answer;
+  return out;
+}
+
 function toGame(doc: Doc<"games">, players: Doc<"players">[], answers: Doc<"answers">[]): Game {
   const { _id, _creationTime, owner, ...game } = doc;
-  const byQuestion: Game["answers"] = {};
-  for (const { _id: _row, _creationTime: _made, game: _game, question, player, ...answer } of answers)
-    (byQuestion[question] ??= {})[player] = answer satisfies Answer;
   return {
     ...game,
     players: Object.fromEntries(
       players.map(({ _id: _row, _creationTime: _made, game: _game, ...p }) => [p.id, p satisfies Player]),
     ),
-    answers: byQuestion,
+    answers: byQuestion(answers),
   };
 }
 
@@ -134,6 +136,14 @@ async function needDriven(ctx: QueryCtx, pin: string, key: string) {
   return game;
 }
 
+/** The id of the host's own game, without reading the game. Those from before `hosts` have no row there. */
+async function hostedId(ctx: QueryCtx, pin: string, owner: string): Promise<Id<"games"> | null> {
+  const row = await ctx.db.query("hosts").withIndex("by_pin", (q) => q.eq("pin", pin)).unique();
+  if (row) return row.owner === owner ? row.game : null;
+  const game = await findGame(ctx, pin);
+  return game?.owner === owner ? game._id : null;
+}
+
 /** The host's games since a moment, newest first. */
 const latestGames = (ctx: QueryCtx, owner: string, since = 0) =>
   ctx.db.query("games").withIndex("by_owner", (q) => q.eq("owner", owner).gt("createdAt", since)).order("desc").take(NEARBY_GAMES);
@@ -156,6 +166,25 @@ async function bringAlong(ctx: MutationCtx, owner: string, pin: string) {
 
 /* ---------- host ---------- */
 
+/** The big screen, without the answers: those have a query of their own, or each would load the quiz and all players again. */
+export const hosted = query({
+  args: { owner: v.string(), pin: v.string() },
+  handler: async (ctx, { owner, pin }) => {
+    const game = await findGame(ctx, pin);
+    return game?.owner === owner ? toGame(game, await loadPlayers(ctx, game._id), []) : null;
+  },
+});
+
+/** The answers to one question, or to all of them. Player ids are secret, so only for the host. */
+export const given = query({
+  args: { owner: v.string(), pin: v.string(), question: v.optional(v.string()) },
+  handler: async (ctx, { owner, pin, question }) => {
+    const game = await hostedId(ctx, pin, owner);
+    return game && byQuestion(await answersOf(ctx, game, question));
+  },
+});
+
+/** Both in one, for pages from before those two. */
 export const host = query({
   args: { owner: v.string(), pin: v.string() },
   handler: async (ctx, { owner, pin }) => {
@@ -206,7 +235,8 @@ export const create = mutation({
     const { players, answers, ...game } = rule(() => engine.createGame(quiz, pin, Date.now()));
     await bringAlong(ctx, owner, pin);
     const earlier = await tonight(ctx, owner);
-    await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(earlier, Date.now()), played: engine.playedBefore(quiz.id, earlier, Date.now()) });
+    const id = await ctx.db.insert("games", { owner, ...game, remote: engine.inheritedRemote(earlier, Date.now()), played: engine.playedBefore(quiz.id, earlier, Date.now()) });
+    await ctx.db.insert("hosts", { pin, owner, game: id });
     return pin;
   },
 });
@@ -558,8 +588,8 @@ export const answer = mutation({
     // Reads only this player's rows, so a roomful answering at once does not conflict.
     const doc = await need(ctx, pin);
     const player = await findPlayer(ctx, doc._id, playerId);
-    const given = await findAnswer(ctx, doc._id, input.questionId, playerId);
-    const before = toGame(doc, player ? [player] : [], given ? [given] : []);
+    const earlier = await findAnswer(ctx, doc._id, input.questionId, playerId);
+    const before = toGame(doc, player ? [player] : [], earlier ? [earlier] : []);
     const after = rule(() => engine.submitAnswer(before, playerId, input, Date.now()));
     if (after === before) return;
     await ctx.db.insert("answers", {
@@ -570,7 +600,7 @@ export const answer = mutation({
     });
     const { bigHootOn } = after.players[playerId]!;
     if (bigHootOn !== player!.bigHootOn) await ctx.db.patch(player!._id, { bigHootOn });
-    await ctx.scheduler.runAfter(0, internal.games.closeIfDone, { game: doc._id });
+    await ctx.scheduler.runAfter(0, internal.games.closeIfDone, { game: doc._id, question: input.questionId });
   },
 });
 
@@ -604,9 +634,8 @@ export const opine = mutation({
 export const opinions = query({
   args: { owner: v.string(), pin: v.string() },
   handler: async (ctx, { owner, pin }) => {
-    const game = await findGame(ctx, pin);
-    if (!game || game.owner !== owner) return null;
-    return tally((await loadOpinions(ctx, game._id)).map((row) => row.opinion));
+    const game = await hostedId(ctx, pin, owner);
+    return game && tally((await loadOpinions(ctx, game)).map((row) => row.opinion));
   },
 });
 
@@ -614,9 +643,8 @@ export const opinions = query({
 export const cheers = query({
   args: { owner: v.string(), pin: v.string() },
   handler: async (ctx, { owner, pin }) => {
-    const game = await findGame(ctx, pin);
-    if (!game || game.owner !== owner) return [];
-    return (await loadCheers(ctx, game._id)).map(({ player, kind, at }) => ({ player, kind, at }));
+    const game = await hostedId(ctx, pin, owner);
+    return game ? (await loadCheers(ctx, game)).map(({ player, kind, at }) => ({ player, kind, at })) : [];
   },
 });
 
@@ -626,14 +654,18 @@ export const clock = mutation({ args: {}, handler: async () => Date.now() });
 /* ---------- scheduled ---------- */
 
 export const closeIfDone = internalMutation({
-  args: { game: v.id("games") },
-  handler: async (ctx, { game }) => {
-    const doc = await ctx.db.get(game);
+  args: { game: v.id("games"), question: v.string() },
+  handler: async (ctx, { game, question }) => {
+    // Runs after every answer, so it reads as little as it can: up to the first who still thinks. Mostly
+    // that is one of the first few. If not, the question may be over already, and then the rest is no use.
+    let doc: Doc<"games"> | null = null;
+    let done = 0;
+    for await (const player of ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game))) {
+      if (!(await findAnswer(ctx, game, question, player.id))) return;
+      if (++done === 5 && (doc = await ctx.db.get(game))?.phase !== "question") return;
+    }
+    doc ??= await ctx.db.get(game);
     if (doc?.phase !== "question") return;
-    // Runs after every answer. Up to the first who still thinks is far less to read than everything.
-    const { id } = doc.quiz.questions[doc.index]!;
-    for await (const player of ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game)))
-      if (!(await findAnswer(ctx, game, id, player.id))) return;
     await change(ctx, doc, (g) => engine.closeIfEveryoneAnswered(g, Date.now()));
   },
 });
@@ -671,6 +703,8 @@ export const cleanUp = internalMutation({
       for (const row of await loadPlayers(ctx, old._id)) await ctx.db.delete(row._id);
       for (const row of await loadCheers(ctx, old._id)) await ctx.db.delete(row._id);
       for (const row of await loadOpinions(ctx, old._id)) await ctx.db.delete(row._id);
+      const row = await ctx.db.query("hosts").withIndex("by_pin", (q) => q.eq("pin", old.pin)).unique();
+      if (row) await ctx.db.delete(row._id);
       await ctx.db.delete(old._id);
     }
     await ctx.scheduler.runAfter(0, internal.games.cleanUp, {});

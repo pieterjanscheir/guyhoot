@@ -250,7 +250,20 @@ export async function adoptQuiz(quiz: Quiz): Promise<void> {
 export function useHostGame(pin: string): Game | null | undefined {
   useSyncedClock();
   const owner = useOwner();
-  return useQuery(api.games.host, owner ? { owner, pin } : "skip");
+  const hosted = useQuery(api.games.hosted, owner ? { owner, pin } : "skip");
+  const q = hosted?.quiz.questions[hosted.index];
+  const given = useQuery(api.games.given, owner && hosted ? { owner, pin, question: hosted.phase === "finished" ? undefined : (q?.id ?? "") } : "skip");
+  // Before a question opens there is nothing to wait for.
+  const none = hosted?.phase === "lobby" || hosted?.phase === "ready" || (hosted?.phase === "reveal" && q?.type === "slide");
+  const now = useMemo(() => {
+    const answers = given ?? (none ? {} : undefined);
+    return hosted && answers && { ...hosted, answers };
+  }, [hosted, given, none]);
+  // While the answers to something else are on their way, what was there stays.
+  const [last, setLast] = useState(now);
+  if (now && now !== last) setLast(now);
+  if (!owner || hosted === undefined) return undefined;
+  return hosted && (now ?? (last?.pin === pin ? last : undefined));
 }
 
 export function useRecentGames(): GameSummary[] | undefined {

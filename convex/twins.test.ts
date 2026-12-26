@@ -141,6 +141,8 @@ it("is the same game on the server as in the browser", { timeout: 60_000 }, asyn
         const answers = twin.phase === "finished" ? twin.answers : twin.answers[current] ? { [current]: twin.answers[current] } : {};
         const given = Object.fromEntries(Object.entries(answers).filter(([, by]) => Object.keys(by).length));
         expect(still(real), `the big screen after ${s.do}`).toEqual(still({ ...twin, answers: given }));
+        const question = twin.phase === "finished" ? undefined : current;
+        expect({ ...(await t.query(api.games.hosted, { owner, pin })), answers: await t.query(api.games.given, { owner, pin, question }) }, "the same in two parts").toEqual(real);
         const { game: stageGame, ...stage } = (await t.query(api.games.stage, { pin }))!;
         for (const id of phones) {
           const seat = await t.query(api.games.seat, { game: stageGame, playerId: id });

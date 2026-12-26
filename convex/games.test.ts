@@ -430,6 +430,17 @@ it("asks afterwards how it was, and tells only the host how many said what", asy
   vi.advanceTimersByTime(8 * 24 * 3600 * 1000);
   await t.mutation(internal.games.cleanUp, {});
   expect(await t.run((ctx) => ctx.db.query("opinions").collect())).toEqual([]);
+  expect(await t.run((ctx) => ctx.db.query("hosts").collect())).toEqual([]);
+});
+
+it("still knows the host of a game from before it kept that apart", async () => {
+  const { t, pin, next, say } = await setup();
+  await t.run(async (ctx) => { for (const row of await ctx.db.query("hosts").collect()) await ctx.db.delete(row._id); });
+  await next();
+  await next();
+  await say(ann, "b");
+  expect(Object.keys((await t.query(api.games.given, { owner, pin }))!["b1"]!)).toEqual([ann]);
+  expect(await t.query(api.games.given, { owner: "x".repeat(48), pin })).toBeNull();
 });
 
 it("passes reactions on to the host only, one per player and never during a question", async () => {

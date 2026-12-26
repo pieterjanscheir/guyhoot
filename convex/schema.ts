@@ -118,6 +118,9 @@ export default defineSchema({
     joinedAt: v.number(),
   }).index("by_game", ["game", "id"]),
 
+  /** Whose game it is, in a few bytes. The game itself holds the whole quiz, which is a lot to read for each answer. */
+  hosts: defineTable({ pin: v.string(), owner: v.string(), game: v.id("games") }).index("by_pin", ["pin"]),
+
   /** The latest reaction of each player. Apart from players, so phones do not reload for it. */
   cheers: defineTable({ game: v.id("games"), player: v.string(), kind: v.number(), at: v.number() })
     .index("by_game", ["game", "player"]),
