@@ -79,9 +79,11 @@ it("takes a letter only for the letter of an option", () => {
   expect(tidy("Q?\n- \u2026\n- two ✅")).toEqual(["Q?|- \u2026|* two"]);
 });
 
+/** Which options are right, by the line that names the answer. */
+const of = (list: string, answer: string) => tidy(`Q?\n${list.split(" / ").map((text) => `- ${text}`).join("\n")}\nAnswer: ${answer}`)[0]!.split("|").filter((line) => line.startsWith("* ")).map((line) => line.slice(2));
+
 it("does not touch what is marked, and never guesses", () => {
   same("Which side?\n* Left\n- Right (right)", "Q?\n* One\n* Two ✓\n- Three", "Q?\n* one\n- two\nAnswer: two");
-  const of = (list: string, answer: string) => tidy(`Q?\n${list.split(" / ").map((text) => `- ${text}`).join("\n")}\nAnswer: ${answer}`)[0]!.split("|").filter((line) => line.startsWith("* ")).map((line) => line.slice(2));
   expect(of("C / C++ / C#", "C++")).toEqual(["C++"]);
   expect(of("5 / -5 / 5%", "-5")).toEqual(["-5"]);
   expect(of("5 / 5% / 6", "5")).toEqual(["5"]);
@@ -140,4 +142,17 @@ it("reads slanted lines, and leaves our own text as it is", () => {
   expect(tidy("Q?\n- one\n- two\n*Answer: two*")).toEqual(["Q?|- one|* two"]);
   expect(tidy("Q?\n* one\n- two\n_Fun fact: so it is._")).toEqual(["Q?|* one|- two|Fun fact: so it is."]);
   same("Q?\n* one *\n- *two", "# Rebus\n> Antwoord: 42", "Morse?\n* - --", "Q?\n- Ja ✅\n- Nee ❌\n! 20 poll", "a * b *");
+});
+
+it("only reads marks at the start of a line", () => {
+  same(
+    "Q?\n* a - b\n- c",
+    "Q?\n- a - b\n* c",
+    "Q?\n- Wow! a poll\n- see (b) this\n- *a* or *b*",
+    "Which ## sign?\n* one\n- two",
+  );
+  expect(tidy("Q?\n- wow! a poll\n- two\nAnswer: two")).toEqual(["Q?|- wow! a poll|* two"]);
+  expect(tidy("## Q?\n- a > b\n- c\nAnswer: c")).toEqual(["Q?|- a > b|* c"]);
+  expect(of("one / ONE", "one")).toEqual([]);
+  expect(of("one / two", "see plan B")).toEqual([]);
 });
