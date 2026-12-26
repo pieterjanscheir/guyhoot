@@ -119,7 +119,7 @@ export function Finale({ game }: { game: Game }) {
           {prizes.map((p) => (
             <li key={p.title} className="card flex w-full items-center gap-3 sm:w-[calc((100%-2rem)/3)]">
               <Otter look={p.player.look} className="size-14 shrink-0" />
-              <div className="min-w-0"><p className="font-bold text-gold">{message(p.title)}</p><p className="truncate text-lg font-bold">{p.player.name}</p><p className="text-sm text-mist">{message(p.detail)}</p></div>
+              <div className="min-w-0"><p className="font-bold text-gold">{message(p.title)}</p><p className="truncate text-lg font-bold"><bdi>{p.player.name}</bdi></p><p className="text-sm text-mist">{message(p.detail)}</p></div>
             </li>
           ))}
         </ul>
@@ -253,7 +253,7 @@ function Rocks({ ranked, teams }: { ranked: ReturnType<typeof ranking>; teams: R
             <div className="animate-pop" style={{ animationDelay: `${spot.delay}s` }}>
               <Otter look={player.look} mood={wearsCrown(rank, player.team, teams) ? "winner" : undefined} className={`mx-auto ${spot.size}`} />
               <div className="mt-3 rounded-2xl bg-paper px-1.5 py-1 text-bark">
-                <p className={`truncate font-bold ${player.name.length > 11 ? "text-sm leading-6" : ""}`}>{rank}. {player.name}</p>
+                <p className={`truncate font-bold ${player.name.length > 11 ? "text-sm leading-6" : ""}`}>{rank}. <bdi>{player.name}</bdi></p>
                 <p className="font-semibold">{t("{n} shells", { n: player.score })}</p>
               </div>
             </div>
