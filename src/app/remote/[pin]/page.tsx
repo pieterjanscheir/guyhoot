@@ -6,10 +6,11 @@ import { Connection } from "@/components/Connection";
 import { BreakClock, useSecondsLeft } from "@/components/BubbleTimer";
 import { nextStep, useNext } from "@/components/next-step";
 import { ConfirmButton, ErrorText, Notice, useAction } from "@/components/ui";
+import { namesOf } from "@/components/RecentGames";
 import { Accepted } from "@/components/Accepted";
 import { PictureBoard } from "@/components/PictureBoard";
 import { Counts } from "@/components/Counts";
-import { acceptAnswer, advanceGame, claimRemote, endGame, extendQuestion, playAgain, setAuto, setCounts, useRemoteGame, voteOn } from "@/lib/backend";
+import { acceptAnswer, advanceGame, breakTie, claimRemote, endGame, extendQuestion, playAgain, setAuto, setCounts, useRemoteGame, voteOn } from "@/lib/backend";
 import { MAX_VOTE } from "@/lib/engine";
 import { answerText, useLanguage, useMessage, useT } from "@/lib/i18n";
 import { remoteKey } from "@/lib/seat";
@@ -135,6 +136,12 @@ function Remote({ view }: { view: RemoteView }) {
       {question && <Vote key={question.id} words={view.words} disabled={busy} onVote={(words) => void run(() => voteOn(pin, question.id, words, remoteKey()))} />}
       {question && <Accepted answers={view.accepted} disabled={busy} onUndo={(text) => void run(() => acceptAnswer(pin, question.id, text, true, remoteKey()))} />}
       {phase === "reveal" && question?.scored && <div className="flex flex-wrap items-center gap-3">{question.off && <p role="status" className="font-bold text-gold">{t("This question does not count")}</p>}<Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts, remoteKey()))} /></div>}
+      {view.tied && view.tied.length > 0 && (
+        <section>
+          <p className="break-words">{t("{names} share first place. The closest guess wins.", { names: namesOf(view.tied, t) })}</p>
+          <button className="btn mt-3" disabled={busy} onClick={() => run(() => breakTie(pin, t("How many bubbles do you see?"), remoteKey()))}>{t("Tie-breaker")}</button>
+        </section>
+      )}
       {view.upNext && <p className="break-words text-mist">{t("After this: {question}", { question: view.upNext })}</p>}
 
       <div className="sticky bottom-0 mt-auto space-y-3 bg-night pt-3 pb-2">

@@ -36,6 +36,8 @@ export type Question = {
   minutes?: number;
   /** Only in a game: the host found something wrong with it, so it does not count. */
   off?: boolean;
+  /** Only in a game: a tie-breaker between these names. The others watch. */
+  among?: string[];
 };
 
 export type Quiz = {
@@ -179,6 +181,8 @@ export type RemoteView = {
   answered: number;
   question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string; cue?: string; off?: boolean; /** Whether there are shells to win. */ scored: boolean; /** Where to tap, when that is the answer. */ place?: { image: string; spot: Spot } } | null;
   auto?: boolean;
+  /** Who share first place, to settle it. Absent from an older server. */
+  tied?: string[];
   /** The last one or two who have not answered. */
   waitingFor: string[];
   /** Typed answers that were wrong, so the host can still count one as right. */
@@ -252,6 +256,8 @@ export type PlayerView = {
     /** Only on a slide. */
     note?: string;
     minutes?: number;
+    /** A tie-breaker between these names. */
+    among?: string[];
     options: Option[];
   } | null;
   myAnswer: { choices: string[]; text: string; bigHoot: boolean } | null;

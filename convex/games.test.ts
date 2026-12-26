@@ -4,6 +4,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { hardQuestions } from "../src/lib/engine";
+import { newQuestion } from "../src/lib/quiz";
 import { readyMadeQuizzes } from "../src/lib/ready-made";
 import "./games"; // Now and not in the first test, so mutation testing sees who uses what.
 import "./quizzes";
@@ -629,4 +630,37 @@ it("gives a break another minute on the server too", async () => {
   await t.mutation(api.games.advance, { owner, pin, from: { phase: "lobby", index: -1 } });
   await t.mutation(api.games.extend, { owner, pin, index: 0 });
   expect((await t.query(api.games.stage, { pin }))!.question!.minutes).toBe(6);
+});
+
+it("settles a shared first place among those who share it", async () => {
+  const { t, wait } = await setup();
+  const only = { ...newQuestion("choice"), id: "only", prompt: "Which?", options: [{ id: "a", text: "A" }, { id: "b", text: "B" }], correct: ["a"] };
+  await t.mutation(api.quizzes.save, { owner, quiz: { id: "one", title: "One", description: "", emoji: "x", updatedAt: 0, questions: [only] } });
+  const pin = await t.mutation(api.games.create, { owner, quizId: "one" });
+  const now = async () => (await t.query(api.games.host, { owner, pin }))!;
+  const on = async () => { const { phase, index } = await now(); await t.mutation(api.games.advance, { owner, pin, from: { phase, index } }); };
+  const cas = "c".repeat(24);
+  for (const [playerId, name] of [[ann, "Ann"], [bo, "Bo"], [cas, "Cas"]] as const) await t.mutation(api.games.join, { pin, id: playerId, name, look });
+  await t.mutation(api.games.setCalm, { owner, pin, calm: true });
+  await on();
+  await on();
+  const say = (playerId: string, questionId: string, choices: string[], text: string) => t.mutation(api.games.answer, { pin, playerId, questionId, choices, text, bigHoot: false });
+  await say(ann, "only", ["a"], "");
+  await say(bo, "only", ["a"], "");
+  await say(cas, "only", ["b"], "");
+  await wait(0);
+  await t.mutation(api.games.breakTie, { owner, pin, prompt: "How many?" });
+  await on();
+  const tie = (await now()).quiz.questions[1]!;
+  expect(tie.among).toEqual(["Ann", "Bo"]);
+  await expect(say(cas, tie.id, [], "40")).rejects.toThrow("not for you");
+  await say(ann, tie.id, [], String(tie.target!));
+  expect((await now()).phase).toBe("question");
+  await say(bo, tie.id, [], "1");
+  await wait(0);
+  const { phase, players } = await now();
+  expect(phase).toBe("reveal");
+  expect([ann, bo, cas].map((id) => players[id]!.score)).toEqual([101, 100, 0]);
+  await on();
+  expect((await now()).phase).toBe("finished");
 });

@@ -161,6 +161,8 @@ function JoinForm({ pin, door, onJoined }: { pin: string; door: Door; onJoined: 
 function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string; onLeave: () => void }) {
   const t = useT();
   const { phase, me, question, result } = view;
+  /** A tie-breaker is for others. */
+  const watching = !!question?.among && !question.among.includes(me.name) && phase !== "finished";
   const crown = wearsCrown(me.rank, me.team, view.teams) && (view.teams.length > 0 || me.score > 0);
   const language = useLanguage();
   // Nobody looks at it during a break, and a battery has to last all evening.
@@ -168,10 +170,10 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
   const heard = useRef("");
   useEffect(() => {
     const key = `${phase}:${view.index}`;
-    if (phase === "reveal" && result && !view.late && result.correct !== null && heard.current !== key)
+    if (phase === "reveal" && result && !view.late && !watching && result.correct !== null && heard.current !== key)
       play(result.correct ? "right" : "wrong");
     heard.current = key;
-  }, [phase, view.index, view.late, result]);
+  }, [phase, view.index, view.late, watching, result]);
 
   // What someone cannot see change has to be read out: the question, that the answer is in, the result.
   const main = useRef<HTMLElement>(null);
@@ -205,7 +207,13 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <button className="btn btn-quiet mt-8" onClick={onLeave}>{t("Leave the game")}</button>
           </Centre>
         )}
-        {phase === "ready" && question && (
+        {watching && (
+          <Centre key={question.id}>
+            <Otter look={me.look} className="mx-auto size-40 max-w-full animate-bob" />
+            <h1 className="mt-5 text-2xl font-bold break-words">{t("{names} settle it. Look at the big screen.", { names: question.among!.join(" & ") })}</h1>
+          </Centre>
+        )}
+        {!watching && phase === "ready" && question && (
           <Centre key={question.id}>
             {view.number && <p className="text-mist">{t("Question {n} of {total}", view.number)}</p>}
             <h1 className="mt-3 text-3xl font-bold break-words">{question.prompt}</h1>
@@ -213,7 +221,7 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             <p className="mt-6 text-mist">{t("Options coming up…")}</p>
           </Centre>
         )}
-        {phase === "question" && question && (view.myAnswer
+        {!watching && phase === "question" && question && (view.myAnswer
           ? <Centre>
               <Reaction look={me.look} mood="thinking" />
               <h1 className="mt-4 text-3xl font-bold">{t("Answer’s in")}</h1>
@@ -226,14 +234,14 @@ function Game({ view, playerId, onLeave }: { view: PlayerView; playerId: string;
             {question.minutes && <BreakClock endsAt={breakEnds(question, view.phaseStartedAt)!} className="mt-6 text-6xl" />}
           </Slide>
         )}
-        {view.late && question?.type !== "slide" && (
+        {!watching && view.late && question?.type !== "slide" && (
           <Centre>
             <Otter look={me.look} className="mx-auto size-40 max-w-full animate-bob" />
             <h1 className="mt-5 text-3xl font-bold break-words">{t("You’re in, {name}", { name: me.name })}</h1>
             <p className="mt-2 text-lg text-mist">{t("This question was just over. You play along from here.")}</p>
           </Centre>
         )}
-        {(phase === "reveal" || phase === "standings") && result && !view.late && <Result view={view} result={result} />}
+        {(phase === "reveal" || phase === "standings") && result && !view.late && !watching && <Result view={view} result={result} />}
         {phase === "finished" && (
           <Centre>
             {(view.together ? view.together.stars === 3 && me.score > 0 : crown) ? <Reaction look={me.look} mood="winner" className="size-40" /> : <Otter look={me.look} className="mx-auto size-40 max-w-full animate-bob" />}

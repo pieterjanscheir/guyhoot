@@ -47,7 +47,7 @@ const step = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("auto" as const, "calm" as const, "roomy" as const, "dice" as const, "lock" as const, "apart" as const), on: fc.boolean() }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constantFrom("teams" as const, "team" as const), who, n: fc.nat(4) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("length" as const), n: fc.constantFrom(0, 5) }) },
-  { weight: 4, arbitrary: fc.record({ do: fc.constantFrom("accept" as const, "unaccept" as const, "count" as const, "discount" as const, "vote" as const, "more" as const) }) },
+  { weight: 4, arbitrary: fc.record({ do: fc.constantFrom("accept" as const, "unaccept" as const, "count" as const, "discount" as const, "vote" as const, "more" as const, "tie" as const) }) },
 );
 type Step = typeof step extends fc.Arbitrary<infer S> ? S : never;
 
@@ -120,6 +120,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 + RUNS 
           case "length": return [() => t.mutation(api.games.setLength, { ...host, length: s.n }), () => engine.setLength(twin, s.n)];
           case "more": return [() => t.mutation(api.games.extend, { ...host, index: twin.index }), () => engine.extend(twin, twin.index, now)];
           case "vote": return [() => t.mutation(api.games.voteOn, { ...host, questionId, words: ["owl", "owls", "9"] }), () => engine.voteOn(twin, questionId, ["owl", "owls", "9"], now)];
+          case "tie": return [() => t.mutation(api.games.breakTie, { ...host, prompt: "How many?" }), () => engine.breakTie(twin, "How many?", now)];
           case "accept":
           case "unaccept": return [() => t.mutation(api.games.accept, { ...host, questionId, text: "Owls", undo: s.do === "unaccept" }), () => (s.do === "accept" ? engine.accept : engine.unaccept)(twin, questionId, "Owls")];
           case "count":

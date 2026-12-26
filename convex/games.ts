@@ -381,6 +381,12 @@ export const voteOn = mutation({
     change(ctx, await needDriven(ctx, pin, owner), (g) => engine.voteOn(g, questionId, words, Date.now())),
 });
 
+export const breakTie = mutation({
+  args: { owner: v.string(), pin: v.string(), prompt: v.string() },
+  handler: async (ctx, { owner, pin, prompt }) =>
+    change(ctx, await needDriven(ctx, pin, owner), (g) => engine.breakTie(g, prompt, Date.now())),
+});
+
 /* ---------- the host's phone ---------- */
 
 export const inviteRemote = mutation({
@@ -625,7 +631,7 @@ export const answer = mutation({
     });
     const { bigHootOn } = after.players[playerId]!;
     if (bigHootOn !== player!.bigHootOn) await ctx.db.patch(player!._id, { bigHootOn });
-    await ctx.scheduler.runAfter(0, internal.games.closeIfDone, { game: doc._id, question: input.questionId });
+    await ctx.scheduler.runAfter(0, internal.games.closeIfDone, { game: doc._id, question: input.questionId, among: doc.quiz.questions[doc.index]!.among });
   },
 });
 
@@ -679,8 +685,8 @@ export const clock = mutation({ args: {}, handler: async () => Date.now() });
 /* ---------- scheduled ---------- */
 
 export const closeIfDone = internalMutation({
-  args: { game: v.id("games"), question: v.optional(v.string()) },
-  handler: async (ctx, { game, question: asked }) => {
+  args: { game: v.id("games"), question: v.optional(v.string()), /** Of a tie-breaker: who may answer. */ among: v.optional(v.array(v.string())) },
+  handler: async (ctx, { game, question: asked, among }) => {
     let doc: Doc<"games"> | null = null;
     // Planned by a version from before it said which question.
     const question = asked ?? (doc = await ctx.db.get(game))?.quiz.questions[doc?.index ?? 0]?.id;
@@ -689,6 +695,7 @@ export const closeIfDone = internalMutation({
     // that is one of the first few. If not, the question may be over already, and then the rest is no use.
     let done = 0;
     for await (const player of ctx.db.query("players").withIndex("by_game", (q) => q.eq("game", game))) {
+      if (among && !among.includes(player.name)) continue;
       if (!(await findAnswer(ctx, game, question, player.id))) return;
       if (++done === 5 && (doc = await ctx.db.get(game))?.phase !== "question") return;
     }

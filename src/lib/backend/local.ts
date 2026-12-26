@@ -353,6 +353,8 @@ export const setAuto = (pin: string, auto: boolean, _key?: string) =>
   mutateGame(pin, (g) => engine.setAuto(g, auto, Date.now()));
 export const voteOn = (pin: string, questionId: string, words: string[], _key?: string) =>
   mutateGame(pin, (g) => engine.voteOn(g, questionId, words, Date.now()));
+export const breakTie = (pin: string, prompt: string, _key?: string) =>
+  mutateGame(pin, (g) => engine.breakTie(g, prompt, Date.now()));
 export const setCounts = (pin: string, questionId: string, counts: boolean, _key?: string) =>
   mutateGame(pin, (g) => engine.setCounts(g, questionId, counts));
 export const acceptAnswer = (pin: string, questionId: string, text: string, undo = false, _key?: string) =>

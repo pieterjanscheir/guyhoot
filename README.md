@@ -45,6 +45,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **A break:** a slide can have a clock of 1 to 30 minutes, on the big screen and on every phone, with a sound when it is over. The host moves on, or autopilot does, and *+1 minute* is for when the kitchen is late.
 - **More time:** *+10 seconds* keeps a question open longer.
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
+- **Tie-breaker:** when several people share first place at the last answer, the host can have them guess how many bubbles there are in a picture. The closest wins by one shell; everyone else watches.
 - **How long:** the library and the lobby say about how many minutes a quiz takes, also for a part of it or with double time.
 - **Try it:** in the editor, answers one question as a phone shows it, before anyone else sees it.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. *Flashcards* turns the same quiz into cards to learn by heart. Runs entirely in the browser.

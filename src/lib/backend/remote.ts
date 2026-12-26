@@ -307,6 +307,9 @@ export async function acceptAnswer(pin: string, questionId: string, text: string
 export async function voteOn(pin: string, questionId: string, words: string[], key?: string): Promise<void> {
   await mutate(api.games.voteOn, { owner: key ?? ownerKey(), pin, questionId, words });
 }
+export async function breakTie(pin: string, prompt: string, key?: string): Promise<void> {
+  await mutate(api.games.breakTie, { owner: key ?? ownerKey(), pin, prompt });
+}
 export async function setCounts(pin: string, questionId: string, counts: boolean, key?: string): Promise<void> {
   await mutate(api.games.setCounts, { owner: key ?? ownerKey(), pin, questionId, counts });
 }

@@ -1,5 +1,6 @@
 "use client";
 import { T, useAnswerText, useLanguage, useMessage, useT, type Text } from "@/lib/i18n";
+import { namesOf } from "@/components/RecentGames";
 import { Accepted } from "@/components/Accepted";
 import { JoinCode } from "./Room";
 import { BreakClock, BubbleTimer } from "@/components/BubbleTimer";
@@ -11,7 +12,7 @@ import { Token, TOKENS } from "@/components/Token";
 import { Otter } from "@/components/Otter";
 import { ConfirmButton, ErrorText, useAction } from "@/components/ui";
 import { acceptAnswer, voteOn } from "@/lib/backend";
-import { amount, average, breakEnds, currentQuestion, distance, fastest, grouped, isMultiple, secondsFor, shownOptions, stragglers } from "@/lib/engine";
+import { amount, askedNow, average, breakEnds, currentQuestion, distance, fastest, grouped, isMultiple, secondsFor, shownOptions, stragglers } from "@/lib/engine";
 import { readPlace } from "@/lib/spot";
 import type { Answer, Game, Question } from "@/lib/types";
 
@@ -28,7 +29,7 @@ export function Round({ game }: { game: Game }) {
   const t = useT();
   const q = currentQuestion(game)!;
   const answers = Object.values(game.answers[q.id] ?? {});
-  const total = Object.keys(game.players).length;
+  const total = askedNow(game).length;
   const { phase } = game;
   /** Then the fact has to fit below the rest. */
   const full = phase === "reveal" && !!q.note;
@@ -67,7 +68,7 @@ export function Round({ game }: { game: Game }) {
         <div className="animate-rise">
           {q.double && <p className="mb-4 inline-block rounded-full bg-amber px-5 py-1.5 text-xl font-bold text-bark">{t("Double shells")}</p>}
           <h1 className="mx-auto max-w-5xl text-4xl font-extrabold break-words sm:text-6xl">{q.prompt}</h1>
-          <p className="mt-6 text-2xl text-mist">{t(INTRO[q.type] ?? (isMultiple(q) ? "More than one answer is right" : "One answer is right"))}</p>
+          <p className="mt-6 text-2xl break-words text-mist">{q.among ? t("Only for {names}", { names: namesOf(q.among, t) }) : t(INTRO[q.type] ?? (isMultiple(q) ? "More than one answer is right" : "One answer is right"))}</p>
         </div>
       </main>
     );

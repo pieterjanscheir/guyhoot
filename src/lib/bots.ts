@@ -63,7 +63,7 @@ export function useBots(game: Game) {
     const q = currentQuestion(game);
     if (phase !== "question" || !q) return;
     const timers = Object.values(game.players)
-      .filter((p) => p.bot && !game.answers[q.id]?.[p.id])
+      .filter((p) => p.bot && (!q.among || q.among.includes(p.name)) && !game.answers[q.id]?.[p.id])
       .map((p) =>
         setTimeout(
           () =>

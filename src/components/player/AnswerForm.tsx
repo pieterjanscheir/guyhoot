@@ -145,7 +145,7 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
         </div>
       )}
       <ErrorText>{error}</ErrorText>
-      {!solo && isScored(question) && view.me.bigHootAvailable && (
+      {!solo && isScored(question) && !question.among && view.me.bigHootAvailable && (
         <button
           type="button" aria-pressed={bigHoot} onClick={() => { if (!bigHoot) play("splash"); setBigHoot(!bigHoot); }}
           className={`rounded-2xl border-2 px-4 py-3 text-left ${bigHoot ? "border-gold bg-amber/10" : "border-moss"}`}

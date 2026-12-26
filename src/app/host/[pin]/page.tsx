@@ -17,12 +17,13 @@ import { nextStep, useNext } from "@/components/next-step";
 import { NewVersion } from "@/components/NewVersion";
 import { useSecondsLeft } from "@/components/BubbleTimer";
 import { ThemeButton } from "@/components/ThemeButton";
+import { namesOf } from "@/components/RecentGames";
 import { Counts } from "@/components/Counts";
 import { Scene } from "@/components/Scene";
 import { ConfirmButton, ErrorText, Logo, Notice, useAction } from "@/components/ui";
-import { advanceGame, endGame, extendQuestion, serverNow, setAuto, setCounts, tickGame, useHostGame } from "@/lib/backend";
+import { advanceGame, breakTie, endGame, extendQuestion, serverNow, setAuto, setCounts, tickGame, useHostGame } from "@/lib/backend";
 import { useBots } from "@/lib/bots";
-import { breakEnds, GRACE_MS, isScored, numbering } from "@/lib/engine";
+import { breakEnds, GRACE_MS, isScored, numbering, tied } from "@/lib/engine";
 import { play, useMusic, useMuted, useWantsMusic, useWantsReader } from "@/lib/sound";
 import { announce, canSpeak } from "@/lib/speech";
 import { useWakeLock } from "@/lib/wake-lock";
@@ -155,6 +156,7 @@ function Host({ game }: { game: Game }) {
   }, [next, phase]);
 
   const number = numbering(game.quiz.questions, index);
+  const tie = tied(game);
   const label = phase === "lobby" ? null : nextStep({ phase, index, total: game.quiz.questions.length, scored: !!question && isScored({ type: question.type }) });
 
   return (
@@ -172,7 +174,7 @@ function Host({ game }: { game: Game }) {
         </span>
         {/* First, so nothing slides under a finger when it goes. */}
         {(phase === "question" || rest !== null) && <MoreTime pin={pin} index={index} rest={rest !== null} />}
-        {phase === "reveal" && question && isScored({ type: question.type }) && <Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts))} />}
+        {phase === "reveal" && question && !question.among && isScored({ type: question.type }) && <Counts key={question.id} off={!!question.off} disabled={busy} onChange={(counts) => void run(() => setCounts(pin, question.id, counts))} />}
         {phase !== "finished" && (
           <button className="btn btn-quiet" aria-pressed={!!game.auto} title={t("Moves on by itself, so the host can play along")} onClick={() => queue(() => setAuto(pin, !game.auto))}>{game.auto ? t("Autopilot on") : t("Autopilot off")}</button>
         )}
@@ -185,6 +187,7 @@ function Host({ game }: { game: Game }) {
         {phase !== "finished" && phase !== "lobby" && (
           <ConfirmButton key={`${phase}:${index}`} className="btn-quiet" confirm={t("End it now?")} onConfirm={() => queue(() => endGame(pin))}>{t("End game")}</ConfirmButton>
         )}
+        {tie.length > 0 && <button className="btn" disabled={busy} title={t("{names} share first place. The closest guess wins.", { names: namesOf(tie, t) })} onClick={() => run(() => breakTie(pin, t("How many bubbles do you see?")))}>{t("Tie-breaker")}</button>}
         {label && <button data-next aria-disabled={held || undefined} className="btn btn-main" onClick={next} disabled={busy}>{t(label)}{game.auto && (phase === "reveal" || phase === "standings") && phaseEndsAt !== null && rest === null && <Countdown endsAt={phaseEndsAt} />}</button>}
       </header>
       {voiceWaits && canSpeak() && <button className="btn btn-main mx-auto mt-3">{t("Tap to hear the voice")}</button>}

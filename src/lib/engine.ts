@@ -2,6 +2,8 @@
  * The rules of the game as pure functions: (game, input, now) -> game.
  * No browser or framework imports, so Convex mutations can reuse this file.
  */
+import { bubbles } from "./bubbles";
+import { hash } from "./hash";
 import { isDiceName } from "./names";
 import { CLIP_SECONDS } from "./clip";
 import { hits, placeText, readPlace } from "./spot";
@@ -147,14 +149,6 @@ export const isScored = (q: Pick<Question, "type" | "off">): boolean => !q.off &
 
 /** Answers that are typed instead of tapped. */
 export const isTyped = (q: Pick<Question, "type">): boolean => q.type === "text" || q.type === "estimate" || q.type === "cloud" || q.type === "pin";
-
-function hash(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  // Neighbouring texts must end up far apart.
-  h = Math.imul(h ^ (h >>> 15), 2246822507);
-  return (h ^ (h >>> 13)) >>> 0;
-}
 
 /** Options as every screen of this game shows them. Things to put in order come mixed, never in the right order. */
 export function shownOptions(q: Question, pin: string): Question["options"] {
@@ -609,6 +603,7 @@ export function submitAnswer(
   if (!player) throw new GameError("You are not in this game.");
   if (!q || game.phase !== "question" || q.id !== input.questionId)
     throw new GameError("This question is closed.");
+  if (q.among && !q.among.includes(player.name)) throw new GameError("This one is not for you.");
   if (game.phaseEndsAt !== null && now > game.phaseEndsAt + GRACE_MS)
     throw new GameError("Too late!");
   if (game.answers[q.id]?.[playerId]) return game;
@@ -626,7 +621,7 @@ export function submitAnswer(
   if (isTyped(q) ? !text : choices.length === 0)
     throw new GameError("Pick an answer first.");
 
-  const bigHoot = input.bigHoot && player.bigHootOn === null && isScored(q);
+  const bigHoot = input.bigHoot && player.bigHootOn === null && isScored(q) && !q.among;
   const entry: Answer = {
     choices,
     text,
@@ -655,7 +650,7 @@ export function answer(...args: Parameters<typeof submitAnswer>): Game {
 export function closeIfEveryoneAnswered(game: Game, now: number): Game {
   const q = currentQuestion(game);
   if (!q || game.phase !== "question") return game;
-  const ids = Object.keys(game.players);
+  const ids = askedNow(game).map((p) => p.id);
   if (ids.length === 0) return game;
   const given = game.answers[q.id] ?? {};
   return ids.every((id) => given[id]) ? closeQuestion(game, now) : game;
@@ -765,6 +760,7 @@ function judge(q: Question, given: Record<string, Answer>, solo = false): Record
 function closeQuestion(game: Game, now: number): Game {
   const q = currentQuestion(game);
   if (!q) return game;
+  if (q.among) return closeTie(game, q, now);
   const ranks = new Map(ranking(game).map((r) => [r.player.id, r.rank]));
   const given = game.answers[q.id] ?? {};
   const verdicts = judge(q, given, game.solo);
@@ -874,7 +870,7 @@ export function unaccept(game: Game, questionId: string, text: string): Game {
  */
 export function setCounts(game: Game, questionId: string, counts: boolean): Game {
   const old = currentQuestion(game);
-  if (game.phase !== "reveal" || old?.id !== questionId || !isScored({ type: old.type }) || !old.off === counts) return game;
+  if (game.phase !== "reveal" || old?.id !== questionId || old.among || !isScored({ type: old.type }) || !old.off === counts) return game;
   const given = game.answers[old.id] ?? {};
   const sign = counts ? 1 : -1;
   const players = Object.fromEntries(Object.entries(game.players).map(([id, player]) => {
@@ -914,6 +910,45 @@ export function voteOn(game: Game, questionId: string, words: string[], now: num
   };
   const next = game.index + 1;
   return show({ ...game, quiz: { ...game.quiz, questions: game.quiz.questions.toSpliced(next, 0, poll) } }, next, now);
+}
+
+/** Who share first place at the last answer, and could still settle it. Nobody where that means nothing. */
+export function tied(game: Game): string[] {
+  if (game.phase !== "reveal" || game.index < game.quiz.questions.length - 1 || game.teams || game.together || game.solo) return [];
+  const first = ranking(game).filter((r) => r.rank === 1 && r.player.score > 0);
+  return first.length > 1 ? first.map((r) => r.player.name) : [];
+}
+
+/** Who the question on the screen is for. */
+export const askedNow = (game: Game): Player[] => {
+  const among = currentQuestion(game)?.among;
+  return Object.values(game.players).filter((p) => !among || among.includes(p.name));
+};
+
+const TIE_SECONDS = 20;
+
+/** One more question for who share first place: how many bubbles are there? The closest wins by a shell. `prompt` is in the words of the host. */
+export function breakTie(game: Game, prompt: string, now: number): Game {
+  const among = tied(game);
+  if (among.length === 0) return game;
+  const next = game.index + 1;
+  const { image, count } = bubbles(`${game.pin}:${next}`);
+  const q: Question = {
+    id: `tie-${next}`, type: "estimate", prompt: prompt.trim().slice(0, 240), image, target: count, among,
+    seconds: TIE_SECONDS, double: false, options: [], correct: [], accepted: [],
+  };
+  return show({ ...game, quiz: { ...game.quiz, questions: [...game.quiz.questions, q] } }, next, now);
+}
+
+/** Streaks and right answers stay as they were: not everyone could win this one. */
+function closeTie(game: Game, q: Question, now: number): Game {
+  const ranks = new Map(ranking(game).map((r) => [r.player.id, r.rank]));
+  const given = Object.entries(game.answers[q.id] ?? {});
+  const off = (a: Answer) => distance(Number(a.text), q.target!);
+  const best = Math.min(...given.map(([, a]) => off(a)));
+  const scored = Object.fromEntries(given.map(([id, a]) => [id, { ...a, correct: off(a) === best, points: off(a) === best ? 1 : 0 }]));
+  const players = Object.fromEntries(Object.entries(game.players).map(([id, p]) => [id, { ...p, previousRank: ranks.get(id)!, score: p.score + (scored[id]?.points ?? 0) }]));
+  return enter({ ...game, players, ...closing(game, now), answers: { ...game.answers, [q.id]: scored } }, "reveal", now);
 }
 
 /* ---------- reading ---------- */
@@ -981,6 +1016,7 @@ export function stageOf(game: Game): Stage {
         note: q.type === "slide" ? q.note : undefined,
       }),
       minutes: q.minutes,
+      among: q.among,
       options: game.phase === "ready" ? [] : shownOptions(q, game.pin),
     },
     solution:
@@ -1085,7 +1121,7 @@ export function review(game: Game, playerId: string): ReviewLine[] {
   if (!me || game.phase !== "finished") return [];
   return game.quiz.questions.flatMap((q, i) => {
     const closed = game.closedAt?.[i];
-    if (!isScored(q) || closed === undefined || closed < me.joinedAt) return [];
+    if (!isScored(q) || q.among || closed === undefined || closed < me.joinedAt) return [];
     const a = game.answers[q.id]?.[playerId];
     return [{
       type: q.type, prompt: q.prompt, given: a ? inWords(q, a) : null, answers: correctLabels(q), correct: a?.correct === true,
@@ -1158,7 +1194,7 @@ export function stragglers(game: Game): string[] {
   const q = currentQuestion(game);
   if (game.phase !== "question" || !q || q.type === "slide") return [];
   const given = game.answers[q.id] ?? {};
-  const left = Object.values(game.players).filter((p) => !given[p.id]).map((p) => p.name);
+  const left = askedNow(game).filter((p) => !given[p.id]).map((p) => p.name);
   return left.length <= FEW && Object.keys(given).length > left.length ? left : [];
 }
 
@@ -1175,10 +1211,11 @@ export function remoteView(game: Game): RemoteView {
     number: numbering(quiz.questions, index),
     phaseEndsAt,
     breakEndsAt: (phase === "reveal" && breakEnds(q, game.phaseStartedAt)) || undefined,
-    players: Object.keys(game.players).length,
+    players: askedNow(game).length,
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
-    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note, cue: q.cue, off: q.off, scored: isScored({ type: q.type }), place: rightPlace(q) },
+    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note, cue: q.cue, off: q.off, scored: isScored({ type: q.type }) && !q.among, place: rightPlace(q) },
     auto: game.auto,
+    tied: tied(game),
     waitingFor: stragglers(game),
     others: phase === "reveal" && q?.type === "text" && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],
     accepted: phase === "reveal" && q && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => a.before)) : [],
@@ -1207,7 +1244,7 @@ export function report(game: Game): QuestionReport[] {
       const all = Object.values(game.answers[question.id] ?? {});
       return {
         question,
-        present: closed === undefined ? players.length : players.filter((p) => p.joinedAt <= closed).length,
+        present: question.among ? question.among.length : closed === undefined ? players.length : players.filter((p) => p.joinedAt <= closed).length,
         answered: all.length,
         correct: all.filter((a) => a.correct).length,
         averageMs: all.length

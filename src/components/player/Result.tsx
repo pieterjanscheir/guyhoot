@@ -33,7 +33,7 @@ export function Result({ view, result, solo = false }: { view: PlayerView; resul
     <Centre>
       <div className="animate-pop"><Reaction look={view.me.look} mood={poll || (!result.correct && result.points > 0) ? "thinking" : result.correct ? "right" : "wrong"} /></div>
       <h1 id="result" className="mt-5 text-4xl font-extrabold">{result.off ? t("This question does not count") : poll && view.myAnswer ? (type === "cloud" ? t("Thanks for your word") : t("Thanks for voting")) : result.correct && type === "estimate" ? t("Close enough") : result.correct ? t("Spot on") : result.points > 0 ? t("Partly right") : view.myAnswer ? t("Not this time") : t("Time flew by")}</h1>
-      {!poll && !solo && <p className="mt-2 text-2xl font-bold text-gold">{result.points > 0 ? "+" : ""}{t("{n} shells", { n: result.points })}</p>}
+      {!poll && !solo && <p className="mt-2 text-2xl font-bold text-gold">{result.points > 0 ? "+" : ""}{t(result.points === 1 ? "{n} shell" : "{n} shells", { n: result.points })}</p>}
       {!poll && (!result.correct || type === "estimate") && result.answers.length > 0 && <p id="right-answer" className="mt-4 text-lg break-words">{type === "order" ? t("Right order") : t("Right answer")}: <strong>{result.answers.map(say).join(type === "order" ? " → " : ", ")}</strong></p>}
       {mine && <p className="mt-1 break-words text-mist">{t("You said: {answer}", { answer: mine })}</p>}
       {result.picture && <img src={result.picture} alt="" className="mx-auto mt-4 max-h-[26vh] rounded-2xl object-contain" />}
