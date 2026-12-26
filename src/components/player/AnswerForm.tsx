@@ -124,9 +124,15 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
                 {/* In place of the sign: on the right the clock may cover it. */}
                 {on && order
                   ? <span className={`grid shrink-0 place-items-center rounded-full bg-bark text-paper ${pictures || narrow ? "size-9" : "size-12"}`} aria-label={t("number {n}", { n: picked.indexOf(option.id) + 1 })}>{picked.indexOf(option.id) + 1}</span>
-                  : <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />}
+                  : (
+                    <span className="relative shrink-0">
+                      <Token index={i} className={pictures || narrow ? "size-9" : "size-12"} />
+                      {/* On the sign, where it takes no room from the text. */}
+                      {on && (pictures || narrow) && <span className="absolute inset-0 grid place-items-center rounded-full bg-bark text-xl text-paper" aria-hidden>✓</span>}
+                    </span>
+                  )}
                 <span className={pictures ? "min-w-0 flex-1 self-center text-left break-words hyphens-auto" : "min-w-0 break-words hyphens-auto"}>{question.type === "boolean" ? message(option.text) : option.text}</span>
-                {on && !order && <span className="ml-auto pr-2" aria-hidden>✓</span>}
+                {on && !order && !pictures && !narrow && <span className="ml-auto pr-2" aria-hidden>✓</span>}
               </button>
             );
           })}
