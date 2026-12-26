@@ -98,12 +98,12 @@ function Host({ game }: { game: Game }) {
   // The host screen keeps time locally. On Convex the server does, and tickGame does nothing.
   useEffect(() => {
     if (phaseEndsAt === null) return;
-    const wait = phaseEndsAt - serverNow() + (phase === "question" ? GRACE_MS : 0);
-    let timer = setTimeout(function fire() {
-      void tickGame(pin).catch(() => {});
-      timer = setTimeout(fire, 250);
-    }, Math.max(0, wait));
-    return () => clearTimeout(timer);
+    const due = phaseEndsAt + (phase === "question" ? GRACE_MS : 0);
+    // Looks at the clock each time: one long wait would stop while a laptop sleeps.
+    const timer = setInterval(() => {
+      if (serverNow() >= due) void tickGame(pin).catch(() => {});
+    }, 100);
+    return () => clearInterval(timer);
   }, [pin, phase, phaseEndsAt]);
 
   useEffect(() => {

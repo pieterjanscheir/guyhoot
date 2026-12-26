@@ -635,3 +635,21 @@ test("a picture of the result, from the big screen and from a phone", async ({ r
     expect(png.length).toBeGreaterThan(30_000);
   }
 });
+
+test("who was first stays readable above the answers, on a phone and on a zoomed laptop", async ({ room }) => {
+  const h = await room.open({ width: 390, height: 844 });
+  await write(h, "Tight", `Which child of the water hangs upside down?\n* Bats\n- All of them\n- Oysters\n- Cats\n> ${"A long story about bats that hang upside down all day. ".repeat(4)}`);
+  const pin = await room.host(h, "Tight");
+  const players = [await room.join(pin, "Annemieke"), await room.join(pin, "Bo")];
+  await start(h);
+  for (const p of players) await p.getByRole("button", { name: "Bats" }).click();
+  const line = h.getByText(/was first, in/);
+  await expect(line).toBeVisible();
+  for (const [width, height] of [[390, 844], [683, 384], [820, 1180], [1280, 720]] as const) {
+    await h.setViewportSize({ width, height });
+    await h.waitForTimeout(700);
+    const above = (await line.boundingBox())!;
+    const option = (await h.getByRole("main").getByRole("listitem").first().boundingBox())!;
+    expect(above.y + above.height, `${width} by ${height}`).toBeLessThanOrEqual(option.y + 1);
+  }
+});

@@ -7,6 +7,7 @@ import { focusQuietly } from "@/components/ui";
 import { correctLabels, isScored, mixed, optionName } from "@/lib/engine";
 import { answerText, useLanguage, useT } from "@/lib/i18n";
 import { play } from "@/lib/sound";
+import { tab } from "@/lib/storage";
 import type { Question, Quiz } from "@/lib/types";
 
 /** Ids: of the cards that are left, of those that came back, of all in this round, and of all there were. */
@@ -15,7 +16,7 @@ type Progress = { pile: string[]; again: string[]; round: string[]; seen: string
 /** What this tab had left of a quiz, for after a reload or a look at the questions. */
 function kept(key: string, all: Question[]): Progress | null {
   try {
-    const { pile, again, round, seen } = JSON.parse(sessionStorage.getItem(key)!) as Progress;
+    const { pile, again, round, seen } = JSON.parse(tab.getItem(key)!) as Progress;
     const known = (id: string) => all.some((q) => q.id === id);
     const added = all.map((q) => q.id).filter((id) => !seen.includes(id));
     return { pile: [...pile.filter(known), ...added], again: again.filter(known), round: [...round.filter(known), ...added], seen: [...seen, ...added] };
@@ -35,9 +36,7 @@ export function Flashcards({ quiz }: { quiz: Quiz }) {
   });
   const { pile, again, round } = progress;
   useEffect(() => {
-    try {
-      sessionStorage.setItem(key, JSON.stringify(progress));
-    } catch { /* Then a reload starts over. */ }
+    tab.setItem(key, JSON.stringify(progress));
   }, [key, progress]);
   /** Goes up with each card, as the same one can follow itself. */
   const [turn, setTurn] = useState(0);

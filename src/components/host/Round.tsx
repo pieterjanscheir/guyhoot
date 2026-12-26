@@ -73,11 +73,11 @@ export function Round({ game }: { game: Game }) {
     );
 
   return (
-    <main className={`flex flex-1 flex-col ${full ? "gap-4 pt-4 pb-1 max-sm:gap-6" : "gap-6 py-6"} low:gap-3 low:py-1`}>
+    <main className={`flex flex-1 flex-col ${full ? "gap-4 pt-4 pb-1 max-sm:gap-6" : "gap-6 py-6"} low:gap-5 low:py-1`}>
       <div className="relative flex items-center gap-6">
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
-        {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
-        {first && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold">⚡ {t("{name} was first, in {s} s", { name: first.name, s: (first.ms / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>}
+        {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold low:leading-5 low:text-lg">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
+        {first && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold low:leading-5 low:text-lg">⚡ {t("{name} was first, in {s} s", { name: first.name, s: (first.ms / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>}
         <div className="min-w-0 flex-1 space-y-4">
           <h1 className={`font-extrabold break-words ${q.prompt.length > 120 ? "text-2xl sm:text-3xl" : "text-3xl sm:text-5xl"}`}>{q.prompt}</h1>
           {q.clip && <ClipPlayer key={q.id} src={q.clip} playing={phase === "question"} />}

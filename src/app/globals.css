@@ -86,6 +86,12 @@ html:has([data-host]) { font-size: max(1rem, min(1.25vw, 2.2222vh) * var(--zoom,
   html:has([data-host]) { font-size: 10px; }
 }
 
+/* Colours of someone's own: what is chosen, and what is a button, may not hang on a background. */
+@media (forced-colors: active) {
+  button, .btn { border: 1px solid ButtonBorder; }
+  [aria-pressed="true"], [aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }

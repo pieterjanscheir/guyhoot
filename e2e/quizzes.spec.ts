@@ -598,3 +598,58 @@ test("adding questions one by one on a phone", async ({ room }) => {
   }
   await expect(list).toContainText(["One?", "Two?", "Three?"]);
 });
+
+test("practising survives a reload, and Back leads to the start of the quiz", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Again", "One?\n* yes\n- no\n\nTwo?\n* yes\n- no\n\nThree?\n* yes\n- no");
+  await h.goto("/library");
+  await h.getByRole("listitem").filter({ hasText: "Again" }).getByRole("button", { name: "Share" }).click();
+  const link = await h.getByLabel("Link to this quiz").inputValue();
+  await h.goto("/library");
+  await h.goto(link);
+  await h.getByRole("button", { name: "Practise alone" }).click();
+  await h.getByRole("button", { name: "yes" }).click();
+  await h.getByRole("button", { name: "Next question" }).click();
+  await expect(h.getByRole("heading", { name: "Two?" })).toBeVisible();
+  await h.reload();
+  await expect(h.getByRole("heading", { name: "Two?" })).toBeVisible();
+  await h.goBack();
+  await expect(h.getByRole("heading", { name: "Again" })).toBeVisible();
+  await h.goForward();
+  await h.getByRole("button", { name: "no" }).click();
+  await h.reload();
+  await h.getByRole("button", { name: "Next question" }).click();
+  await h.getByRole("button", { name: "yes" }).click();
+  await h.getByRole("button", { name: "See how you did" }).click();
+  await expect(h.getByRole("heading", { name: "2 of 3" })).toBeVisible();
+  await h.getByRole("link", { name: "Your quizzes" }).click();
+  await expect(h.getByRole("heading", { name: "Your quizzes" })).toBeVisible();
+  await h.goBack();
+  await expect(h.getByRole("heading", { name: "One?" })).toBeVisible();
+});
+
+test("without any storage someone can still play along, and is told why there are no quizzes", async ({ room }) => {
+  const p = await room.phone();
+  await p.addInitScript(() => {
+    for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { get: () => { throw new Error("SecurityError"); } });
+  });
+  await p.goto("/");
+  await expect(p.getByLabel("Got a PIN?")).toBeVisible();
+  await p.goto("/play/123456");
+  await expect(p.getByRole("heading", { name: "Something fell in the water" })).toHaveCount(0);
+  await expect(p.getByRole("link", { name: /./ }).first()).toBeVisible();
+});
+
+test("one damaged game does not take the library along", async ({ room }) => {
+  const h = await room.open();
+  await write(h, "Whole", "One?\n* yes\n- no");
+  await h.evaluate(() => {
+    localStorage.setItem("guyhoot:game:999999", '{"pin":"99');
+    localStorage.setItem("guyhoot:game:999998", "null");
+    localStorage.setItem("guyhoot:game:999997", '{"pin":"999997"}');
+    localStorage.setItem("guyhoot:me", "{");
+  });
+  const pin = await room.host(h, "Whole");
+  await room.join(pin, "Ann");
+  await start(h);
+});

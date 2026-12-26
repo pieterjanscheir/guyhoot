@@ -96,6 +96,8 @@ export const dutch = {
   "Nice": "Leuk",
   "Not my thing": "Niets voor mij",
   "Move {name} to team {team}": "Zet {name} bij team {team}",
+  "This browser may not remember anything": "Deze browser mag niets onthouden",
+  "Allow cookies and site data for this site, and load the page again. Your quizzes are kept there.": "Laat cookies en sitegegevens toe voor deze site en laad de pagina opnieuw. Daar worden je quizzen bewaard.",
   "Your team": "Jouw team",
   "{n} in": "{n} in dit team",
   "Pick every right answer, then send.": "Kies alle juiste antwoorden en verstuur ze.",

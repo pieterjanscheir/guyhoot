@@ -14,27 +14,48 @@ import { serverNow } from "@/lib/backend";
 import { answer, correctLabels, isScored, playerView, practise, practiseNext } from "@/lib/engine";
 import { newPin } from "@/lib/ids";
 import { play } from "@/lib/sound";
+import { parsed, tab } from "@/lib/storage";
 import type { Game, Question, Quiz } from "@/lib/types";
 
 /** Which quiz is open as cards in this tab, for after a reload. */
 const CARDS = "guyhoot:cards";
-const readTab = (key: string) => {
-  try { return sessionStorage.getItem(key); } catch { return null; }
-};
-const writeTab = (key: string, value: string) => {
-  try { sessionStorage.setItem(key, value); } catch { /* Then a reload shows the questions. */ }
-};
 
 const fresh = (quiz: Quiz) => practise(quiz, newPin(), serverNow());
 
-/** One person, no host, no clock. The game lives in this tab only and is gone after a refresh. */
+/** Without the quiz itself: its pictures would not fit, and are there already. */
+type Saved = Omit<Game, "quiz"> & { edited: number; asked: string[] };
+
+const place = (id: string) => `guyhoot:practice:${id}`;
+
+/** For whoever begins again after a result. Halfway they go on where they were. */
+export function forgetResult(share: string) {
+  if (parsed<Saved>(tab.getItem(place(share)))?.phase === "finished") tab.removeItem(place(share));
+}
+
+/** A phone short of memory reloads a page by itself. Null when there is nothing, or the quiz changed since. */
+function resumed(key: string, quiz: Quiz): Game | null {
+  const saved = parsed<Saved>(tab.getItem(key));
+  if (!saved || saved.edited !== quiz.updatedAt) return null;
+  const { edited: _, asked, ...game } = saved;
+  const questions = asked.flatMap((id) => quiz.questions.find((q) => q.id === id) ?? []);
+  return { ...game, quiz: fresh({ ...quiz, questions }).quiz };
+}
+
+/** One person, no host, no clock. The game lives in this tab only. */
 export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   const t = useT();
-  const [game, setGame] = useState(() => fresh(quiz));
-  const [cards, setCards] = useState(() => readTab(CARDS) === quiz.id);
+  const key = place(share ?? quiz.id);
+  const [game, setGame] = useState(() => resumed(key, quiz) ?? fresh(quiz));
+  useEffect(() => {
+    const { quiz: { questions }, ...rest } = game;
+    tab.setItem(key, JSON.stringify({ ...rest, edited: quiz.updatedAt, asked: questions.map((q) => q.id) } satisfies Saved));
+    // Whoever saw the result and comes back later starts again.
+    return () => { if (game.phase === "finished") tab.removeItem(key); };
+  }, [key, game, quiz.updatedAt]);
+  const [cards, setCards] = useState(() => tab.getItem(CARDS) === quiz.id);
   const show = (on: boolean) => {
     setCards(on);
-    writeTab(CARDS, on ? quiz.id : "");
+    tab.setItem(CARDS, on ? quiz.id : "");
   };
   const view = playerView(game, "me")!;
   const { question, result } = view;

@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useSyncExternalStore } from "react";
 import { dutch, dutchMessages, type Text } from "./dutch";
+import { device } from "./storage";
 import type { QuestionType } from "./types";
 
 export type { Text };
@@ -17,7 +18,7 @@ export function pickLanguage(chosen: string | null, wanted: readonly string[]): 
 }
 
 /** In the browser only. */
-export const currentLanguage = (): Language => pickLanguage(localStorage.getItem(KEY), navigator.languages);
+export const currentLanguage = (): Language => pickLanguage(device.getItem(KEY), navigator.languages);
 
 export function useLanguage(): Language {
   return useSyncExternalStore(
@@ -35,7 +36,7 @@ export function useLanguage(): Language {
 }
 
 export function chooseLanguage(language: Language) {
-  localStorage.setItem(KEY, language);
+  device.setItem(KEY, language);
   listeners.forEach((l) => l());
 }
 

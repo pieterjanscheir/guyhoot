@@ -1,6 +1,7 @@
 "use client";
 /** Every sound is synthesised here, so there are no audio files to ship. */
 import { useEffect, useSyncExternalStore } from "react";
+import { device } from "./storage";
 
 const MUTED = "guyhoot:muted";
 const MUSIC = "guyhoot:music";
@@ -8,9 +9,9 @@ const READER = "guyhoot:reader";
 let ctx: AudioContext | null = null;
 const listeners = new Set<() => void>();
 
-const isMuted = () => localStorage.getItem(MUTED) === "1";
-const wantsReader = () => localStorage.getItem(READER) === "1";
-const wantsMusic = () => localStorage.getItem(MUSIC) === "1";
+const isMuted = () => device.getItem(MUTED) === "1";
+const wantsReader = () => device.getItem(READER) === "1";
+const wantsMusic = () => device.getItem(MUSIC) === "1";
 
 /** A choice kept in this browser, the same in all its tabs. */
 function useSwitch(key: string, read: () => boolean): [boolean, () => void] {
@@ -29,7 +30,7 @@ function useSwitch(key: string, read: () => boolean): [boolean, () => void] {
   return [
     on,
     () => {
-      localStorage.setItem(key, on ? "0" : "1");
+      device.setItem(key, on ? "0" : "1");
       listeners.forEach((l) => l());
     },
   ];

@@ -10,6 +10,7 @@ import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, same
 import { remoteKey, thisBrowser } from "../seat";
 import { currentLanguage, useLanguage } from "../i18n";
 import { startQuizzes } from "../ready-made";
+import { device, isBlocked, parsed } from "../storage";
 import type { Door, Evening, Game, GameSummary, Look, PlayerView, RemoteView, ReviewLine, Quiz } from "../types";
 
 // Then next.config.ts should have put remote.ts here. Better no build than one that forgets every quiz.
@@ -44,18 +45,17 @@ function write(key: string, value: unknown) {
 }
 
 function read<T>(key: string): T | null {
-  const raw = localStorage.getItem(key);
-  return raw === null ? null : (JSON.parse(raw) as T);
+  return parsed<T>(device.getItem(key));
 }
 
 function useStored<T>(key: string): T | null | undefined {
   const raw = useSyncExternalStore<string | null | undefined>(
     subscribe,
-    () => localStorage.getItem(key),
+    () => device.getItem(key),
     () => undefined,
   );
   return useMemo(
-    () => (raw === undefined ? undefined : raw === null ? null : (JSON.parse(raw) as T)),
+    () => (raw === undefined ? undefined : parsed<T>(raw)),
     [raw],
   );
 }
@@ -76,10 +76,12 @@ async function exclusive<T>(key: string, run: () => T): Promise<T> {
   return done.value;
 }
 
+/** One that got damaged must not take the others along. */
 const storedGames = () =>
-  Object.keys(localStorage)
+  (isBlocked() ? [] : Object.keys(localStorage))
     .filter((key) => key.startsWith(gameKey("")))
-    .map((key) => read<Game>(key)!);
+    .map((key) => read<Game>(key))
+    .filter((game): game is Game => Array.isArray(game?.quiz?.questions) && !!game.players);
 
 function mutateGame(pin: string, change: (game: Game) => Game): Promise<void> {
   return exclusive(gameKey(pin), () => {
@@ -220,9 +222,7 @@ export function useRecentGames(): GameSummary[] | undefined {
   const raw = useSyncExternalStore<string | undefined>(
     subscribe,
     () => {
-      const games = Object.keys(localStorage)
-        .filter((key) => key.startsWith(gameKey("")))
-        .map((key) => read<Game>(key)!)
+      const games = storedGames()
         .filter((g) => Object.keys(g.players).length > 0)
         .sort((a, b) => b.createdAt - a.createdAt)
         .slice(0, engine.RECENT_GAMES)

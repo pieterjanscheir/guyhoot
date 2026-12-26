@@ -198,16 +198,22 @@ describe("a seat", () => {
     leaveSeat("222222");
     expect(lastSeat("222222")).toBeNull();
   });
+  it("remembers a name and owl", () => {
+    expect(rememberedMe()).toBeNull();
+    rememberMe({ name: "Ann", look });
+    expect(rememberedMe()).toEqual({ name: "Ann", look });
+    for (const damaged of ["{", "null", "{\"name\":\"Ann\"}", "{\"name\":1,\"look\":{\"body\":1,\"eyes\":1,\"hat\":1}}"]) {
+      localStorage.setItem("guyhoot:me", damaged);
+      expect(rememberedMe(), damaged).toBeNull();
+    }
+  });
   it("does not need room in the storage", () => {
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new Error("full"); } });
     takeSeat("111111", "ann");
     rememberMe({ name: "Ann", look });
     expect(seatInTab("111111")).toBe("ann");
-  });
-  it("remembers a name and owl", () => {
-    expect(rememberedMe()).toBeNull();
-    rememberMe({ name: "Ann", look });
-    expect(rememberedMe()).toEqual({ name: "Ann", look });
+    // Until the page closes.
+    expect(rememberedMe()?.name).toBe("Ann");
   });
 });
 

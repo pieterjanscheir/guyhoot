@@ -11,6 +11,7 @@ import type { Score } from "../scores";
 import { seen } from "../engine";
 import { remoteKey, thisBrowser } from "../seat";
 import { newId } from "../ids";
+import { parsed } from "../storage";
 import type { Door, Evening, Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
 import { currentLanguage } from "../i18n";
 import { client } from "./client";
@@ -70,7 +71,7 @@ export function offeredLibrary(): string | null {
 /** Every other library this browser has had, latest first. There are no accounts, so losing a key loses its quizzes. */
 export function previousLibraries(): string[] {
   const single = localStorage.getItem("guyhoot:previous-owner"); // How the first version stored it.
-  const stored: string[] = JSON.parse(localStorage.getItem(PREVIOUS) ?? "[]");
+  const stored: string[] = parsed(localStorage.getItem(PREVIOUS)) ?? [];
   return [...new Set([...stored, ...(single ? [single] : [])])].filter((key) => key !== ownerKey());
 }
 
