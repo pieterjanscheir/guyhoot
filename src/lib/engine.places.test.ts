@@ -92,3 +92,11 @@ it("says about how long a quiz takes", () => {
   expect(e.minutesFor(asked(5), { length: 10 })).toBe(3);
   expect(e.minutesFor([...asked(20), pause], { length: 5 })).toBe(15);
 });
+
+it("gives a long question before a sound the time to be read out", () => {
+  const long = "x".repeat(100);
+  expect(e.readyFor({ prompt: long })).toBe(e.READY_MS);
+  expect(e.readyFor({ prompt: "Who sings?", clip: "c" })).toBe(e.READY_MS);
+  expect(e.readyFor({ prompt: long, clip: "c" })).toBe(8000);
+  expect(e.readyFor({ prompt: long.repeat(2), clip: "c" })).toBe(12_000);
+});

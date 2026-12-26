@@ -233,8 +233,8 @@ function Rocks({ ranked, teams }: { ranked: ReturnType<typeof ranking>; teams: R
   const t = useT();
   const spots = [
     { side: "left-1/2 -translate-x-1/2", top: 0, size: "size-28 sm:size-32", delay: 1.4 },
-    { side: "right-[62%]", top: 8.125, size: "size-22 sm:size-26", delay: 0.8 },
-    { side: "left-[62%]", top: 11.875, size: "size-20 sm:size-22", delay: 0.2 },
+    { side: "right-[62%] max-w-[37%]", top: 8.125, size: "size-22 sm:size-26", delay: 0.8 },
+    { side: "left-[62%] max-w-[37%]", top: 11.875, size: "size-20 sm:size-22", delay: 0.2 },
   ];
   return (
     <div className="relative mt-6 h-[23rem] w-full max-w-2xl">

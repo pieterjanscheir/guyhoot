@@ -41,8 +41,11 @@ export function chooseLanguage(language: Language) {
 }
 
 export function translate(language: Language, text: Text, values: Record<string, string | number> = {}): string {
-  return (language === "nl" ? dutch[text] : text).replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
+  return (language === "nl" ? dutch[text] : text).replace(/\{(\w+)\}/g, (_, name: string) => apart(String(values[name])));
 }
+
+/** Arabic or Hebrew in the middle of our sentence, with invisible signs around it, or its full stop jumps to the wrong side. */
+const apart = (value: string) => (/[\u0590-\u08ff]/.test(value) ? `\u2068${value}\u2069` : value);
 
 const HOLE = /\{(\w+)\}/;
 

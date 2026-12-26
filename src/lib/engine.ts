@@ -457,6 +457,9 @@ const aloud = (text: string) => text.length * 70;
 export const breakEnds = (q: Pick<Question, "type" | "minutes"> | null, startedAt: number): number | null =>
   q?.type === "slide" && q.minutes ? startedAt + q.minutes * 60_000 : null;
 
+/** Time to read the question. Before a sound a long one gets more, or the voice that reads it is cut off by the clip. */
+export const readyFor = (q: Pick<Question, "clip" | "prompt">): number => (q.clip ? Math.min(12_000, Math.max(READY_MS, 1000 + aloud(q.prompt))) : READY_MS);
+
 /** How long a room looks at a slide, or at an answer. */
 function lookingAt(q: Question): number {
   if (q.type === "slide") return q.minutes ? q.minutes * 60_000 : Math.max(AUTO_SLIDE_MS, q.clip ? (CLIP_SECONDS + 2) * 1000 : 0, aloud(`${q.prompt} ${q.note ?? ""}`));
@@ -470,7 +473,7 @@ const USUALLY = 2 / 3;
 export function minutesFor(questions: Question[], { roomy, length }: Pick<Game, "roomy" | "length"> = {}): number {
   const sum = (some: Question[], time: (q: Question) => number) => some.reduce((total, q) => total + time(q), 0);
   const asked = questions.filter((q) => q.type !== "slide");
-  const each = sum(asked, (q) => READY_MS + secondsFor({ roomy }, q) * 1000 * USUALLY + lookingAt(q) + AUTO_STANDINGS_MS);
+  const each = sum(asked, (q) => readyFor(q) + secondsFor({ roomy }, q) * 1000 * USUALLY + lookingAt(q) + AUTO_STANDINGS_MS);
   const part = length ? Math.min(1, length / Math.max(1, asked.length)) : 1;
   const minutes = (each * part + sum(questions.filter((q) => q.type === "slide"), lookingAt)) / 60_000;
   return minutes < 10 ? Math.max(1, Math.round(minutes)) : Math.round(minutes / 5) * 5;
@@ -507,7 +510,7 @@ function show(game: Game, index: number, now: number): Game {
   const next = { ...game, index };
   return currentQuestion(next)?.type === "slide"
     ? enter({ ...next, ...closing(next, now) }, "reveal", now)
-    : enter(next, "ready", now, READY_MS);
+    : enter(next, "ready", now, readyFor(next.quiz.questions[index]!));
 }
 
 /** A game that was already under way before this was recorded stays without. */
@@ -943,6 +946,7 @@ export function amount(value: number, unit?: string): string {
   return `${spaced}${decimals ? `.${decimals}` : ""}${unit ? ` ${unit}` : ""}`;
 }
 
+const rightPictures = (q: Question) => q.options.flatMap((o) => (o.image && q.correct.includes(o.id) ? [o.image] : []));
 const rightPlace = (q: Question) => (q.type === "pin" && q.image && q.spot ? { image: q.image, spot: q.spot } : undefined);
 
 /** What is the same for every phone. A server reads this once for all of them. */
@@ -988,7 +992,7 @@ export function stageOf(game: Game): Stage {
             note: q.note,
             picture: game.apart && q.type !== "pin" ? q.image : undefined,
             place: game.apart && !q.off ? rightPlace(q) : undefined,
-            pictures: q.options.flatMap((o) => (o.image && q.correct.includes(o.id) ? [o.image] : [])),
+            pictures: rightPictures(q),
           }
         : null,
     closedAt: revealed ? game.closedAt?.[game.index] : undefined,
@@ -1083,7 +1087,10 @@ export function review(game: Game, playerId: string): ReviewLine[] {
     const closed = game.closedAt?.[i];
     if (!isScored(q) || closed === undefined || closed < me.joinedAt) return [];
     const a = game.answers[q.id]?.[playerId];
-    return [{ type: q.type, prompt: q.prompt, given: a ? inWords(q, a) : null, answers: correctLabels(q), correct: a?.correct === true }];
+    return [{
+      type: q.type, prompt: q.prompt, given: a ? inWords(q, a) : null, answers: correctLabels(q), correct: a?.correct === true,
+      pictures: rightPictures(q), place: rightPlace(q), tapped: q.type === "pin" ? a?.text : undefined,
+    }];
   });
 }
 

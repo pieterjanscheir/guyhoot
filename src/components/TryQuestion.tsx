@@ -16,7 +16,7 @@ export function TryQuestion({ question, disabled }: { question: Question; disabl
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn btn-quiet" disabled={disabled} onClick={() => setOpen(true)}>{t("Try it")}</button>
+      <button className="btn btn-quiet" disabled={disabled} onClick={() => { document.querySelectorAll("audio").forEach((a) => a.pause()); setOpen(true); }}>{t("Try it")}</button>
       {open && (
         <dialog ref={showModal} onClose={() => setOpen(false)} aria-label={t("On a phone")} className="m-auto w-[min(24.5rem,96vw)] rounded-2xl bg-night p-4 text-ink backdrop:bg-black/60">
           <div className="flex min-h-[min(36rem,80dvh)] flex-col">

@@ -41,6 +41,7 @@ it("fills in values, in either language", () => {
   expect(translate("nl", "Question {n} of {total}", { n: 2, total: 9 })).toBe("Vraag 2 van 9");
   // A name is never read as part of the sentence.
   expect(translate("nl", "Carry on as {name}", { name: "{name} $&" })).toBe("Verder als {name} $&");
+  expect(translate("en", "Carry on as {name}", { name: "سلام!" })).toBe("Carry on as \u2068سلام!\u2069");
   expect(translateMessage("nl", "1.5 s per right answer")).toBe("1,5 s per juist antwoord");
   expect(translateMessage("en", "1.5 s per right answer")).toBe("1.5 s per right answer");
   expect(translateMessage("nl", "Something new")).toBe("Something new");

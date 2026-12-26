@@ -314,6 +314,9 @@ test("tapping the right spot on a picture, by finger and by keyboard", async ({ 
   await end(h);
   await h.locator("summary").first().click();
   await expect(h.getByText("On the spot ✓")).toBeVisible();
+  // Who missed it sees where it was.
+  await bob.getByText("The one you missed").click();
+  await expect(bob.locator("details img")).toBeVisible();
 
   await h.goto("/library");
   await h.getByRole("listitem").filter({ hasText: "Spots" }).first().getByRole("link", { name: "Practise" }).click();
@@ -390,9 +393,26 @@ test("a music round: a part of a song on the big screen alone", async ({ room })
   await accessible(h, "choosing a part of a song");
   // Its start is already in the quiz; another part takes its place.
   const chosen = h.getByLabel("Sound clip");
+  /** Away to another question without a word about the part, and back. */
+  const kept = async () => {
+    await expect(h.getByRole("slider")).toBeVisible();
+    await h.getByRole("button", { name: "Add question" }).click();
+    await expect(h.getByRole("slider")).toHaveCount(0);
+    await h.getByRole("navigation", { name: "Questions" }).getByRole("listitem").first().getByRole("button").first().click();
+    const src = await chosen.getAttribute("src");
+    await h.getByRole("navigation", { name: "Questions" }).getByRole("listitem").nth(1).getByRole("button").first().click();
+    await h.getByRole("button", { name: "Delete", exact: true }).click();
+    return src;
+  };
   await h.getByRole("button", { name: "Cancel" }).click();
   await expect(chosen).toHaveCount(0);
   await input.setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: tone(45) });
+  const start0 = await kept();
+  await h.getByLabel("Replace sound").setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: tone(45) });
+  await h.getByRole("slider").fill("10");
+  await h.waitForTimeout(1000);
+  expect(await kept()).not.toBe(start0);
+  await h.getByLabel("Replace sound").setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: tone(45) });
   await h.getByRole("slider").fill("10");
   await h.getByRole("button", { name: "Use this part" }).click();
   await expect(h.getByRole("button", { name: "Remove sound" })).toBeVisible();

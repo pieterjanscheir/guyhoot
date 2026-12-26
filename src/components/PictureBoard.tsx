@@ -27,13 +27,13 @@ export function PictureBoard({ src, spot, pins = [], picked, onPick, className }
       {spot && (
         <span
           className="pointer-events-none absolute aspect-square -translate-1/2 rounded-full border-4 border-yes bg-good/30 print:bg-transparent shadow-[0_0_0_2px_#0e2327]"
-          style={{ left: `${spot.x}%`, top: `${spot.y}%`, width: `${spot.r * 2}%` }}
+          style={{ left: `${spot.x}%`, top: `${spot.y}%`, width: `max(1.5rem, ${spot.r * 2}%)` }}
         />
       )}
     </>
   );
-  // The circle may stick out where the picture ends.
-  const box = "relative mx-auto block w-fit overflow-hidden rounded-2xl";
+  // A circle or an otter at the edge sticks out a little, but a big circle not over what stands next to it.
+  const box = "relative mx-auto block w-fit overflow-clip rounded-2xl [overflow-clip-margin:1rem]";
   if (!onPick) return <div className={box}>{picture}</div>;
   return (
     <button

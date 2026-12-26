@@ -77,7 +77,7 @@ export function Round({ game }: { game: Game }) {
       <div className="relative flex items-center gap-6">
         {/* In the gap below, so the answers stay where they are and nothing covers them. */}
         {waiting.length > 0 && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold low:leading-5 low:text-lg">{t("Waiting for {names}", { names: waiting.join(" & ") })}</p>}
-        {first && <p className="absolute top-full right-0 max-w-full animate-rise truncate leading-6 text-xl font-bold text-gold low:leading-5 low:text-lg">⚡ {t("{name} was first, in {s} s", { name: first.name, s: (first.ms / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>}
+        {first && <p className="order-last line-clamp-3 max-w-[30%] shrink-0 animate-rise text-right text-xl leading-tight font-bold break-words text-gold low:text-lg">⚡ {t("{name} was first, in {s} s", { name: first.name, s: (first.ms / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>}
         <div className="min-w-0 flex-1 space-y-4">
           <h1 className={`font-extrabold break-words ${q.prompt.length > 120 ? "text-2xl sm:text-3xl" : "text-3xl sm:text-5xl"}`}>{q.prompt}</h1>
           {q.clip && <ClipPlayer key={q.id} src={q.clip} playing={phase === "question"} />}
@@ -152,17 +152,19 @@ const isTight = (q: Question) => q.options.length > 4 || q.options.some((o) => o
 function PictureOptions({ q, answers, reveal }: { q: Question; answers: Answer[]; reveal: boolean }) {
   const t = useT();
   const { length } = q.options;
-  const height = length > 4 && q.image ? "h-[7.5vh]" : length > 3 || q.image ? "h-[16vh]" : "h-[45vh]";
+  /** Labels of two lines take the place of a part of the picture. */
+  const wordy = length > 4 && !!q.image && q.options.some((o) => o.text.length > 12);
+  const height = wordy ? "h-[5vh]" : length > 4 && q.image ? "h-[7.5vh]" : length > 3 || q.image ? "h-[16vh]" : "h-[45vh]";
   return (
     <ul className={`grid gap-3 ${length === 2 || length === 4 || q.image ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
       {q.options.map((option, i) => {
         const votes = answers.filter((a) => a.choices.includes(option.id)).length;
         const right = q.correct.includes(option.id);
         return (
-          <li key={option.id} className={`relative flex animate-rise flex-col gap-2 rounded-2xl bg-paper p-3 text-bark ${reveal && right ? "outline-6 outline-yes" : ""} ${reveal && q.type !== "poll" && !right ? "opacity-60" : ""}`} style={{ animationDelay: `${i * 70}ms` }}>
+          <li key={option.id} className={`relative flex animate-rise flex-col rounded-2xl bg-paper text-bark ${wordy ? "gap-1 p-2" : "gap-2 p-3"} ${reveal && right ? "outline-6 outline-yes" : ""} ${reveal && q.type !== "poll" && !right ? "opacity-60" : ""}`} style={{ animationDelay: `${i * 70}ms` }}>
             {option.image && <img src={option.image} alt={option.text ? "" : t("Picture {n}", { n: i + 1 })} className={`w-full object-contain ${height}`} />}
-            <div className="mt-auto flex items-center gap-3 text-xl font-bold sm:text-2xl">
-              <Token index={i} className="size-10" />
+            <div className={`mt-auto flex items-center gap-3 font-bold ${wordy ? "text-lg leading-tight" : "text-xl sm:text-2xl"}`}>
+              <Token index={i} className={wordy ? "size-8" : "size-10"} />
               <span className="min-w-0 flex-1 break-words">{option.text}</span>
               {reveal && right && <span className={`rounded-full bg-[#2f6b45] px-3 py-0.5 text-lg text-white ${option.image ? "absolute top-2 right-2" : ""}`}>{t("✓ Right")}</span>}
               {reveal && <span className="tabular-nums" aria-label={t(votes === 1 ? "{n} vote" : "{n} votes", { n: votes })}>{votes}</span>}

@@ -1,6 +1,8 @@
 "use client";
 import { useReview } from "@/lib/backend";
+import { PictureBoard } from "@/components/PictureBoard";
 import { answerText, useLanguage, useMessage, useT } from "@/lib/i18n";
+import { readPlace } from "@/lib/spot";
 import type { ReviewLine } from "@/lib/types";
 
 /** What this player had wrong, for afterwards. */
@@ -21,6 +23,9 @@ export function Review({ pin, playerId }: { pin: string; playerId: string }) {
             <p className="font-semibold break-words">{line.prompt}</p>
             {line.answers.length > 0 && <p className="break-words text-yes">{t(line.type === "order" ? "Right order" : "Right answer")}: {line.answers.map((a) => say(line, a)).join(line.type === "order" ? " → " : ", ")}</p>}
             <p className="break-words text-mist">{line.given === null ? t("You gave no answer") : t("You said: {answer}", { answer: say(line, line.given) })}</p>
+            {/* An older server does not send these. */}
+            {line.pictures && line.pictures.length > 0 && <div className="mt-2 flex flex-wrap gap-3">{line.pictures.map((src) => <img key={src} src={src} alt="" loading="lazy" className="max-h-32 max-w-[45%] rounded-xl object-contain" />)}</div>}
+            {line.place && <div className="mt-2"><PictureBoard src={line.place.image} spot={line.place.spot} picked={readPlace(line.tapped ?? "")} className="max-h-[40dvh]" /></div>}
           </li>
         ))}
       </ul>

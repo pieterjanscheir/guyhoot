@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CLIP_RATE, CLIP_SECONDS, cut, MAX_SONG_BYTES, minutes, wav } from "@/lib/clip";
 import { useT } from "@/lib/i18n";
 import { ErrorText, useAction } from "./ui";
@@ -31,6 +31,8 @@ export function ClipInput({ clip, onChange, onBusy }: {
   /** A song longer than a clip, of which another part can still be chosen, and what was there before. */
   const [song, setSong] = useState<{ channels: Float32Array[]; before?: string } | null>(null);
   const [from, setFrom] = useState(0);
+  const latest = useRef(onChange);
+  useEffect(() => { latest.current = onChange; });
   const length = song ? song.channels[0]!.length / CLIP_RATE : 0;
   const keep = async (channels: Float32Array[], start: number) => onChange(await toDataUrl(wav(cut(channels, start))));
 
@@ -41,6 +43,19 @@ export function ClipInput({ clip, onChange, onBusy }: {
     setFrom(0);
     setSong(channels[0]!.length > CLIP_SECONDS * CLIP_RATE ? { channels, before: song ? song.before : clip } : null);
   };
+  /** Follows the slider, also for who never presses the button. */
+  useEffect(() => {
+    if (!song) return;
+    let old = false;
+    const timer = setTimeout(async () => {
+      const part = await toDataUrl(wav(cut(song.channels, from)));
+      if (!old) latest.current(part);
+    }, 400);
+    return () => {
+      old = true;
+      clearTimeout(timer);
+    };
+  }, [song, from]);
   const start = (work: Promise<void>) => {
     onBusy(work);
     void run(() => work);

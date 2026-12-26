@@ -161,7 +161,7 @@ export type GameSummary = {
 export type Evening = { rounds: number; standings: { name: string; look: Look; score: number; rounds: number; rank: number }[] };
 
 /** One question of a finished game, as one player answered it. */
-export type ReviewLine = { type: QuestionType; prompt: string; given: string | null; answers: string[]; correct: boolean };
+export type ReviewLine = { type: QuestionType; prompt: string; given: string | null; answers: string[]; correct: boolean; /** Of the right options, or where to tap. */ pictures?: string[]; place?: { image: string; spot: Spot }; /** Where this player tapped. */ tapped?: string };
 
 /** What the host's phone shows. It knows the answers all the time. */
 export type RemoteView = {

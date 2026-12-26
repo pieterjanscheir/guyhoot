@@ -314,6 +314,15 @@ describe("looking back on a phone", () => {
     expect(e.review({ ...g, phase: "standings" }, "Ann")).toEqual([]);
     expect(e.review(g, "Bo")).toEqual([]);
   });
+  it("shows the pictures that were right, and the place to tap", () => {
+    const pictures = { ...ask("1"), options: [{ id: "a", text: "", image: "A" }, { id: "b", text: "", image: "B" }, { id: "c", text: "words" }], correct: ["b", "c"] };
+    const pin = { ...ask("2"), type: "pin" as const, options: [], image: "P", spot: { x: 1, y: 2, r: 3, ratio: 1 } };
+    const g = { ...seat(quizOf(pictures, pin), "Ann"), phase: "finished" as const, index: 1, closedAt: [10, 20], answers: { 2: { Ann: { choices: [], text: "50,50", bigHoot: false, ms: 1, correct: false, points: 0 } } } };
+    expect(e.review(g, "Ann").map((l) => [l.pictures, l.place, l.tapped])).toEqual([
+      [["B"], undefined, undefined],
+      [[], { image: "P", spot: pin.spot }, "50,50"],
+    ]);
+  });
   it("puts every kind of answer in words", () => {
     const a = (choices: string[], text = "", correct = false) => ({ choices, text, correct });
     const upper = (s: string) => s.toUpperCase();

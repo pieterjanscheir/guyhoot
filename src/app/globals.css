@@ -65,6 +65,8 @@
   /* Only read out, nothing to press. */
   h1:focus-visible, main:focus-visible, dialog:focus-visible { outline: none; }
   h1, h2, h3 { text-wrap: balance; }
+  /* Arabic or Hebrew from a host or player keeps its full stop at the right end, whatever the page speaks. */
+  h1, h2, p, li, span, strong, button, input, textarea { unicode-bidi: plaintext; }
 }
 
 @layer components {
