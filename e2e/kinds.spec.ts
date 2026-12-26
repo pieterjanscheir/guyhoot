@@ -95,6 +95,34 @@ test("extra time, a name from the dice, and answering with the keyboard", async 
   await expect(h.getByRole("button", { name: "Sound off" })).toBeVisible();
 });
 
+test("learning with flashcards", async ({ room }) => {
+  const h = await room.phone();
+  await write(h, "Cards", "Capital?\n* Brussels\n- Ghent\n\nFavourite?\n- Red\n- Blue\n\nOldest first?\n+ Zebra\n+ Mole\n+ Ant\n> True story");
+  await h.goto("/library");
+  await h.getByRole("listitem").filter({ hasText: "Cards" }).first().getByRole("link", { name: "Practise" }).click();
+  await h.getByRole("button", { name: "Flashcards" }).click();
+  await expect(h.getByText("2 cards to go")).toBeVisible();
+  await expect(h.getByText("Brussels · Ghent")).toBeVisible();
+  await h.getByRole("button", { name: "Turn over" }).click();
+  await accessible(h, "a flashcard");
+  await h.getByRole("button", { name: "Not yet" }).click();
+  // Not in the order that is the answer.
+  await expect(h.getByText("Ant · Mole · Zebra")).toBeVisible();
+  await h.keyboard.press("Enter");
+  await expect(h.getByText("Zebra → Mole → Ant")).toBeVisible();
+  await expect(h.getByText("True story")).toBeVisible();
+  await h.keyboard.press("Enter");
+  await expect(h.getByRole("heading", { name: "Capital?" })).toBeVisible();
+  await h.getByRole("button", { name: "Turn over" }).click();
+  await h.getByRole("button", { name: "Knew it" }).click();
+  await expect(h.getByText("1 of 2 at the first try")).toBeVisible();
+  await h.getByRole("button", { name: "Only the hard ones again" }).click();
+  await expect(h.getByText("1 card to go")).toBeVisible();
+  // The questions are still where they were.
+  await h.getByRole("button", { name: "Questions" }).click();
+  await expect(h.getByRole("button", { name: "Brussels" })).toBeVisible();
+});
+
 test("practising alone, and once more what went wrong", async ({ room, browserName }) => {
   const h = await room.phone();
   await write(h, "Alone", "First?\n* yes\n- no\n\nSecond?\n~ 100 km\n\nThird?\n= owl");

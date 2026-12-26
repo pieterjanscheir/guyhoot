@@ -1,5 +1,6 @@
 "use client";
 import { answerText, useLanguage, useT } from "@/lib/i18n";
+import { Flashcards } from "@/components/Flashcards";
 import { PictureBoard } from "@/components/PictureBoard";
 import { readPlace } from "@/lib/spot";
 import Link from "next/link";
@@ -21,6 +22,7 @@ const fresh = (quiz: Quiz) => practise(quiz, newPin(), serverNow());
 export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
   const t = useT();
   const [game, setGame] = useState(() => fresh(quiz));
+  const [cards, setCards] = useState(false);
   const view = playerView(game, "me")!;
   const { question, result } = view;
   // The button that led here is gone. Without this, a keyboard or screen reader starts at the top again.
@@ -32,10 +34,12 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-6">
       <header className="flex items-center gap-3 py-3">
         <Logo href="/library" />
-        <span className="ml-auto text-mist">{game.phase === "finished" ? t("Practice") : view.number && t("Question {n} of {total}", view.number)}</span>
+        <span className="ml-auto text-mist">{cards ? null : game.phase === "finished" ? t("Practice") : view.number && t("Question {n} of {total}", view.number)}</span>
+        {quiz.questions.some(isScored) && <button className="btn btn-quiet" onClick={() => setCards(!cards)}>{cards ? t("Questions") : t("Flashcards")}</button>}
       </header>
       <main ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
-        {game.phase === "question" && question && (
+        {cards && <Flashcards quiz={quiz} />}
+        {!cards && game.phase === "question" && question && (
           <AnswerForm
             key={question.id} view={view} question={question} solo
             onAnswer={async (input) => {
@@ -46,13 +50,13 @@ export function Practice({ quiz, share }: { quiz: Quiz; share?: string }) {
             }}
           />
         )}
-        {game.phase === "reveal" && (
+        {!cards && game.phase === "reveal" && (
           <>
             {result ? <Result view={view} result={result} solo /> : <Slide key={game.index} slide={game.quiz.questions[game.index]!} />}
             <button key={game.index} autoFocus aria-describedby="result" className="btn btn-main min-h-14 text-xl" onClick={() => setGame(practiseNext(game, serverNow()))}>{view.index + 1 < view.total ? (result ? t("Next question") : t("Next")) : t("See how you did")}</button>
           </>
         )}
-        {game.phase === "finished" && <Done game={game} share={game.quiz.questions.length === quiz.questions.length ? share : undefined} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}
+        {!cards && game.phase === "finished" && <Done game={game} share={game.quiz.questions.length === quiz.questions.length ? share : undefined} onAgain={(questions) => setGame(fresh({ ...quiz, questions }))} all={quiz.questions} />}
       </main>
     </div>
   );
