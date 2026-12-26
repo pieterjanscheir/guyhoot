@@ -48,6 +48,13 @@ it("leaves the seat another tab took alone", () => {
   expect(lastSeat("123456")).toBe("bo");
 });
 
+it("takes no half otter", () => {
+  for (const damaged of [{ name: "Ann", look: { body: 1 } }, { name: 1, look: me.look }, { name: "Ann" }, null]) {
+    browser.setItem("guyhoot:me", JSON.stringify(damaged));
+    expect(rememberedMe()).toBeNull();
+  }
+});
+
 it("does not keep anyone out when the storage is full", () => {
   browser.setItem = tab.setItem = () => { throw new Error("full"); };
   expect(() => takeSeat("123456", "ann")).not.toThrow();

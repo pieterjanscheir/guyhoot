@@ -215,7 +215,7 @@ describe("a seat", () => {
     expect(rememberedMe()).toBeNull();
     rememberMe({ name: "Ann", look });
     expect(rememberedMe()).toEqual({ name: "Ann", look });
-    for (const damaged of ["{", "null", "{\"name\":\"Ann\"}", "{\"name\":1,\"look\":{\"body\":1,\"eyes\":1,\"hat\":1}}"]) {
+    for (const damaged of ["{", "null", "{\"name\":\"Ann\"}", "{\"name\":\"Ann\",\"look\":{\"body\":1}}", "{\"name\":1,\"look\":{\"body\":1,\"eyes\":1,\"hat\":1}}"]) {
       localStorage.setItem("guyhoot:me", damaged);
       expect(rememberedMe(), damaged).toBeNull();
     }

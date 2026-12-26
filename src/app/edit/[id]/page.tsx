@@ -7,6 +7,7 @@ import { BorrowQuestions } from "@/components/BorrowQuestions";
 import { PasteQuestions } from "@/components/PasteQuestions";
 import { QuestionEditor } from "@/components/QuestionEditor";
 import { RunningGame } from "@/components/RecentGames";
+import { TryQuestion } from "@/components/TryQuestion";
 import { ErrorText, Logo, Notice, opened, useAction } from "@/components/ui";
 import { createGame, saveQuiz, useQuiz } from "@/lib/backend";
 import { quizProblems } from "@/lib/engine";
@@ -360,6 +361,7 @@ function Editor({ initial }: { initial: Quiz }) {
                   <button className="btn btn-quiet" disabled={at === quiz.questions.length - 1} onClick={() => move(at, at + 1)}>{t("Move down")}</button>
                   <button className="btn btn-quiet" disabled={full} onClick={() => insert(duplicateQuestion(active), at + 1)}>{t("Copy")}</button>
                   <button className="btn btn-quiet" onClick={remove}>{t("Delete")}</button>
+                  <TryQuestion question={active} disabled={problems.some((p) => p.questionId === active.id)} />
                 </div>
               }
             />

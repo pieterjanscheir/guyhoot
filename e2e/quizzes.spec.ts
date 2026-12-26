@@ -1,4 +1,4 @@
-import { accessible, expect, rules, start, test, write } from "./room";
+import { accessible, expect, fits, rules, start, test, write } from "./room";
 
 test("writing a quiz and hosting it", async ({ room }) => {
   const h = await room.open();
@@ -283,24 +283,24 @@ test("the longest words fit on the smallest phone", async ({ room }) => {
   await write(h, word, `Wat is een ${word}?\n* ${word} één\n- ${word} twee`);
   const pin = await room.host(h, word);
   const p = await room.open(small);
-  const fits = (what: string) => expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - innerWidth), what).toBe(0);
+  const inside = (what: string) => expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - innerWidth), what).toBe(0);
   await p.goto(`/play/${pin}`);
   await p.getByLabel("Your name").fill("WWWWWWWWWWWWWWWW");
   await p.getByRole("button", { name: "Take a seat" }).click();
   await expect(p.getByText("You’re in")).toBeVisible();
-  await fits("lobby");
+  await inside("lobby");
   await start(h);
-  await fits("get ready");
+  await inside("get ready");
   await h.getByRole("button", { name: "Skip ahead" }).click();
   const timer = p.getByRole("timer");
   await expect(timer).toBeInViewport({ ratio: 1 });
-  await fits("question");
+  await inside("question");
   await p.locator("form button").first().click();
   await expect(p.getByText("Spot on")).toBeVisible();
-  await fits("result");
+  await inside("result");
   await p.goto("/library");
   await expect(p.getByRole("heading", { name: word })).toBeVisible();
-  await fits("library");
+  await inside("library");
 });
 
 test("a backup of all quizzes brings back only what is gone", async ({ room }) => {
@@ -707,4 +707,42 @@ test("after a key press the focus does not land on a button that does something 
   await expect(team).toHaveCount(0);
   await ann.waitForTimeout(200);
   expect(await ann.evaluate(() => document.activeElement!.matches("button"))).toBe(false);
+});
+
+test("trying one question from the editor, of every type", async ({ room }) => {
+  const h = await room.open({ width: 390, height: 844 });
+  await write(h, "Tried", "One?\n* yes\n- no\n\nWho?\n= owl\n\nHow many?\n~ 100\n\nIn order?\n+ a\n+ b\n+ c\n\nFeel?\n- good\n- fine\n\nWord?\n?\n\n# Welcome\n> Hello");
+  const pick = (name: RegExp) => h.getByRole("navigation", { name: "Questions" }).getByRole("button", { name }).click();
+  const phone = h.getByRole("dialog", { name: "On a phone" });
+  const attempt = async (name: RegExp, act: () => Promise<void>, then: string | RegExp) => {
+    await pick(name);
+    await h.getByRole("button", { name: "Try it" }).click();
+    await act();
+    await expect(phone.getByText(then).first()).toBeVisible();
+    await fits(h);
+  };
+  await attempt(/One\?/, () => phone.getByRole("button", { name: "no" }).click(), "yes");
+  await accessible(h, "trying a question");
+  await phone.getByRole("button", { name: "Once more" }).click();
+  await phone.getByRole("button", { name: "yes" }).click();
+  await expect(phone.getByRole("heading", { name: "Spot on" })).toBeVisible();
+  await phone.getByRole("button", { name: "Close" }).click();
+  await expect(phone).toHaveCount(0);
+  const typed = (text: string) => async () => {
+    await phone.getByRole("textbox").fill(text);
+    await phone.getByRole("button", { name: "Send" }).click();
+  };
+  const close = () => phone.getByRole("button", { name: "Close" }).click();
+  await attempt(/Who\?/, typed("owl"), "Spot on"); await close();
+  await attempt(/How many\?/, typed("90"), /100/); await close();
+  await attempt(/In order\?/, async () => {
+    for (const name of ["a", "b", "c"]) await phone.getByRole("button", { name: new RegExp(`${name}$`) }).click();
+    await phone.getByRole("button", { name: "Send" }).click();
+  }, "Spot on"); await close();
+  await attempt(/Feel\?/, () => phone.getByRole("button", { name: "good" }).click(), /./); await close();
+  await attempt(/Word\?/, typed("sun"), /./); await close();
+  await attempt(/Welcome/, async () => {}, "Hello"); await close();
+  // Nothing of it is kept.
+  await h.getByRole("button", { name: "Add question" }).click();
+  await expect(h.getByRole("button", { name: "Try it" })).toBeDisabled();
 });

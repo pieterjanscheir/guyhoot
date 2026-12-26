@@ -47,7 +47,7 @@ export function isBlocked(): boolean {
 /** Null for what is not there, and for what got damaged. */
 export function parsed<T>(raw: string | null): T | null {
   try {
-    return raw === null ? null : (JSON.parse(raw) as T);
+    return JSON.parse(raw ?? "null") as T | null;
   } catch {
     return null;
   }

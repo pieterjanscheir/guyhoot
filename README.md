@@ -45,6 +45,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **A break:** a slide can have a clock of 1 to 30 minutes, on the big screen and on every phone, with a sound when it is over. The host moves on, or autopilot does, and *+1 minute* is for when the kitchen is late.
 - **More time:** *+10 seconds* keeps a question open longer.
 - **Clicker:** space, right arrow or page down moves the host screen on. On a laptop the number keys answer.
+- **Try it:** in the editor, answers one question as a phone shows it, before anyone else sees it.
 - **Practise:** play a quiz alone from the library, without a clock, and repeat what went wrong. *Flashcards* turns the same quiz into cards to learn by heart. Runs entirely in the browser.
 - **Dutch or English:** follows the browser; the front page has a switch. Every text lives in `src/lib/dutch.ts`, and the type checker refuses one without a translation. Quizzes stay as they were written.
 - **On a television:** the big screen grows with the size of the window, and shrinks on a phone lying down.
