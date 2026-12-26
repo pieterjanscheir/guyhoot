@@ -87,7 +87,7 @@ function checkSecrets(g: Game) {
   for (const player of Object.keys(g.players)) {
     const view = e.playerView(g, player)!;
     expect(view.result).toBeNull();
-    for (const secret of ["correct", "accepted", "target", "note"]) expect(view.question).not.toHaveProperty(secret);
+    for (const secret of ["correct", "accepted", "target", "note", "cue"]) expect(view.question).not.toHaveProperty(secret);
     if (g.phase === "ready") expect(view.question!.options).toEqual([]);
   }
 }
@@ -147,7 +147,7 @@ describe("text from people", () => {
   });
 
   it("can be pasted as questions without a crash, and what is accepted can be saved", () => {
-    const line = fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("", "", "true", "false", "* a", "- b", "= c", "# d", "~ 12 km", "~ 1.000,5", "! 20 double", "> note", "```", "1. Q?", "2) R?"));
+    const line = fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("", "", "true", "false", "* a", "- b", "= c", "# d", "~ 12 km", "~ 1.000,5", "! 20 double", "> note", "% cue", "```", "1. Q?", "2) R?"));
     const block = fc.constantFrom("1. Q?\ntrue", "2. R?\ntrue", "3. S?\ntrue", "24. December?\ntrue", "T?\ntrue");
     fc.assert(fc.property(fc.array(block, { maxLength: 9 }), (blocks) => {
       expect(parseQuizText(blocks.join("\n\n"))).toMatchObject({ problems: [], questions: { length: blocks.length } });

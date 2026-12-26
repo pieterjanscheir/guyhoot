@@ -19,6 +19,7 @@ import type { Question } from "./types";
  *   ?                   word cloud: everyone types a word
  *   > Shown after the answer
  *   # Round two         a slide without a question; > adds a text to it
+ *   % Only for whoever hosts, on the remote control
  *   ! 30 double         seconds and/or double points
  */
 export const EXAMPLE = `What is the capital of Belgium?
@@ -131,7 +132,7 @@ export function parseQuizText(source: string, leftover = false, language: "en" |
 function parseBlock([first, ...rest]: string[], language: "en" | "nl", remark: (note: string) => void): Question | string {
   const prompt = first!;
   if (prompt.length > 240) return "is longer than 240 characters.";
-  if (/^[*\-=~>!+]\s/.test(prompt)) return "starts without a question.";
+  if (/^[*\-=~>!+%]\s/.test(prompt)) return "starts without a question.";
   const options: { text: string; right: boolean }[] = [];
   const accepted: string[] = [];
   let estimate: { target: number; unit?: string } | undefined;
@@ -139,15 +140,16 @@ function parseBlock([first, ...rest]: string[], language: "en" | "nl", remark: (
   let cloud = false;
   let truth: boolean | undefined;
   let note: string | undefined;
+  let cue: string | undefined;
   let seconds = 20;
   let minutes: number | undefined;
   let double = false;
 
   // Word makes a longer dash of a hyphen.
   for (const line of rest.map((typed) => typed.replace(/^[–—]\s*/, "- "))) {
-    const [, mark, text] = /^([*\-•=~>!+])\s*(.*)$/.exec(line) ?? [];
+    const [, mark, text] = /^([*\-•=~>!+]|%(?=\s))\s*(.*)$/.exec(line) ?? [];
     if (mark && !text) return `has nothing after "${mark}".`;
-    const limit = mark === ">" ? 240 : mark === "=" ? 80 : 120;
+    const limit = mark === ">" || mark === "%" ? 240 : mark === "=" ? 80 : 120;
     if (mark && text!.length > limit) return `"${text!.slice(0, 30)}…" is longer than ${limit} characters.`;
     if (line === "?") cloud = true;
     else if (!mark) {
@@ -159,6 +161,10 @@ function parseBlock([first, ...rest]: string[], language: "en" | "nl", remark: (
     else if (mark === ">") {
       if (note) return "has two facts.";
       note = text;
+    }
+    else if (mark === "%") {
+      if (cue) return "has two notes for the host.";
+      cue = text;
     }
     else if (mark === "~") {
       if (estimate) return "has two numbers.";
@@ -177,10 +183,10 @@ function parseBlock([first, ...rest]: string[], language: "en" | "nl", remark: (
 
   const kinds = [options.length > 0, accepted.length > 0, estimate, truth !== undefined, ordered.length > 0, cloud].filter(Boolean).length;
   const slide = /^#+\s+(.*)$/.exec(prompt)?.[1];
-  if (kinds === 0 && slide) return { ...newQuestion("slide"), prompt: slide, note, minutes };
+  if (kinds === 0 && slide) return { ...newQuestion("slide"), prompt: slide, note, cue, minutes };
   if (kinds === 0) return "has no answers.";
   if (kinds > 1) return "mixes different kinds of answers.";
-  const common = { prompt, seconds, note };
+  const common = { prompt, seconds, note, cue };
   if (truth !== undefined) {
     const q = newQuestion("boolean");
     return { ...q, ...common, double, correct: [q.options[truth ? 0 : 1]!.id] };
@@ -217,8 +223,8 @@ const line = (text: string) => text.replace(/\s+/g, " ").trim();
 export function asText(questions: Question[]): { text: string; left: number } {
   const blocks = questions.flatMap((q): string[][] => {
     // A mark in front would make it an answer.
-    const prompt = line(q.prompt).replace(/^([*\-=~>!+]\s+)+/, "");
-    const fact = q.note && line(q.note) ? [`> ${line(q.note)}`] : [];
+    const prompt = line(q.prompt).replace(/^([*\-=~>!+%]\s+)+/, "");
+    const fact = [...(q.note && line(q.note) ? [`> ${line(q.note)}`] : []), ...(q.cue && line(q.cue) ? [`% ${line(q.cue)}`] : [])];
     if (q.type === "slide") return prompt ? [[`# ${prompt}`, ...fact, ...(q.minutes ? [`! ${q.minutes} min`] : [])]] : [];
     const answers = answerLines(q);
     if (!prompt || !answers) return [];

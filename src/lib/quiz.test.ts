@@ -266,3 +266,11 @@ it("reads options that are nothing at all", () => {
   expect(read.options.map((o) => o.text)).toEqual(["", "B"]);
   expect(read.correct).toEqual([read.options[1]!.id]);
 });
+
+it("keeps the note of whoever hosts through a file and another type", () => {
+  const q = { ...newQuestion(), cue: "Ask Opa" };
+  expect(isBlank(q)).toBe(false);
+  expect(changeType(q, "slide").cue).toBe("Ask Opa");
+  expect(switchType({ ...q, cue: "Newer" }, "poll", { ...changeType(q, "poll"), cue: "Older" }).cue).toBe("Newer");
+  expect(parseQuizFile(JSON.stringify({ title: "T", questions: [q] }))[0]!.questions[0]!.cue).toBe("Ask Opa");
+});

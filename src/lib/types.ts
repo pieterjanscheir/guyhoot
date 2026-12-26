@@ -30,6 +30,8 @@ export type Question = {
   spot?: Spot;
   /** Shown after the answer is revealed. On a slide, which asks nothing, the text under its title. */
   note?: string;
+  /** Only for whoever hosts: on the remote control and the printed answers, never on another screen. */
+  cue?: string;
   /** A slide with a clock on it, for a break. It only tells the time: the host moves on, or autopilot does. */
   minutes?: number;
   /** Only in a game: the host found something wrong with it, so it does not count. */
@@ -175,7 +177,7 @@ export type RemoteView = {
   breakEndsAt?: number;
   players: number;
   answered: number;
-  question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string; off?: boolean; /** Whether there are shells to win. */ scored: boolean; /** Where to tap, when that is the answer. */ place?: { image: string; spot: Spot } } | null;
+  question: { id: string; type: QuestionType; prompt: string; answers: string[]; note?: string; cue?: string; off?: boolean; /** Whether there are shells to win. */ scored: boolean; /** Where to tap, when that is the answer. */ place?: { image: string; spot: Spot } } | null;
   auto?: boolean;
   /** The last one or two who have not answered. */
   waitingFor: string[];

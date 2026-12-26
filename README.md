@@ -23,7 +23,7 @@ npm run e2e     # plays through it in a browser; first time: npx playwright inst
 - **A wrong question:** press "Does not count" at the answer. Shells, streaks and a used Big Splash go back to what they were; one more press undoes it.
 - **All together:** the same menu also puts everyone on one side, against the quiz. One score for the room with up to three stars, and no ranking.
 - **Speed:** *Rules* can switch the speed bonus off, so a right answer always earns the same, and can give twice the time for every question.
-- **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next, and it can switch autopilot and play again. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
+- **Remote control:** 📱 on the big screen makes your own phone the remote. It shows every question with its answer, how many have answered and what comes next, and it can switch autopilot and play again. A question can have a note that only shows there. The code works once and for ten minutes, and the phone stays the remote for the whole evening.
 - **Made-up names:** under *Rules*, *Own names* becomes *Names from the dice*, for a class where someone would type a rude one.
 - **Late or misbehaving:** during a game the PIN at the top opens the QR code and the list of players, where the host can remove someone or close the door. 📲 there lets a player with an empty battery carry on elsewhere, shells included.
 - **Shuffle:** under *Rules*, mixes questions and options for that game, and once more puts them back. Opening polls stay first.
@@ -83,7 +83,7 @@ false
 
 What an assistant writes in markdown works too: bold text, numbers, `A) B) C)` with `Answer: B`, `[x]` and ✅.
 
-`*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `!` seconds and double points, `# Round two` a slide (with `! 10` for a break of ten minutes). *Copy instructions for an AI* puts a prompt for this format on the clipboard.
+`*` right, `-` wrong (only wrong ones make a poll), `=` accepted typed answer, `~` estimate with a unit, `+` things in the right order, a single `?` a word cloud, `>` a fact shown afterwards, `%` a note for whoever hosts, `!` seconds and double points, `# Round two` a slide (with `! 10` for a break of ten minutes). *Copy instructions for an AI* puts a prompt for this format on the clipboard.
 
 Rows copied from a spreadsheet work too: question, answers, seconds, and the number of the right answer (`2` or `1,3`), the layout of most quiz templates.
 

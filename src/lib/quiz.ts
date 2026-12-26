@@ -52,7 +52,7 @@ export const isBlank = (q: Question): boolean =>
   !q.options.some((o) => o.image) &&
   q.target === undefined &&
   !q.spot &&
-  ![q.prompt, q.note ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
+  ![q.prompt, q.note ?? "", q.cue ?? "", q.unit ?? "", ...q.accepted, ...(q.type === "boolean" ? [] : q.options.map((o) => o.text))].some((text) => text.trim());
 
 /**
  * Like `changeType`, and back to a type brings back what was filled in for it.
@@ -99,6 +99,7 @@ export function changeType(q: Question, type: QuestionType): Question {
     seconds: q.seconds,
     double: isScored({ type }) && q.double,
     note: q.note,
+    cue: q.cue,
     options: swapsOptions ? q.options : fresh.options,
   };
 }
@@ -258,6 +259,7 @@ function parseQuiz(raw: any): Quiz {
       }),
       ...(q.type === "pin" && { spot: parseSpot(q.spot) }),
       note: str(q.note, 240) || undefined,
+      cue: str(q.cue, 240) || undefined,
       minutes: q.type === "slide" && BREAKS.includes(q.minutes) ? q.minutes : undefined,
     };
   });

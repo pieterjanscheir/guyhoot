@@ -206,6 +206,11 @@ export function QuestionEditor({ question: q, onChange, onPicture, onSameTime, t
         <span className="mb-1 block font-semibold">{slide ? t("Text") : t("Did you know?")} <span className="font-normal text-mist">{slide ? t("(optional)") : t("(shown after the answer)")}</span></span>
         <textarea className="field" rows={2} maxLength={240} value={q.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
       </label>
+
+      <label className="block">
+        <span className="mb-1 block font-semibold">{t("Note for yourself")} <span className="font-normal text-mist">{t("(only on the remote control)")}</span></span>
+        <textarea className="field" rows={2} maxLength={240} value={q.cue ?? ""} onChange={(e) => set({ cue: e.target.value || undefined })} />
+      </label>
     </div>
   );
 }

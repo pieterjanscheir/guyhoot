@@ -20,7 +20,7 @@ export default function PrintPage() {
   // Blank spellings left in the editor are no answer.
   const questions = quiz.questions.map((q) => ({ ...q, accepted: q.accepted.filter((a) => a.trim()) }));
   const numbers = new Map(questions.filter((q) => q.type !== "slide").map((q, i) => [q.id, i + 1]));
-  const answered = questions.filter((q) => q.type !== "slide" && (correctLabels(q).length > 0 || q.type === "pin" || q.note));
+  const answered = questions.filter((q) => q.type !== "slide" && (correctLabels(q).length > 0 || q.type === "pin" || q.note || q.cue));
   return (
     <main className="min-h-dvh bg-white text-black print:min-h-0">
       <div className="mx-auto max-w-3xl p-6 print:max-w-none print:p-0">
@@ -51,7 +51,7 @@ export default function PrintPage() {
                 {numbers.get(q.id)}. {q.type === "pin"
                   ? <PictureBoard src={q.image!} spot={q.spot} className="max-h-48" />
                   : <strong>{correctLabels(q).map((text) => answerText(language, q.type, text)).join(q.type === "order" ? " → " : ", ")}</strong>}
-                {q.note && <span> {q.note}</span>}
+                {q.note && <span> {q.note}</span>}{q.cue && <span> 📝 {q.cue}</span>}
               </li>
             ))}
           </ul>

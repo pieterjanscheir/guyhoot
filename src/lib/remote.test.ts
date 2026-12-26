@@ -11,7 +11,7 @@ const quiz: Quiz = {
   id: "q", title: "T", description: "", emoji: "x", updatedAt: 0,
   questions: [
     { ...base, id: "1", type: "slide", prompt: "Round one" },
-    { ...base, id: "2", type: "text", prompt: "Which bird?", accepted: ["Owl"], note: "It hoots." },
+    { ...base, id: "2", type: "text", prompt: "Which bird?", accepted: ["Owl"], note: "It hoots.", cue: "Do the sound" },
   ],
 };
 const game: Game = e.join(e.createGame(quiz, "123456", 0), { id: "Ann", name: "Ann", look: { body: 0, eyes: 0, hat: 0 } }, 0);
@@ -20,7 +20,7 @@ it("shows the answer at once, and what comes after", () => {
   expect(e.remoteView(game)).toMatchObject({ phase: "lobby", players: 1, answered: 0, question: null, upNext: "Round one", total: 2 });
   expect(e.remoteView({ ...game, phase: "question", index: 0 })).toMatchObject({ question: { type: "slide", answers: [] }, upNext: "Which bird?" });
   const second: Game = { ...game, phase: "question", index: 1, phaseEndsAt: 10_000 };
-  expect(e.remoteView(second)).toMatchObject({ answered: 0, phaseEndsAt: 10_000, question: { prompt: "Which bird?", answers: ["Owl"], note: "It hoots." }, upNext: undefined });
+  expect(e.remoteView(second)).toMatchObject({ answered: 0, phaseEndsAt: 10_000, question: { prompt: "Which bird?", answers: ["Owl"], note: "It hoots.", cue: "Do the sound" }, upNext: undefined });
   const input = { questionId: "2", choices: [], text: "owl", bigHoot: false };
   expect(e.remoteView(e.submitAnswer(second, "Ann", input, 5000)).answered).toBe(1);
   expect(e.remoteView({ ...game, phase: "finished", index: 0 }).upNext).toBeUndefined();

@@ -1142,7 +1142,7 @@ export function remoteView(game: Game): RemoteView {
     breakEndsAt: (phase === "reveal" && breakEnds(q, game.phaseStartedAt)) || undefined,
     players: Object.keys(game.players).length,
     answered: q ? Object.keys(game.answers[q.id] ?? {}).length : 0,
-    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note, off: q.off, scored: isScored({ type: q.type }), place: rightPlace(q) },
+    question: q && { id: q.id, type: q.type, prompt: q.prompt, answers: correctLabels(q), note: q.note, cue: q.cue, off: q.off, scored: isScored({ type: q.type }), place: rightPlace(q) },
     auto: game.auto,
     waitingFor: stragglers(game),
     others: phase === "reveal" && q?.type === "text" && !q.off ? grouped(Object.values(game.answers[q.id] ?? {}).filter((a) => !a.correct)).slice(0, 8) : [],

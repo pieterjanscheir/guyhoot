@@ -108,6 +108,7 @@ function Remote({ view }: { view: RemoteView }) {
           )}
           {question.place && <div className="mt-3"><PictureBoard src={question.place.image} spot={question.place.spot} className="max-h-[30dvh]" /></div>}
           {view.breakEndsAt && <BreakClock endsAt={view.breakEndsAt} className="mt-3 text-5xl" />}
+          {question.cue && <p className="mt-3 rounded-xl bg-moss px-3 py-2 break-words">📝 {question.cue}</p>}
           {question.note && <p className="mt-3 break-words">{question.note}</p>}
         </section>
       )}

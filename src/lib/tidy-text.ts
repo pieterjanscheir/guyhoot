@@ -1,6 +1,6 @@
 import { normalise } from "./engine";
 
-const MARKED = /^([*\-•=~>!+–—]\s|\?$|(true|false|niet waar|(on)?waar|(on)?juist|fout)\.?$)/i;
+const MARKED = /^([*\-•=~>!+%–—]\s|\?$|(true|false|niet waar|(on)?waar|(on)?juist|fout)\.?$)/i;
 const LETTERED = /^(?:[*\-•]\s+)?\(?([A-H])[).:]\s+(\S.*)$/i;
 const ANSWER = /^(?:[*\-•>]\s+)?(?:(?:the\s+)?(?:right |correct )?answers?|(?:het\s+)?(?:juiste? |correcte? )?antwoord(?:en)?|oplossing|solution)\s*:\s*(\S.*)$/i;
 const TICKED = /\s*(?:✅|✔️?|✓|☑️?|\((?:correct|right|juist|goed)\))$/iu;
@@ -48,7 +48,7 @@ function tidyAnswers(lines: string[]): string[] {
   const isOption = (line: string, i: number) => i > 0 && (LETTERED.test(line) || BULLET.test(line));
   const options = rest.filter(isOption);
   if (options.length === 0) {
-    if (answer === null || rest.slice(1).some((line) => MARKED.test(line) && !/^[>!]/.test(line))) return lines;
+    if (answer === null || rest.slice(1).some((line) => MARKED.test(line) && !/^[>!%]/.test(line))) return lines;
     return [rest[0]!, MARKED.test(answer) ? answer : `= ${answer}`, ...rest.slice(1)];
   }
   // Right and wrong are marked already.
@@ -78,7 +78,7 @@ export function tidyText(source: string): string[][] {
   for (const lines of raw) {
     const before = blocks.at(-1);
     // An empty line between a question and its answers.
-    if (before && lines.every(isAnswer) && (!before.slice(1).some((line) => isAnswer(line) && !/^[>!]/.test(line)) || lines.every((line) => /^[>!]\s/.test(line) || ANSWER.test(line)))) before.push(...lines);
+    if (before && lines.every(isAnswer) && (!before.slice(1).some((line) => isAnswer(line) && !/^[>!%]/.test(line)) || lines.every((line) => /^[>!%]\s/.test(line) || ANSWER.test(line)))) before.push(...lines);
     else blocks.push(lines);
   }
   const chatter = (lines: string[] | undefined) => lines?.length === 1 && !/[?]/.test(lines[0]!) && CHATTER.test(lines[0]!);
@@ -89,7 +89,7 @@ export function tidyText(source: string): string[][] {
     const answers = lines.findIndex((line, i) => i > 0 && isAnswer(line));
     const whole = answers === 2 && !/^#|\?$/.test(lines[0]!) ? [`${lines[0]} ${lines[1]}`, ...lines.slice(2)] : [...lines];
     // A heading with answers below it is a question, not a slide. One # is a slide of our own.
-    if (whole.slice(1).some((line) => isAnswer(line) && !/^[>!]/.test(line))) whole[0] = whole[0]!.replace(/^##+\s+/, "");
+    if (whole.slice(1).some((line) => isAnswer(line) && !/^[>!%]/.test(line))) whole[0] = whole[0]!.replace(/^##+\s+/, "");
     return tidyAnswers(whole);
   });
 }

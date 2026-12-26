@@ -215,3 +215,13 @@ test("puts a question over two lines together, and leaves our own format alone",
   expect(parseQuizText("Who?\n\nWhere?\n* Here\n- There").problems).toHaveLength(1);
   expect(read("Which plan?\n* Plan A\n- A) or B)\n\n2 * 3 * 4 = ?\n= 24\n\nHier is het?\ntrue")).toEqual([["Which plan?", "*Plan A", "-A) or B)"], ["2 * 3 * 4 = ?", "24"], ["Hier is het?", "*True", "-False"]]);
 });
+
+test("a note for whoever hosts", () => {
+  const text = "Q?\n* a\n- b\n> Fact\n% Ask Opa\n\n# Round\n% Fill the glasses";
+  const { questions, problems } = parseQuizText(text);
+  expect(problems).toEqual([]);
+  expect(questions.map((q) => [q.note, q.cue])).toEqual([["Fact", "Ask Opa"], [undefined, "Fill the glasses"]]);
+  expect(asText(questions)).toEqual({ text, left: 0 });
+  expect(parseQuizText("Q?\ntrue\n% a\n% b").problems).toEqual(["Question 1 (Q?): has two notes for the host."]);
+  expect(parseQuizText("Q?\ntrue\n%5").problems).toHaveLength(1);
+});

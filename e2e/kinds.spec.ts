@@ -234,7 +234,7 @@ test("a break with a clock everybody sees", async ({ room }) => {
 test("from the couch: a television, and a remote control that also plays again", async ({ room }) => {
   const h = await room.open();
   await h.setViewportSize({ width: 1920, height: 1080 });
-  await write(h, "Couch", "Is it?\ntrue");
+  await write(h, "Couch", "Is it?\ntrue\n% Ask Opa");
   const pin = await room.host(h, "Couch");
   expect((await h.getByLabel("QR code to join").boundingBox())!.width).toBeGreaterThan(300);
   await h.getByRole("button", { name: "Remote control" }).click();
@@ -246,7 +246,10 @@ test("from the couch: a television, and a remote control that also plays again",
   await expect(h.getByRole("button", { name: "Autopilot on" })).toBeVisible();
   await remote.getByRole("button", { name: "Autopilot on" }).click();
   await start(h);
+  await expect(remote.getByText("Ask Opa")).toBeVisible();
   await p.getByRole("button", { name: "True" }).click();
+  await expect(p.getByText("Spot on")).toBeVisible();
+  for (const screen of [h, p]) await expect(screen.getByText("Ask Opa")).toHaveCount(0);
   await expect(remote.getByRole("button", { name: "Final results" })).toBeEnabled();
   await remote.getByRole("button", { name: "Final results" }).click();
   await expect(h.getByText("takes the crown")).toBeVisible();
