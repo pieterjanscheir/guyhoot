@@ -173,7 +173,7 @@ test("teams and shuffle", async ({ room }) => {
   await ann.getByRole("button", { name: /Starfish/ }).click();
   await expect(ann.locator("[aria-pressed=true]", { hasText: "Starfish" })).toBeVisible();
   // The big screen can do that too, for a child who does not find it.
-  await h.getByRole("button", { name: "Remove Ann" }).click();
+  await h.getByRole("button", { name: "Remove Ann" }).dblclick();
   await accessible(h, "moving someone to another team");
   await h.getByRole("button", { name: "Move Ann to team Shell" }).click();
   await expect(ann.locator("[aria-pressed=true]", { hasText: "Shell" })).toBeVisible();

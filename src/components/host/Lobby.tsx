@@ -106,11 +106,11 @@ function Branch({ players, crowded, onRemove, ...moves }: { players: Player[]; c
 function Seat({ player: { id, name, look, team }, crowded, onRemove, teams = 0, onMove }: { player: Player; crowded: boolean; onRemove: () => void } & Moves) {
   const t = useT();
   // A finger lands on an otter easily, and there is no way back.
-  const [sure, setSure] = useAsking(teams ? 8000 : 3000);
+  const [sure, setSure, settled] = useAsking(teams ? 8000 : 3000);
   const label = sure ? t("Remove {name}?", { name }) : t("Remove {name}", { name });
   return (
     <li className="animate-pop">
-      <button className={`group rounded-xl p-1 text-center ${crowded ? "w-22" : "w-28"} align-top ${sure ? "bg-bad text-bark" : ""}`} title={label} aria-label={label} onClick={() => { if (sure) onRemove(); setSure(!sure); }}>
+      <button className={`group rounded-xl p-1 text-center ${crowded ? "w-22" : "w-28"} align-top ${sure ? "bg-bad text-bark" : ""}`} title={label} aria-label={label} aria-disabled={!settled || undefined} onClick={() => { if (!settled) return; if (sure) onRemove(); setSure(!sure); }}>
         <Otter look={look} className={`mx-auto ${crowded ? "size-12" : "size-20"}`} />
         <span className="block h-2 rounded-full bg-wave" />
         <span className={`mt-1 line-clamp-2 leading-tight font-bold break-words ${crowded ? "text-sm" : "text-lg"}`}>{sure ? t("Remove?") : name}</span>

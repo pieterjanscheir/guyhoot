@@ -94,10 +94,20 @@ export function useAsking(ms = 3000) {
     const timer = setTimeout(() => setAsking(false), ms);
     return () => clearTimeout(timer);
   }, [asking, ms]);
-  return [asking, setAsking] as const;
+  // Just after it came or asked, taps are meant for what stood there before.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 600);
+    return () => clearTimeout(timer);
+  }, [asking]);
+  const ask = (next: boolean) => {
+    setSettled(false);
+    setAsking(next);
+  };
+  return [asking, ask, settled] as const;
 }
 
-/** Button that asks once more before doing something destructive. Just after it came or asked it does nothing: taps meant for what stood there before. */
+/** Button that asks once more before doing something destructive. */
 export function ConfirmButton({ onConfirm, children, confirm, label, disabled, className = "" }: {
   onConfirm: () => void;
   children: React.ReactNode;
@@ -107,12 +117,7 @@ export function ConfirmButton({ onConfirm, children, confirm, label, disabled, c
   disabled?: boolean;
   className?: string;
 }) {
-  const [asking, setAsking] = useAsking();
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(true), 600);
-    return () => clearTimeout(timer);
-  }, [asking]);
+  const [asking, setAsking, settled] = useAsking();
   return (
     <button
       type="button"
@@ -123,7 +128,6 @@ export function ConfirmButton({ onConfirm, children, confirm, label, disabled, c
       onClick={() => {
         if (!settled) return;
         if (asking) onConfirm();
-        setSettled(false);
         setAsking(!asking);
       }}
     >
