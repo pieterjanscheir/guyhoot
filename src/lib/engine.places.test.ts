@@ -133,3 +133,15 @@ it("has a prize for the best guess, for its size", () => {
   expect(prize(played([guess("a", 100), guess("b", 2)], none, { Ann: ["89", "9"], Bo: ["112", "3"] }), "Closest guess")).toEqual([]);
   expect(prize(played([{ ...guess("a", 100), among: ["Ann", "Bo"] }, guess("b", 2)], none, { Ann: ["100", "9"], Bo: ["1", "30"] }), "Closest guess")).toEqual([]);
 });
+
+it("gives those prizes to the best, not to who ranks first or has left", () => {
+  const four = Array.from({ length: 4 }, (_, i): Question => ({ ...order, id: `q${i}` }));
+  // Ann rises from 4 to 1, Eva from 6 to 2.
+  const g = played(four, { Ann: [0, 0, 60, 900], Bo: [100, 0, 0, 0], Cas: [90, 0, 0, 0], Dee: [80, 0, 0, 0], Fay: [50, 0, 0, 0], Eva: [0, 0, 0, 800] });
+  expect(prize(g, "Biggest comeback")).toEqual([["Eva", "from place 6 to place 2"]]);
+  const guess: Question = { ...base, id: "a", type: "estimate", target: 100 };
+  const edge = played([guess], { Ann: [0], Bo: [0] }, { Ann: ["150"], Bo: ["110"] });
+  expect(prize(edge, "Closest guess")).toEqual([["Bo", "110, and it was 100"]]);
+  const { Bo: _, ...left } = edge.players;
+  expect(prize({ ...edge, players: left }, "Closest guess")).toEqual([]);
+});
