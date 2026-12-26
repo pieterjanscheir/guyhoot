@@ -318,6 +318,10 @@ describe("a shared quiz", () => {
     // Asking again gives the same link, so one already sent keeps working.
     expect(await share("d".repeat(24))).toBe(code);
     expect(await t.query(api.quizzes.shared, { share: code })).toEqual(quiz);
+    // The notes for whoever hosts are for nobody else.
+    await t.mutation(api.quizzes.save, { owner, quiz: { ...quiz, questions: quiz.questions.map((q) => ({ ...q, cue: "Ask Opa" })) } });
+    expect(await t.query(api.quizzes.shared, { share: code })).toMatchObject({ questions: quiz.questions });
+    expect(JSON.stringify(await t.query(api.quizzes.shared, { share: code }))).not.toContain("Ask Opa");
     expect(JSON.stringify(await t.query(api.quizzes.shared, { share: code }))).not.toContain(owner);
 
     expect(await t.query(api.quizzes.sharedIds, { owner })).toEqual([quiz.id]);

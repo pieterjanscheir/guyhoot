@@ -57,8 +57,17 @@ export function AnswerForm({ view, question, onAnswer, solo = false }: {
   });
   useEffect(() => {
     if (view.phaseEndsAt === null) return;
-    const timer = setTimeout(() => last.current(), view.phaseEndsAt - serverNow() - 150);
-    return () => clearTimeout(timer);
+    const at = view.phaseEndsAt - 150;
+    // Looks again and again: just after a reload the clock of a phone can still be off, and then it is put right.
+    let running = false;
+    const timer = setInterval(() => {
+      if (serverNow() < at) running = true;
+      else if (running) {
+        clearInterval(timer);
+        last.current();
+      }
+    }, 100);
+    return () => clearInterval(timer);
   }, [view.phaseEndsAt]);
 
   // On a laptop the number keys answer too.

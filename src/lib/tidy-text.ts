@@ -3,7 +3,7 @@ import { normalise } from "./engine";
 const MARKED = /^([*\-•=~>!+%–—]\s|\?$|(true|false|niet waar|(on)?waar|(on)?juist|fout)\.?$)/i;
 const LETTERED = /^(?:[*\-•]\s+)?\(?([A-H])[).:]\s+(\S.*)$/i;
 const ANSWER = /^(?:[*\-•>]\s+)?(?:(?:the\s+)?(?:right |correct )?answers?|(?:het\s+)?(?:juiste? |correcte? )?antwoord(?:en)?|oplossing|solution)\s*:\s*(\S.*)$/i;
-const TICKED = /\s*(?:✅|✔️?|✓|☑️?|\((?:correct|right|juist|goed)\))$/iu;
+export const TICKED = /\s*(?:✅|✔️?|✓|☑️?|\((?:correct|right|juist|goed)\))$/iu;
 const CHATTER = /^((sure|certainly|of course|absolutely|great|zeker|natuurlijk|uiteraard|prima|here|hier)\b(.*\b(quiz|questions|vragen)\b.*|\W*)|(good luck|have fun|let me know|veel (plezier|succes)|laat (me|maar) weten)\b.*)$/i;
 const BULLET = /^[*\-•]\s+/;
 
@@ -12,8 +12,10 @@ const tidyLine = (typed: string): string => {
     // Not 2**3**2, and not a blank to fill in.
     .replace(/(?<![\w*])\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*/g, "$1")
     .replace(/\\([*\-_#+=~>!.()[\]])/g, "$1");
+  const slanted = /^([*_])(?![\s*_])(.*[^\s*_])\1$/.exec(line);
+  if (slanted) return tidyLine(slanted[2]!);
   // A line across the page, and the fence around code. A line of underscores is a blank to fill in.
-  if (/^(```.*|([-*])(\s*\2){2,})$/.test(line)) return "";
+  if (/^(```.*|([-*])(\2{2,}|( \2){2,}))$/.test(line)) return "";
   const box = /^[*\-•]\s+\[([ x])\]\s+(\S.*)$/i.exec(line);
   if (box) return `${box[1] === " " ? "-" : "*"} ${box[2]}`;
   // One # is a slide of our own.
@@ -25,23 +27,24 @@ const tidyLine = (typed: string): string => {
 function named(answer: string, options: string[], labelled: boolean): number[] {
   const letters = /^\(?[A-H]\)?(\s*(,|&|\+|en|and)\s*\(?[A-H]\)?)*\.?$/i.test(answer) ? answer.toUpperCase().match(/\b[A-H]\b/g)! : [];
   const places = letters.map((letter) => letter.codePointAt(0)! - 65);
-  const byLetter = places.every((place) => place < options.length) ? places : [];
   if (labelled) {
     const label = LETTERED.exec(answer)?.[1]?.toUpperCase();
     if (label && label.codePointAt(0)! - 65 < options.length) return [label.codePointAt(0)! - 65];
-    if (letters.length > 0) return byLetter;
+    if (places.length > 0) return places.every((place) => place < options.length) ? places : [];
   }
-  // The text itself, and only then something like it: C++ is not C, and D may be an option by itself.
-  for (const same of [(text: string) => text.toLowerCase(), normalise]) {
+  // The text itself, and only then something like it: C++ is not C. A letter without letters to point at is only itself.
+  for (const same of letters.length > 0 ? [(text: string) => text.toLowerCase()] : [(text: string) => text.toLowerCase(), normalise]) {
     const wanted = same(answer);
     const found = options.flatMap((text, i) => (wanted && same(text) === wanted ? [i] : []));
     if (found.length > 0) return found.length === 1 ? found : [];
   }
-  return byLetter;
+  return [];
 }
 
 /** Options with letters, ticks or a line that names the answer, as the marks this app reads. */
 function tidyAnswers(lines: string[]): string[] {
+  // Our own slide, or a poll that says it is one.
+  if (lines[0]!.startsWith("# ") || lines.some((line) => /^!.*\bpoll$/.test(line))) return lines;
   const at = lines.findIndex((line, i) => i > 0 && ANSWER.test(line));
   const answer = at > 0 ? ANSWER.exec(lines[at]!)![1]!.replace(TICKED, "") : null;
   const rest = at > 0 ? lines.toSpliced(at, 1) : lines;

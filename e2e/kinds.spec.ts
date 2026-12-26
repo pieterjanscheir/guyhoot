@@ -132,6 +132,9 @@ test("learning with flashcards", async ({ room }) => {
   await expect(h.getByText("1 of 2 at the first try")).toBeVisible();
   await h.getByRole("button", { name: "Only the hard ones again" }).click();
   await expect(h.getByText("1 card to go")).toBeVisible();
+  await turn.click();
+  await knew.click();
+  await expect(h.getByText("1 of 1 at the first try")).toBeVisible();
 });
 
 test("what is typed when the time runs out goes along", async ({ room }) => {

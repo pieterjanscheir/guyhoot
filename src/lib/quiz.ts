@@ -272,3 +272,6 @@ function parseQuiz(raw: any): Quiz {
     updatedAt: Date.now(),
   };
 }
+
+/** What goes to others: without the notes for whoever hosts. */
+export const forOthers = (quiz: Quiz): Quiz => ({ ...quiz, questions: quiz.questions.map(({ cue: _, ...q }) => q) });

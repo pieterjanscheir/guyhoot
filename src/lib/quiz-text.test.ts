@@ -225,3 +225,12 @@ test("a note for whoever hosts", () => {
   expect(parseQuizText("Q?\ntrue\n% a\n% b").problems).toEqual(["Question 1 (Q?): has two notes for the host."]);
   expect(parseQuizText("Q?\ntrue\n%5").problems).toHaveLength(1);
 });
+
+test("a poll stays a poll, with ticks in its options", () => {
+  const options = ["Yes ✅", "No ❌"].map((text, i) => ({ id: String(i), text }));
+  const poll = { ...newQuestion("poll"), prompt: "Q?", options };
+  const { text } = asText([poll]);
+  expect(text).toBe("Q?\n- Yes ✅\n- No ❌\n! 20 poll");
+  const back = one(text);
+  expect([back.type, ...back.options.map((o) => o.text)]).toEqual(["poll", "Yes ✅", "No ❌"]);
+});

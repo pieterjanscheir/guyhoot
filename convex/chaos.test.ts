@@ -32,7 +32,9 @@ const step = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constantFrom("claim" as const, "drop" as const, "more" as const, "accept" as const, "count" as const, "discount" as const, "steal" as const) }) },
 );
 
-it("keeps answers secret, scores sane and strangers out, in any order of events", { timeout: 60_000 }, async () => {
+const RUNS = Number(process.env.CHAOS_RUNS ?? 25);
+
+it("keeps answers secret, scores sane and strangers out, in any order of events", { timeout: 60_000 + RUNS * 500 }, async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(step, { minLength: 10, maxLength: 60 }), async (steps) => {
       const t = convexTest(schema, modules);
@@ -98,6 +100,6 @@ it("keeps answers secret, scores sane and strangers out, in any order of events"
         before = now;
       }
     }),
-    { numRuns: Number(process.env.CHAOS_RUNS ?? 15) },
+    { numRuns: RUNS },
   );
 });

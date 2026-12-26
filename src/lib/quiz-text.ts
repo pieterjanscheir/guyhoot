@@ -3,7 +3,7 @@ import { amount, normalise } from "./engine";
 import { newId } from "./ids";
 import { MAX_OPTIONS, BREAKS, TIME_CHOICES, newQuestion } from "./quiz";
 import { isSheet, parseSheet } from "./sheet";
-import { tidyText } from "./tidy-text";
+import { TICKED, tidyText } from "./tidy-text";
 import type { Question } from "./types";
 
 /**
@@ -228,7 +228,9 @@ export function asText(questions: Question[]): { text: string; left: number } {
     if (q.type === "slide") return prompt ? [[`# ${prompt}`, ...fact, ...(q.minutes ? [`! ${q.minutes} min`] : [])]] : [];
     const answers = answerLines(q);
     if (!prompt || !answers) return [];
-    return [[prompt, ...answers, ...fact, ...(q.seconds !== 20 || q.double ? [`! ${q.seconds}${q.double ? " double" : ""}`] : [])]];
+    // Without a word about it, a tick would make it the right answer.
+    const ticked = q.type === "poll" && answers.some((text) => TICKED.test(text));
+    return [[prompt, ...answers, ...fact, ...(q.seconds !== 20 || q.double || ticked ? [`! ${q.seconds}${q.double ? " double" : ""}${ticked ? " poll" : ""}`] : [])]];
   });
   return { text: blocks.map((lines) => lines.join("\n")).join("\n\n"), left: questions.length - blocks.length };
 }

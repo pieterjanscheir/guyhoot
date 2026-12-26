@@ -4,7 +4,7 @@ import { client } from "./client";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import * as engine from "../engine";
 import { newId, newPin } from "../ids";
-import { CHANGED_ELSEWHERE } from "../quiz";
+import { CHANGED_ELSEWHERE, forOthers } from "../quiz";
 import { accepted, accepts, tally, type Cheer } from "../cheers";
 import { addScore, cleanScore, LIST_CLOSED, possibleDeadline, publicScores, sameLine, type Score, type ScoreEntry } from "../scores";
 import { remoteKey, thisBrowser } from "../seat";
@@ -201,7 +201,8 @@ export function useSharedIds(): string[] {
 export function useSharedQuiz(share: string): Quiz | null | undefined {
   const shares = useStored<Shares>(SHARES);
   const quiz = useQuiz(shares?.[share] ?? "");
-  return shares === undefined ? undefined : quiz;
+  const shown = useMemo(() => quiz && forOthers(quiz), [quiz]);
+  return shares === undefined ? undefined : shown;
 }
 
 export async function adoptQuiz(quiz: Quiz): Promise<void> {

@@ -44,7 +44,7 @@ it("marks the option that the answer names", () => {
     "Antwoord: B", "Antwoorden: B", "Juiste antwoord: B", "Juist antwoord: B", "Het correcte antwoord: B", "Het  correct antwoord: B", "Oplossing:  B", "Answer: B) two", "Answer: B. wrong text", "Answer: two", "Answer: TWO ✅",
   ]) expect(tidy(options + said), said).toEqual(["Q?|- one|* two|- three"]);
   for (const said of ["A, C", "A and C", "a en c", "A & C", "A + C", "(A), (C)", "A,C."]) expect(tidy(`${options}Answer: ${said}`), said).toEqual(["Q?|* one|- two|* three"]);
-  for (const shape of ["A. one\nB. two\nC. three", "(A) one\n(B) two\n(C) three", "a: one\nb: two\nc: three", "- A)  one\n-  B) two\n• C) three", "- one\n- two\n•  three", "* one\n* two\n* three"])
+  for (const shape of ["A. one\nB. two\nC. three", "(A) one\n(B) two\n(C) three", "a: one\nb: two\nc: three", "- A)  one\n-  B) two\n• C) three"])
     expect(tidy(`Q?\n${shape}\nAnswer: C`), shape).toEqual(["Q?|- one|- two|* three"]);
   expect(tidy(`${options}Answer: B\n> Fact\n! 30`)).toEqual(["Q?|- one|* two|- three|> Fact|! 30"]);
   // Above the options too.
@@ -88,6 +88,8 @@ it("does not touch what is marked, and never guesses", () => {
   expect(of("🍎 / 🍌", "🍌")).toEqual(["🍌"]);
   expect(of("+ / %", "/")).toEqual([]);
   expect(of("A / C / D / K", "D")).toEqual(["D"]);
+  // Without letters on the options, a letter is no place in the list.
+  for (const [list, answer] of [["A / C / D / K", "B"], ["C++ / Java / Python", "C"], ["B+ / A- / O+", "A"], ["Vitamin C / Vitamin D", "A"], ["one / two / three", "C"]] as const) expect(of(list, answer), list).toEqual([]);
   expect(of("A. Einstein / I. Newton / A. Merckx", "A. Einstein")).toEqual(["A. Einstein"]);
   expect(of("Café / Bar", "cafe!")).toEqual(["Café"]);
   // Two that are alike, and a letter that is not there.
@@ -132,4 +134,10 @@ it("leaves out what an assistant says around the quiz", () => {
   }
   // A question, something in the middle, another word, or one with answers.
   for (const [text, blocks] of [["Here are two questions?\n\nQ?\ntrue", 2], ["Q?\ntrue\n\nSure!\n\nR?\ntrue", 3], ["Hier werd Napoleon verslagen.\n\nQ?\ntrue", 2], ["Surely not\n\nQ?\ntrue", 2], ["Not sure\n\nQ?\ntrue", 2], ["Here is a quiz about the sea.\ntrue\n\nQ?\ntrue", 2]] as const) expect(tidy(text), text).toHaveLength(blocks);
+});
+
+it("reads slanted lines, and leaves our own text as it is", () => {
+  expect(tidy("Q?\n- one\n- two\n*Answer: two*")).toEqual(["Q?|- one|* two"]);
+  expect(tidy("Q?\n* one\n- two\n_Fun fact: so it is._")).toEqual(["Q?|* one|- two|Fun fact: so it is."]);
+  same("Q?\n* one *\n- *two", "# Rebus\n> Antwoord: 42", "Morse?\n* - --", "Q?\n- Ja ✅\n- Nee ❌\n! 20 poll", "a * b *");
 });

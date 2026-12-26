@@ -28,7 +28,7 @@ const questions: Question[] = ([
   { type: "choice", options, correct: ["a", "b", "c"], double: true },
   { type: "estimate", target: 10 },
   { type: "cloud" },
-  { type: "slide" },
+  { type: "slide", minutes: 1 },
   { type: "text", accepted: ["owl"] },
   { type: "order", options },
   { type: "choice", options, correct: ["b"] },
@@ -55,7 +55,9 @@ type Step = typeof step extends fc.Arbitrary<infer S> ? S : never;
 const TIMES = new Set(["phaseStartedAt", "phaseEndsAt", "createdAt", "updatedAt", "joinedAt", "correctMs", "ms", "now"]);
 const still = (what: unknown): unknown => JSON.parse(JSON.stringify(what, (key, value) => (TIMES.has(key) ? undefined : key === "closedAt" ? value.length : value)));
 
-it("is the same game on the server as in the browser", { timeout: 60_000 }, async () => {
+const RUNS = Number(process.env.CHAOS_RUNS ?? 25);
+
+it("is the same game on the server as in the browser", { timeout: 60_000 + RUNS * 500 }, async () => {
   const seen = new Set<string>();
   await fc.assert(
     fc.asyncProperty(fc.array(step, { minLength: 20, maxLength: 70 }), async (steps) => {
@@ -166,7 +168,7 @@ it("is the same game on the server as in the browser", { timeout: 60_000 }, asyn
         seen.add(rule ? `refused ${s.do}` : `${twin.phase} ${twin.quiz.questions[twin.index]?.type ?? ""}`);
       }
     }),
-    { numRuns: Number(process.env.CHAOS_RUNS ?? 25), seed: Number(process.env.TWIN_SEED ?? 1) },
+    { numRuns: RUNS, seed: Number(process.env.TWIN_SEED ?? 1) },
   );
   // Or it proves less than it seems.
   expect(seen).toContain("moved with an answer");

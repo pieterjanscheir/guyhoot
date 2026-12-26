@@ -9,15 +9,16 @@ import { answerText, useLanguage, useT } from "@/lib/i18n";
 import { play } from "@/lib/sound";
 import type { Question, Quiz } from "@/lib/types";
 
-/** The ids of the cards that are left, and of those that came back. */
-type Progress = { pile: string[]; again: string[] };
+/** Ids: of the cards that are left, of those that came back, of all in this round, and of all there were. */
+type Progress = { pile: string[]; again: string[]; round: string[]; seen: string[] };
 
 /** What this tab had left of a quiz, for after a reload or a look at the questions. */
 function kept(key: string, all: Question[]): Progress | null {
   try {
-    const { pile, again } = JSON.parse(sessionStorage.getItem(key)!) as Progress;
+    const { pile, again, round, seen } = JSON.parse(sessionStorage.getItem(key)!) as Progress;
     const known = (id: string) => all.some((q) => q.id === id);
-    return { pile: pile.filter(known), again: again.filter(known) };
+    const added = all.map((q) => q.id).filter((id) => !seen.includes(id));
+    return { pile: [...pile.filter(known), ...added], again: again.filter(known), round: [...round.filter(known), ...added], seen: [...seen, ...added] };
   } catch {
     return null;
   }
@@ -28,31 +29,35 @@ export function Flashcards({ quiz }: { quiz: Quiz }) {
   const t = useT();
   const all = useMemo(() => quiz.questions.filter(isScored), [quiz]);
   const key = `guyhoot:cards:${quiz.id}`;
-  const [{ pile, again }, setProgress] = useState<Progress>(() => kept(key, all) ?? { pile: all.map((q) => q.id), again: [] });
+  const [progress, setProgress] = useState<Progress>(() => {
+    const ids = all.map((q) => q.id);
+    return kept(key, all) ?? { pile: ids, again: [], round: ids, seen: ids };
+  });
+  const { pile, again, round } = progress;
   useEffect(() => {
     try {
-      sessionStorage.setItem(key, JSON.stringify({ pile, again }));
+      sessionStorage.setItem(key, JSON.stringify(progress));
     } catch { /* Then a reload starts over. */ }
-  }, [key, pile, again]);
+  }, [key, progress]);
   /** Goes up with each card, as the same one can follow itself. */
   const [turn, setTurn] = useState(0);
   const card = all.find((q) => q.id === pile[0]);
   const next = (knew: boolean) => {
     play(knew ? "right" : "tick");
     const [id, ...rest] = pile as [string, ...string[]];
-    setProgress(knew ? { pile: rest, again } : { pile: [...rest, id], again: [...new Set([...again, id])] });
+    setProgress(knew ? { ...progress, pile: rest } : { ...progress, pile: [...rest, id], again: [...new Set([...again, id])] });
     setTurn(turn + 1);
     window.scrollTo(0, 0);
   };
   const start = (ids: string[]) => {
-    setProgress({ pile: mixed(ids, Math.random), again: [] });
+    setProgress({ ...progress, pile: mixed(ids, Math.random), again: [], round: ids });
     setTurn(turn + 1);
   };
   if (!card)
     return (
       <Centre>
         <h1 ref={focusQuietly} tabIndex={-1} className="text-4xl font-extrabold outline-none">{t("You know them all")}</h1>
-        <p className="mt-3 text-xl text-mist">{t("{n} of {total} at the first try", { n: all.length - again.length, total: all.length })}</p>
+        <p className="mt-3 text-xl text-mist">{t("{n} of {total} at the first try", { n: round.length - again.length, total: round.length })}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {again.length > 0 && <button className="btn btn-main" onClick={() => start(again)}>{t("Only the hard ones again")}</button>}
           <button className="btn" onClick={() => start(all.map((q) => q.id))}>{t("Start over")}</button>

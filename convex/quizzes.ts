@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { startQuizzes } from "../src/lib/ready-made";
-import { CHANGED_ELSEWHERE, reasonable } from "../src/lib/quiz";
+import { CHANGED_ELSEWHERE, forOthers, reasonable } from "../src/lib/quiz";
 import type { Quiz } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
@@ -196,7 +196,7 @@ export const shared = query({
   args: { share: v.string() },
   handler: async (ctx, { share: code }) => {
     const quiz = await findShared(ctx, code);
-    return quiz && toQuiz(quiz);
+    return quiz && forOthers(toQuiz(quiz));
   },
 });
 
