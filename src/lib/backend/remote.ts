@@ -1,12 +1,18 @@
 "use client";
 /** Backend on Convex. Same exports as ./local. */
 import { useQuery } from "convex/react";
+import { patiently } from "@/lib/patience";
+import type { Cheer } from "../cheers";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../../convex/_generated/api";
+import type { Score } from "../scores";
+import { seen } from "../engine";
+import { remoteKey, thisBrowser } from "../seat";
 import { newId } from "../ids";
-import type { Game, GameSummary, Look, PlayerView, Quiz } from "../types";
+import type { Door, Evening, Game, GameSummary, Look, PlayerView, Quiz, RemoteView, ReviewLine } from "../types";
+import { currentLanguage } from "../i18n";
 import { client } from "./client";
 
 /** Anything that is not a rule telling the user no. */
@@ -64,7 +70,8 @@ export function offeredLibrary(): string | null {
 /** Every other library this browser has had, latest first. There are no accounts, so losing a key loses its quizzes. */
 export function previousLibraries(): string[] {
   const single = localStorage.getItem("guyhoot:previous-owner"); // How the first version stored it.
-  const stored: string[] = JSON.parse(localStorage.getItem(PREVIOUS) ?? "[]");
+  // Also from a damaged list: these keys are the only way back.
+  const stored = localStorage.getItem(PREVIOUS)?.match(/[0-9a-f]{48}/g) ?? [];
   return [...new Set([...stored, ...(single ? [single] : [])])].filter((key) => key !== ownerKey());
 }
 
@@ -134,7 +141,7 @@ export function useQuizzes(): Quiz[] | undefined {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const seed = () =>
-      void mutate(api.quizzes.seed, { owner }).catch(() => {
+      void mutate(api.quizzes.seed, { owner, language: currentLanguage() }).catch(() => {
         if (!stopped) timer = setTimeout(seed, 5000);
       });
     seed();
@@ -166,9 +173,11 @@ function upload(dataUrl: string): Promise<string> {
         headers: { "Content-Type": blob.type },
         body: blob,
       });
-      if (!response.ok) throw new Error("The picture could not be uploaded.");
+      if (!response.ok) throw new Error("The picture or sound could not be uploaded.");
       const { storageId } = await response.json();
-      return mutate(api.quizzes.imageUrl, { owner, storageId });
+      const url = await mutate(api.quizzes.imageUrl, { owner, storageId });
+      if (!url) throw new Error("That picture or sound is too large.");
+      return url;
     })();
     uploads.set(dataUrl, pending);
     pending.catch(() => uploads.delete(dataUrl));
@@ -181,10 +190,14 @@ function upload(dataUrl: string): Promise<string> {
  * Resolves to the new version.
  */
 export async function saveQuiz(quiz: Quiz, base?: number): Promise<number> {
+  const stored = async <T extends { image?: string }>(one: T): Promise<T> =>
+    one.image?.startsWith("data:") ? { ...one, image: await upload(one.image) } : one;
   const questions = await Promise.all(
-    quiz.questions.map(async (q) =>
-      q.image?.startsWith("data:") ? { ...q, image: await upload(q.image) } : q,
-    ),
+    quiz.questions.map(async (q) => ({
+      ...(await stored(q)),
+      ...(q.clip?.startsWith("data:") && { clip: await upload(q.clip) }),
+      options: await Promise.all(q.options.map(stored)),
+    })),
   );
   return mutate(api.quizzes.save, { owner: ownerKey(), quiz: { ...quiz, questions }, base });
 }
@@ -203,6 +216,22 @@ export async function unshareQuiz(id: string): Promise<void> {
   await mutate(api.quizzes.unshare, { owner: ownerKey(), id });
 }
 
+export async function saveScore(share: string, score: Score): Promise<void> {
+  await mutate(api.quizzes.addScore, { share, player: thisBrowser(), ...score });
+}
+
+export async function removeScore(share: string, { name, right, total }: Score): Promise<void> {
+  await mutate(api.quizzes.removeScore, { owner: ownerKey(), share, name, right, total });
+}
+
+export async function setCloses(id: string, at: number | null): Promise<void> {
+  await mutate(api.quizzes.setCloses, { owner: ownerKey(), id, at });
+}
+
+export const useCloses = (share: string): number | null | undefined => useQuery(api.quizzes.closes, { share });
+
+export const useScores = (share: string): Score[] | undefined => useQuery(api.quizzes.scores, { share });
+
 /** Which of my quizzes have a link. */
 export function useSharedIds(): string[] {
   const owner = useOwner();
@@ -213,7 +242,7 @@ export const useSharedQuiz = (share: string): Quiz | null | undefined => useQuer
 
 /** Adds a quiz for someone who may never have opened their library. */
 export async function adoptQuiz(quiz: Quiz): Promise<void> {
-  await mutate(api.quizzes.seed, { owner: ownerKey() });
+  await mutate(api.quizzes.seed, { owner: ownerKey(), language: currentLanguage() });
   await saveQuiz(quiz);
 }
 
@@ -222,7 +251,20 @@ export async function adoptQuiz(quiz: Quiz): Promise<void> {
 export function useHostGame(pin: string): Game | null | undefined {
   useSyncedClock();
   const owner = useOwner();
-  return useQuery(api.games.host, owner ? { owner, pin } : "skip");
+  const hosted = useQuery(api.games.hosted, owner ? { owner, pin } : "skip");
+  const q = hosted?.quiz.questions[hosted.index];
+  const given = useQuery(api.games.given, owner && hosted ? { owner, pin, question: hosted.phase === "finished" ? undefined : (q?.id ?? "") } : "skip");
+  // Before a question opens there is nothing to wait for.
+  const none = hosted?.phase === "lobby" || hosted?.phase === "ready" || (hosted?.phase === "reveal" && q?.type === "slide");
+  const now = useMemo(() => {
+    const answers = given ?? (none ? {} : undefined);
+    return hosted && answers && { ...hosted, answers };
+  }, [hosted, given, none]);
+  // While the answers to something else are on their way, what was there stays.
+  const [last, setLast] = useState(now);
+  if (now && now !== last) setLast(now);
+  if (!owner || hosted === undefined) return undefined;
+  return hosted && (now ?? (last?.pin === pin ? last : undefined));
 }
 
 export function useRecentGames(): GameSummary[] | undefined {
@@ -230,16 +272,25 @@ export function useRecentGames(): GameSummary[] | undefined {
   return useQuery(api.games.recent, owner ? { owner } : "skip");
 }
 
+export function useEvening(pin: string): Evening | undefined {
+  const owner = useOwner();
+  return useQuery(api.games.evening, owner ? { owner, pin } : "skip") ?? undefined;
+}
+
+/** The PIN of the next game, or null when this one is not over. */
+export const playAgain = (pin: string, key?: string): Promise<string | null> =>
+  mutate(api.games.again, { owner: key ?? ownerKey(), pin });
+
 export const createGame = (quizId: string): Promise<string> =>
   mutate(api.games.create, { owner: ownerKey(), quizId });
 
-export async function advanceGame(pin: string, from: { phase: string; index: number }): Promise<void> {
-  await mutate(api.games.advance, { owner: ownerKey(), pin, from });
+export async function advanceGame(pin: string, from: { phase: string; index: number }, key?: string): Promise<void> {
+  await mutate(api.games.advance, { owner: key ?? ownerKey(), pin, from });
 }
 /** The server schedules its own ticks. */
 export async function tickGame(_pin: string): Promise<void> {}
-export async function endGame(pin: string): Promise<void> {
-  await mutate(api.games.end, { owner: ownerKey(), pin });
+export async function endGame(pin: string, key?: string, next?: string): Promise<void> {
+  await mutate(api.games.end, { owner: key ?? ownerKey(), pin, next });
 }
 export async function setLocked(pin: string, locked: boolean): Promise<void> {
   await mutate(api.games.setLocked, { owner: ownerKey(), pin, locked });
@@ -247,17 +298,51 @@ export async function setLocked(pin: string, locked: boolean): Promise<void> {
 export async function shuffleGame(pin: string): Promise<void> {
   await mutate(api.games.shuffle, { owner: ownerKey(), pin });
 }
-export async function setAuto(pin: string, auto: boolean): Promise<void> {
-  await mutate(api.games.setAuto, { owner: ownerKey(), pin, auto });
+export async function setAuto(pin: string, auto: boolean, key?: string): Promise<void> {
+  await mutate(api.games.setAuto, { owner: key ?? ownerKey(), pin, auto });
 }
-export async function extendQuestion(pin: string, index: number): Promise<void> {
-  await mutate(api.games.extend, { owner: ownerKey(), pin, index });
+export async function acceptAnswer(pin: string, questionId: string, text: string, undo = false, key?: string): Promise<void> {
+  await mutate(api.games.accept, { owner: key ?? ownerKey(), pin, questionId, text, undo });
 }
+export async function voteOn(pin: string, questionId: string, words: string[], key?: string): Promise<void> {
+  await mutate(api.games.voteOn, { owner: key ?? ownerKey(), pin, questionId, words });
+}
+export async function breakTie(pin: string, prompt: string, key?: string): Promise<void> {
+  await mutate(api.games.breakTie, { owner: key ?? ownerKey(), pin, prompt });
+}
+export async function setCounts(pin: string, questionId: string, counts: boolean, key?: string): Promise<void> {
+  await mutate(api.games.setCounts, { owner: key ?? ownerKey(), pin, questionId, counts });
+}
+export async function extendQuestion(pin: string, index: number, key?: string): Promise<void> {
+  await mutate(api.games.extend, { owner: key ?? ownerKey(), pin, index });
+}
+export async function setApart(pin: string, apart: boolean): Promise<void> {
+  await mutate(api.games.setApart, { owner: ownerKey(), pin, apart });
+}
+export async function setLength(pin: string, length: number): Promise<void> {
+  await mutate(api.games.setLength, { owner: ownerKey(), pin, length });
+}
+export async function setDice(pin: string, dice: boolean): Promise<void> {
+  await mutate(api.games.setDice, { owner: ownerKey(), pin, dice });
+}
+export async function setRoomy(pin: string, roomy: boolean): Promise<void> {
+  await mutate(api.games.setRoomy, { owner: ownerKey(), pin, roomy });
+}
+
+export async function setCalm(pin: string, calm: boolean): Promise<void> {
+  await mutate(api.games.setCalm, { owner: ownerKey(), pin, calm });
+}
+
 export async function setTeams(pin: string, teams: number): Promise<void> {
   await mutate(api.games.setTeams, { owner: ownerKey(), pin, teams });
 }
 export async function pickTeam(pin: string, playerId: string, team: number): Promise<void> {
   await mutate(api.games.pickTeam, { pin, playerId, team });
+}
+export async function moveSeat(pin: string, from: string): Promise<string> {
+  const to = newId();
+  await patiently(() => mutate(api.games.moveSeat, { pin, from, to }), (e) => e instanceof ServerTrouble);
+  return to;
 }
 export async function removePlayer(pin: string, playerId: string): Promise<void> {
   await mutate(api.games.leave, { pin, playerId });
@@ -267,30 +352,33 @@ export async function removePlayer(pin: string, playerId: string): Promise<void>
 
 export function usePlayerGame(pin: string, playerId: string | null): PlayerView | null | undefined {
   useSyncedClock();
-  const view = useQuery(api.games.play, playerId ? { pin, playerId } : "skip");
-  return playerId ? view : null;
+  const stage = useQuery(api.games.stage, playerId ? { pin } : "skip");
+  const seat = useQuery(api.games.seat, playerId && stage ? { game: stage.game, playerId } : "skip");
+  return useMemo(() => {
+    if (!playerId || stage === null || seat === null) return null;
+    if (!stage || !seat) return undefined;
+    const { game: _, ...rest } = stage;
+    return seen(rest, seat.me, seat.mine?.question === rest.question?.id ? seat.mine ?? undefined : undefined);
+  }, [playerId, stage, seat]);
 }
 
-export function useGameExists(pin: string): boolean | undefined {
-  return useQuery(api.games.exists, { pin });
+/** How many are in each team, while people pick one. */
+export const useTeamSizes = (pin: string): number[] | undefined => useQuery(api.games.teamSizes, { pin });
+
+export const useReview = (pin: string, playerId: string): ReviewLine[] | undefined => useQuery(api.games.review, { pin, playerId });
+
+export function useDoor(pin: string): Door | null | undefined {
+  return useQuery(api.games.door, { pin });
 }
 
 export async function joinGame(
   pin: string,
-  input: { name: string; look: Look; bot?: boolean },
+  input: { name: string; look: Look; bot?: boolean; team?: number },
 ): Promise<string> {
   const id = newId();
-  // A roomful joining in the same second can collide, above all when the next game
-  // appears on every phone at once. The id makes a retry safe.
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await mutate(api.games.join, { pin, id, ...input });
-      return id;
-    } catch (e) {
-      if (!(e instanceof ServerTrouble) || attempt === 8) throw e;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(attempt, 4) * 600 * Math.random()));
-    }
-  }
+  // Above all when the next game appears on every phone at once. The id makes a retry safe.
+  await patiently(() => mutate(api.games.join, { pin, id, ...input }), (e) => e instanceof ServerTrouble);
+  return id;
 }
 
 export async function answerQuestion(
@@ -299,4 +387,52 @@ export async function answerQuestion(
   input: { questionId: string; choices: string[]; text: string; bigHoot: boolean },
 ): Promise<void> {
   await mutate(api.games.answer, { pin, playerId, ...input });
+}
+
+/* ---------- the host's phone ---------- */
+
+export async function inviteRemote(pin: string): Promise<void> {
+  await mutate(api.games.inviteRemote, { owner: ownerKey(), pin, code: newId() });
+}
+
+export async function withdrawRemote(pin: string): Promise<void> {
+  await mutate(api.games.withdrawRemote, { owner: ownerKey(), pin });
+}
+
+export async function dropRemote(pin: string): Promise<void> {
+  await mutate(api.games.dropRemote, { owner: ownerKey(), pin });
+}
+
+export async function claimRemote(pin: string, code: string): Promise<void> {
+  await mutate(api.games.claimRemote, { pin, code, key: remoteKey() });
+}
+
+export function useRemoteGame(pin: string): RemoteView | null | undefined {
+  useSyncedClock();
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => setKey(remoteKey()), []);
+  const view = useQuery(api.games.remote, key ? { pin, key } : "skip");
+  const nextPin = useQuery(api.games.remoteNext, key ? { pin, key } : "skip") ?? undefined;
+  return view && { ...view, nextPin };
+}
+
+/* ---------- reactions ---------- */
+
+export async function sendCheer(pin: string, playerId: string, kind: number): Promise<void> {
+  await mutate(api.games.cheer, { pin, playerId, kind });
+}
+
+export async function giveOpinion(pin: string, playerId: string, opinion: number): Promise<void> {
+  await mutate(api.games.opine, { pin, playerId, opinion });
+}
+
+/** How many gave each opinion. Nothing yet while loading. */
+export function useOpinions(pin: string): number[] | undefined {
+  const owner = useOwner();
+  return useQuery(api.games.opinions, owner ? { owner, pin } : "skip") ?? undefined;
+}
+
+export function useCheers(pin: string): Cheer[] | undefined {
+  const owner = useOwner();
+  return useQuery(api.games.cheers, owner ? { owner, pin } : "skip");
 }

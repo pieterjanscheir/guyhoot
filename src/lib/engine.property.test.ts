@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import * as e from "./engine";
 import { duplicateQuiz, newQuestion, parseQuizFile } from "./quiz";
 import { parseQuizText } from "./quiz-text";
-import { readyMadeQuizzes } from "./samples";
+import { readyMadeQuizzes } from "./ready-made";
 import type { Game, Phase } from "./types";
 
 const look = { body: 0, eyes: 0, hat: 0 };
@@ -24,6 +24,7 @@ const action = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constant("team" as const), id, n: fc.integer({ min: -1, max: 5 }) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("shuffle" as const) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("extend" as const) }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constantFrom("accept" as const, "unaccept" as const), text: fc.constantFrom("12", "") }) },
 );
 type Action = typeof action extends fc.Arbitrary<infer A> ? A : never;
 
@@ -38,6 +39,8 @@ function apply(g: Game, a: Action, now: number): Game {
     case "auto": return e.setAuto(g, a.on, now);
     case "teams": return e.setTeams(g, a.n);
     case "team": return e.pickTeam(g, a.id, a.n);
+    case "accept": return e.accept(g, q?.id ?? "none", a.text);
+    case "unaccept": return e.unaccept(g, q?.id ?? "none", a.text);
     case "extend": return e.extend(g, g.index, now);
     case "shuffle": return e.shuffle(g, () => 0.3);
   }
@@ -80,11 +83,11 @@ const shortQuiz = fc.constantFrom(...readyMadeQuizzes).chain((quiz) =>
 function checkSecrets(g: Game) {
   const q = e.currentQuestion(g);
   if (!q || (g.phase !== "ready" && g.phase !== "question")) return;
+  expect(e.stageOf(g)).toMatchObject({ solution: null, scores: [], closedAt: undefined });
   for (const player of Object.keys(g.players)) {
     const view = e.playerView(g, player)!;
     expect(view.result).toBeNull();
-    expect(view.top).toEqual([]);
-    for (const secret of ["correct", "accepted", "target", "note"]) expect(view.question).not.toHaveProperty(secret);
+    for (const secret of ["correct", "accepted", "target", "note", "cue"]) expect(view.question).not.toHaveProperty(secret);
     if (g.phase === "ready") expect(view.question!.options).toEqual([]);
   }
 }
@@ -144,7 +147,7 @@ describe("text from people", () => {
   });
 
   it("can be pasted as questions without a crash, and what is accepted can be saved", () => {
-    const line = fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("", "", "true", "false", "* a", "- b", "= c", "# d", "~ 12 km", "~ 1.000,5", "! 20 double", "> note", "```", "1. Q?", "2) R?"));
+    const line = fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("", "", "true", "false", "* a", "- b", "= c", "# d", "~ 12 km", "~ 1.000,5", "! 20 double", "> note", "% cue", "```", "1. Q?", "2) R?"));
     const block = fc.constantFrom("1. Q?\ntrue", "2. R?\ntrue", "3. S?\ntrue", "24. December?\ntrue", "T?\ntrue");
     fc.assert(fc.property(fc.array(block, { maxLength: 9 }), (blocks) => {
       expect(parseQuizText(blocks.join("\n\n"))).toMatchObject({ problems: [], questions: { length: blocks.length } });
@@ -154,8 +157,8 @@ describe("text from people", () => {
       const quiz = { id: "q", title: "T", description: "", emoji: "x", updatedAt: 0, questions };
       // Only slides is fine to paste, but not a quiz by itself, hence one real question.
       expect(e.quizProblems({ ...quiz, questions: [...questions, ...parseQuizText("Q?\ntrue").questions] })).toEqual([]);
-      expect(parseQuizFile(JSON.stringify(quiz)).questions.map((q) => q.prompt)).toEqual(questions.map((q) => q.prompt));
-      expect(duplicateQuiz(quiz).questions).toHaveLength(questions.length);
+      expect(parseQuizFile(JSON.stringify(quiz))[0]!.questions.map((q) => q.prompt)).toEqual(questions.map((q) => q.prompt));
+      expect(duplicateQuiz(quiz, "Copy").questions).toHaveLength(questions.length);
     }), { numRuns: 1000 });
   });
 
@@ -165,9 +168,9 @@ describe("text from people", () => {
       let json: string | undefined;
       try { json = JSON.stringify(raw); } catch { return; }
       try {
-        e.quizProblems(parseQuizFile(json));
+        e.quizProblems(parseQuizFile(json)[0]!);
       } catch (error) {
-        expect((error as Error).message).toBe("That file is not a Guyhoot quiz.");
+        expect((error as Error).message).toBe("That file is not a quiz from this app.");
       }
     }), { numRuns: 1000 });
   });

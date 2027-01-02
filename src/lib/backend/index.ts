@@ -1,45 +1,13 @@
-"use client";
 /**
- * Where the data lives: Convex when NEXT_PUBLIC_CONVEX_URL is set, otherwise
- * this browser. The choice is fixed at build time, so hook order never changes.
+ * Where the data lives. This is the version that keeps everything in this browser.
+ * With NEXT_PUBLIC_CONVEX_URL set, next.config.ts puts `remote.ts` in its place, so
+ * phones never load the one they do not use. Both export the same names.
  * Queries return undefined while loading and null when there is nothing.
  */
-import { client } from "./client";
-import * as local from "./local";
-import * as remote from "./remote";
+import type * as local from "./local";
+import type * as remote from "./remote";
 
-const backend: typeof local = client ? remote : local;
+export * from "./local";
 
-export const {
-  useQuizzes,
-  useQuiz,
-  saveQuiz,
-  deleteQuiz,
-  shareQuiz,
-  unshareQuiz,
-  useSharedQuiz,
-  useSharedIds,
-  adoptQuiz,
-  useHostGame,
-  useRecentGames,
-  createGame,
-  advanceGame,
-  tickGame,
-  endGame,
-  setLocked,
-  shuffleGame,
-  setAuto,
-  extendQuestion,
-  setTeams,
-  pickTeam,
-  removePlayer,
-  usePlayerGame,
-  useGameExists,
-  joinGame,
-  answerQuestion,
-  serverNow,
-  libraryLink,
-  offeredLibrary,
-  previousLibraries,
-  openLibrary,
-} = backend;
+/** Does not compile when the two differ. */
+type _Same<Remote extends typeof local = typeof remote> = Remote;

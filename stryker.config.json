@@ -1,10 +1,26 @@
 {
   "testRunner": "vitest",
   "vitest": {
-    "configFile": "vitest.config.mts"
+    "configFile": "vitest.rules.config.mts"
   },
   "mutate": [
-    "src/lib/engine.ts"
+    "src/lib/clip.ts",
+    "src/lib/engine.ts",
+    "src/lib/bubbles.ts",
+    "src/lib/hash.ts",
+    "src/lib/haze.ts",
+    "src/lib/number.ts",
+    "src/lib/quiz-text.ts",
+    "src/lib/quiz.ts",
+    "src/lib/scores.ts",
+    "src/lib/seat.ts",
+    "src/lib/sheet.ts",
+    "src/lib/speech.ts",
+    "src/lib/answers-mix.ts",
+    "src/lib/spreadsheet.ts",
+    "src/lib/storage.ts",
+    "src/lib/spot.ts",
+    "src/lib/tidy-text.ts"
   ],
   "reporters": [
     "clear-text"
@@ -16,8 +32,8 @@
   "coverageAnalysis": "perTest",
   "timeoutMS": 8000,
   "thresholds": {
-    "high": 95,
-    "low": 92,
-    "break": 92
+    "high": 97,
+    "low": 95,
+    "break": 95
   }
 }

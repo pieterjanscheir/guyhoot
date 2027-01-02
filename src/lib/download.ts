@@ -1,4 +1,6 @@
-export function download(name: string, content: string, type: string) {
+import type { Language } from "./i18n";
+
+export function download(name: string, content: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
   link.href = url;
@@ -7,27 +9,32 @@ export function download(name: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function csv(rows: (string | number)[][]): string {
+/** In Dutch as a spreadsheet there expects it: a comma in a number, so something else between the cells. */
+export function csv(rows: (string | number)[][], language: Language): string {
   return rows
     .map((row) =>
       row
         .map((cell) => {
           // Player names are untrusted; keep spreadsheets from running them.
           const safe =
-            typeof cell === "string" && /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : String(cell);
+            typeof cell === "string" ? (/^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell) : language === "nl" ? String(cell).replace(".", ",") : String(cell);
           return `"${safe.replaceAll('"', '""')}"`;
         })
-        .join(","),
+        .join(language === "nl" ? ";" : ","),
     )
     .join("\r\n");
 }
 
-/** Shrinks a picture so it fits in storage: 900 px at most, JPEG. */
-export async function compressImage(file: File): Promise<string> {
+/** Smaller than this, a picture is a stamp on the big screen, and has no room to tap a spot. */
+const SMALL = 480;
+
+/** Makes a picture fit for storage and for the screen: JPEG, and the longest side at most this. */
+export async function compressImage(file: File, longest = 900): Promise<string> {
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error("That file is not an image this browser can read.");
   });
-  const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+  const side = Math.max(bitmap.width, bitmap.height);
+  const scale = Math.min(longest, Math.max(side, SMALL)) / side;
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));

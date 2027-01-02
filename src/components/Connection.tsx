@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import { useConvexConnectionState } from "convex/react";
 import { useEffect, useState } from "react";
 import { client } from "@/lib/backend/client";
@@ -9,6 +10,7 @@ export function Connection() {
 }
 
 function Banner() {
+  const t = useT();
   const { isWebSocketConnected, hasEverConnected } = useConvexConnectionState();
   const lost = hasEverConnected && !isWebSocketConnected;
   const [shown, setShown] = useState(false);
@@ -19,7 +21,7 @@ function Banner() {
   }, [lost]);
   return shown ? (
     <p role="status" className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-sm rounded-xl bg-bad px-4 py-3 text-center font-bold text-bark">
-      Connection lost. Reconnecting…
+      {t("Connection lost. Reconnecting…")}
     </p>
   ) : null;
 }

@@ -21,6 +21,8 @@ export const test = base.extend<{ room: Room }>({
       const page = await context.newPage();
       // WebKit reports a page load that is cut short by going elsewhere as an error.
       page.on("pageerror", (e) => { if (!/_rsc=.*access control checks/.test(e.message)) errors.push(e.message); });
+      // What next.config.ts does not allow a page to load.
+      page.on("console", (m) => { if (/Content.Security.Policy/i.test(m.text())) errors.push(m.text()); });
       await page.setViewportSize(size);
       pages.push(page);
       return page;
@@ -49,8 +51,12 @@ export const test = base.extend<{ room: Room }>({
   },
 });
 
-async function fits(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${page.url()} scrolls sideways`).toBeLessThanOrEqual(0);
+export async function fits(page: Page) {
+  const { over, out } = await page.evaluate(() => ({
+    over: document.documentElement.scrollWidth - innerWidth,
+    out: [...document.querySelectorAll("main *, header *, dialog *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).filter((e) => !e.closest("svg, [aria-hidden]")).slice(0, 5).map((e) => `${e.tagName} ${e.className} ${e.textContent?.slice(0, 30)}`),
+  }));
+  expect(over, `${page.url()} scrolls sideways:\n${out.join("\n")}`).toBeLessThanOrEqual(0);
 }
 
 /** A new quiz made from pasted text, ready to host. */
@@ -67,6 +73,9 @@ export async function write(h: Page, title: string, questions: string) {
 
 export const start = (h: Page) => h.getByRole("button", { name: "Start", exact: true }).click();
 
+/** The choices in the lobby that not every game needs. */
+export const rules = (h: Page) => h.getByRole("button", { name: "Rules" }).click();
+
 export async function end(h: Page) {
   await h.getByRole("button", { name: "End game" }).click();
   await h.getByRole("button", { name: "End it now?" }).click();
@@ -74,6 +83,10 @@ export async function end(h: Page) {
 
 /** WCAG A and AA, on the screen as it is now. */
 export async function accessible(page: Page, name: string) {
+  // A colour halfway a transition is nobody's choice.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Between two pages Next swaps the title, and for a moment there is none.
+  await expect(page).toHaveTitle(/./);
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), name).toEqual([]);
   await fits(page);

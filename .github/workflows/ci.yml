@@ -37,7 +37,32 @@ jobs:
         run: npm audit signatures
 
   mutation:
-    name: Tests notice planted mistakes
+    name: Tests notice planted mistakes (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: rules
+            script: test:mutation
+          - part: server
+            script: test:mutation:server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run "$SCRIPT"
+        env:
+          SCRIPT: ${{ matrix.script }}
+
+  wander:
+    name: Games and clicks nobody tried before
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -49,7 +74,24 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npm run test:mutation
+      - run: bash scripts/install-browser.sh chromium
+      # What fails says with which number to repeat it.
+      - name: Random games, on the server and in the rules
+        run: TWIN_SEED="$GITHUB_RUN_NUMBER" CHAOS_RUNS=300 npx vitest run convex/twins.test.ts convex/chaos.test.ts src/lib/engine.property.test.ts
+      - name: Monkeys on another walk each time
+        run: |
+          for n in 1 2 3; do
+            seed=$((GITHUB_RUN_NUMBER * 10 + n))
+            echo "MONKEY_SEED=$seed"
+            MONKEY_SEED=$seed MONKEY_STEPS=250 npm run e2e -- --project=chromium --retries=0 monkey
+          done
+      - name: Keep the report of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-wander
+          path: playwright-report
+          retention-days: 7
 
   workflows:
     name: Workflow files
@@ -75,19 +117,63 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Start Convex on this machine, without an account
-        env:
-          CONVEX_AGENT_MODE: anonymous
+      - run: bash scripts/install-browser.sh chromium
+      - name: How to start Convex on this machine, without an account
         run: |
+          cat > "$RUNNER_TEMP/start-convex.sh" <<'END'
           npx convex dev > convex.log 2>&1 &
           for _ in $(seq 120); do
             if grep -q "Convex functions ready" convex.log; then break; fi
             sleep 1
           done
           cat convex.log
+          grep -q "Convex functions ready" convex.log
+          END
+      - name: Phones, games and quizzes of the live version still fit
+        run: |
+          live=$(bash scripts/live-commit.sh)
+          echo "LIVE_COMMIT=$live" >> "$GITHUB_ENV"
+          node scripts/contract.mjs "$live"
+      - name: Fill a database with the live version
+        env:
+          CONVEX_AGENT_MODE: anonymous
+        run: |
+          git checkout --detach "$LIVE_COMMIT"
+          bash "$RUNNER_TEMP/start-convex.sh"
+          run() { npx convex run "$@"; }
+          owner=$(printf 'e%.0s' {1..48})
+          player=$(printf 'a%.0s' {1..24})
+          run quizzes:seed "{\"owner\":\"$owner\"}"
+          pin=$(run games:create "{\"owner\":\"$owner\",\"quizId\":\"sample-belgium\"}" | grep -oE '[0-9]{6}' | tail -1)
+          run games:join "{\"pin\":\"$pin\",\"id\":\"$player\",\"name\":\"Ann\",\"look\":{\"body\":0,\"eyes\":0,\"hat\":0}}"
+          echo "OLD_PIN=$pin" >> "$GITHUB_ENV"
+          pkill -f "convex dev" || true
+          pkill -f convex-local-backend || true
+          for _ in $(seq 30); do
+            curl -s -o /dev/null http://127.0.0.1:3210/version || break
+            sleep 1
+          done
+      - name: Update that database to this version, as a deployment would
+        env:
+          CONVEX_AGENT_MODE: anonymous
+        run: |
+          git checkout --detach "$GITHUB_SHA"
+          bash "$RUNNER_TEMP/start-convex.sh"
+          # The game from before is still there, and this version can play it.
+          npx convex run games:play "{\"pin\":\"$OLD_PIN\",\"playerId\":\"$(printf 'a%.0s' {1..24})\"}" | tee old-game.txt
+          grep -q '"Ann"' old-game.txt
           grep "^NEXT_PUBLIC_CONVEX_URL=" .env.local | sed "s/^NEXT_PUBLIC/E2E/" >> "$GITHUB_ENV"
+      - name: A room of 100 joins and answers in the same instant
+        run: node scripts/crowd.mjs "$E2E_CONVEX_URL" 100
+      - name: A game with ten phones takes little from the free plan
+        env:
+          CONVEX_AGENT_MODE: anonymous
+        run: node scripts/evening.mjs "$E2E_CONVEX_URL" 10 2.5
       - run: npm run e2e -- --project=convex --repeat-each=3
+      - name: What goes to phones has no code for storage in the browser
+        run: |
+          ls .next/static/chunks/*.js > /dev/null
+          if grep -rl "needs the server, not the storage" .next/static; then exit 1; fi
       - name: Keep the report of a failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -115,7 +201,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: bash scripts/install-browser.sh ${{ matrix.browser }}
       - run: npm run e2e -- --project=${{ matrix.browser }} --repeat-each=${{ matrix.browser == 'chromium' && 3 || 1 }}
       - name: Keep the report of a failure
         if: failure()

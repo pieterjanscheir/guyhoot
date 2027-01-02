@@ -28,7 +28,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh chromium
       - run: npm run e2e -- --project=live
         env:
-          LIVE_URL: https://guyhoot.vercel.app
+          LIVE_URL: https://otterquiz.vercel.app

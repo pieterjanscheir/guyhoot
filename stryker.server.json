@@ -1,0 +1,24 @@
+{
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.mts"
+  },
+  "mutate": [
+    "convex/games.ts",
+    "convex/quizzes.ts"
+  ],
+  "reporters": [
+    "clear-text"
+  ],
+  "clearTextReporter": {
+    "allowColor": false,
+    "logTests": false
+  },
+  "coverageAnalysis": "perTest",
+  "timeoutMS": 8000,
+  "thresholds": {
+    "high": 95,
+    "low": 90,
+    "break": 90
+  }
+}
