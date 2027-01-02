@@ -31,4 +31,4 @@ jobs:
       - run: bash scripts/install-browser.sh chromium
       - run: npm run e2e -- --project=live
         env:
-          LIVE_URL: https://guyhoot.vercel.app
+          LIVE_URL: https://otterquiz.vercel.app

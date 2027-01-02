@@ -9,7 +9,7 @@ let bin: string;
 
 /** `npm` and `npx` that only write down how they were called. */
 beforeEach(() => {
-  bin = mkdtempSync(join(tmpdir(), "guyhoot-"));
+  bin = mkdtempSync(join(tmpdir(), "otterquiz-"));
   for (const name of ["npm", "npx"]) {
     writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $* key=$CONVEX_DEPLOY_KEY" >> "${bin}/calls"\n[ "$*" = "$FAIL" ] && exit 3\nexit 0\n`);
     chmodSync(join(bin, name), 0o755);
