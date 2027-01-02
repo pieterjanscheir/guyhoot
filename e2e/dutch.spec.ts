@@ -7,7 +7,7 @@ test.use({ locale: "nl-BE", contextOptions: { reducedMotion: "reduce" } });
 
 const english = Object.entries(dutch)
   .filter(([en, nl]) => en !== nl && /[a-z]{2}/.test(en.replace(/\{\w+\}/g, "")))
-  .map(([en]) => `^${en.replace(/[.()?+]/g, "\\$&").replace(/\{(n|total|gap|score)\}/g, "\\d+").replace(/\{\w+\}/g, ".+")}$`);
+  .map(([en]) => `^${en.replace(/[\\^$.*+?()[\]|]/g, "\\$&").replace(/\{(n|total|gap|score)\}/g, "\\d+").replace(/\{\w+\}/g, ".+")}$`);
 
 /** Looks at every text and label on the screen for one that should have been Dutch. */
 async function allDutch(page: Page, where: string) {
