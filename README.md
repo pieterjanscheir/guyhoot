@@ -2,6 +2,8 @@
 
 A live quiz for a room full of otters. The host puts the quiz on a big screen; everyone else joins with a PIN and answers on their phone.
 
+Play it at **[otterquiz.vercel.app](https://otterquiz.vercel.app)**.
+
 ```sh
 npm install
 npm run dev     # http://localhost:3000
@@ -94,7 +96,7 @@ Rows copied from a spreadsheet work too: question, answers, seconds, and the num
 
 *Copy as text*, under *More* in the library, goes the other way: a quiz in this format, to let an AI translate it or write more like it. Pictures and sounds stay behind.
 
-The name of the app is in `src/lib/name.ts`, and nowhere else.
+The name that players see is in `src/lib/name.ts`, and nowhere else. The address of the live site is in `.github/workflows/live.yml` and `scripts/live-commit.sh`, for the checks.
 
 ## Data
 
@@ -111,6 +113,13 @@ npx convex dev  # signs in, creates the project, writes .env.local
 - `convex/`: schema and server functions; the server keeps time and removes games after a week
 
 There are no accounts. A secret key in the browser owns its quizzes. *Use these quizzes on another device* in the library shows a private link with that key: it opens the same library elsewhere, and it is the only way back after clearing site data. Anyone with the link can change the quizzes.
+
+### Formerly Guyhoot
+
+The app used to be called Guyhoot. Two things still carry that name on purpose:
+
+- **The keys in the browser's storage** start with `guyhoot:`. With other keys everyone would lose their quizzes.
+- **[guyhoot.vercel.app](https://guyhoot.vercel.app)** shows the same site and does not redirect, because a browser keeps a library per address. To move one, open the library there, choose *Use these quizzes on another device*, change `guyhoot` to `otterquiz` in the link and open it.
 
 On Vercel, set `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dashboard) for the Production environment. The build then publishes the Convex functions and connects the site to them; see `scripts/vercel-build.mjs`. Without the key, the site runs on browser storage only.
 
